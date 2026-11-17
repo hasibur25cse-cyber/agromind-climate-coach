@@ -1,0 +1,45 @@
+{
+  "name": "AgroMind Climate Coach — এগ্রোমাইন্ড ক্লাইমেট কোচ",
+  "short_name": "AgroMind",
+  "description": "বাংলাদেশের কৃষকদের জন্য বাস্তব আবহাওয়া ডেটা ও যাচাইকৃত কৃষি পরামর্শ।",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf7f0",
+  "theme_color": "#1b5738",
+  "lang": "bn",
+  "dir": "ltr",
+  "categories": ["agriculture", "weather", "productivity"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    { "name": "ড্যাশবোর্ড", "url": "/app" },
+    { "name": "নতুন খামার", "url": "/app/farms/new" },
+    { "name": "সেটিংস", "url": "/app/settings" }
+  ]
+}

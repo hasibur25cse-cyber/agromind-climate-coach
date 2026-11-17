@@ -1,0 +1,354 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import type { Types } from 'mongoose';
+import type { RiskLevel, RiskType } from '@agromind/shared';
+import { Farm } from '../models/Farm.js';
+import { User } from '../models/User.js';
+import { RiskSnapshot } from '../models/RiskSnapshot.js';
+import { authenticate } from '../middleware/auth.js';
+import { roleGuard } from '../middleware/roleGuard.js';
+import { AppError } from '../middleware/AppError.js';
+import { RISK_TYPES } from '../risk/engine.js';
+
+const router = Router();
+
+const LEVEL_RANK: Record<RiskLevel, number> = { unknown: 0, low: 1, moderate: 2, high: 3 };
+
+interface LatestRisk {
+  farmId: string;
+  riskType: RiskType;
+  level: RiskLevel;
+  score: number | null;
+  computedAt: Date;
+  ruleId?: string;
+}
+
+async function latestRisksForFarms(farmIds: Types.ObjectId[]): Promise<LatestRisk[]> {
+  if (farmIds.length === 0) return [];
+
+  const rows = await RiskSnapshot.aggregate<{
+    _id: { farm: Types.ObjectId; riskType: RiskType };
+    level: RiskLevel;
+    score: number | null;
+    computedAt: Date;
+    ruleId?: string;
+  }>([
+    { $match: { farm: { $in: farmIds } } },
+    { $sort: { computedAt: -1 } },
+    {
+      $group: {
+        _id: { farm: '$farm', riskType: '$riskType' },
+        level: { $first: '$level' },
+        score: { $first: '$score' },
+        computedAt: { $first: '$computedAt' },
+        ruleId: { $first: '$ruleId' },
+      },
+    },
+  ]);
+
+  return rows.map((row) => ({
+    farmId: row._id.farm.toString(),
+    riskType: row._id.riskType,
+    level: row.level,
+    score: row.score,
+    computedAt: row.computedAt,
+    ruleId: row.ruleId,
+  }));
+}
+
+function groupByFarm(risks: LatestRisk[]): Map<string, LatestRisk[]> {
+  const byFarm = new Map<string, LatestRisk[]>();
+  for (const risk of risks) {
+    const current = byFarm.get(risk.farmId) ?? [];
+    current.push(risk);
+    byFarm.set(risk.farmId, current);
+  }
+  return byFarm;
+}
+
+function highestLevel(levels: RiskLevel[]): RiskLevel {
+  if (levels.length === 0) return 'unknown';
+  return levels.reduce<RiskLevel>(
+    (highest, level) => (LEVEL_RANK[level] > LEVEL_RANK[highest] ? level : highest),
+    'unknown',
+  );
+}
+
+function officerScope(req: Request, requestedDistrict?: string): Record<string, unknown> {
+  if (req.user!.role === 'admin') {
+    return requestedDistrict ? { district: requestedDistrict } : {};
+  }
+
+  const scope: Record<string, unknown>[] = [{ assignedOfficer: req.user!._id }];
+  if (req.user!.district) scope.unshift({ district: req.user!.district });
+
+  const filter: Record<string, unknown> = { $or: scope };
+  if (requestedDistrict && requestedDistrict !== req.user!.district) {
+    filter.district = requestedDistrict;
+  }
+  return filter;
+}
+
+router.get(
+  '/farmers',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const page = Math.max(1, Number(req.query.page) || 1);
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+      const skip = (page - 1) * limit;
+      const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+
+      if (
+        req.user!.role === 'officer' &&
+        district &&
+        req.user!.district &&
+        district !== req.user!.district
+      ) {
+        throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
+      }
+
+      const filter = officerScope(req, district);
+
+      const [grouped, totalRows] = await Promise.all([
+        Farm.aggregate<{
+          _id: Types.ObjectId;
+          farmCount: number;
+          farmIds: Types.ObjectId[];
+          districts: string[];
+          upazilas: string[];
+        }>([
+          { $match: filter },
+          {
+            $group: {
+              _id: '$owner',
+              farmCount: { $sum: 1 },
+              farmIds: { $push: '$_id' },
+              districts: { $addToSet: '$district' },
+              upazilas: { $addToSet: '$upazila' },
+            },
+          },
+          { $sort: { _id: 1 } },
+          { $skip: skip },
+          { $limit: limit },
+        ]),
+        Farm.aggregate<{ total: number }>([
+          { $match: filter },
+          { $group: { _id: '$owner' } },
+          { $count: 'total' },
+        ]),
+      ]);
+
+      const total = totalRows[0]?.total ?? 0;
+      const ownerIds = grouped.map((item) => item._id);
+      const farmIds = grouped.flatMap((item) => item.farmIds);
+
+      const [farmers, risks] = await Promise.all([
+        User.find({ _id: { $in: ownerIds } }).select('name email phone district role language').lean(),
+        latestRisksForFarms(farmIds),
+      ]);
+
+      const farmerById = new Map(farmers.map((farmer) => [farmer._id.toString(), farmer]));
+      const risksByFarm = groupByFarm(risks);
+
+      const data = grouped
+        .map((group) => {
+          const farmer = farmerById.get(group._id.toString());
+          if (!farmer) return null;
+
+          const alertFarmIds = new Set<string>();
+          let highest: RiskLevel = 'unknown';
+          for (const farmId of group.farmIds) {
+            const farmRisks = risksByFarm.get(farmId.toString()) ?? [];
+            const farmHighest = highestLevel(farmRisks.map((item) => item.level));
+            if (farmHighest === 'moderate' || farmHighest === 'high') {
+              alertFarmIds.add(farmId.toString());
+            }
+            if (LEVEL_RANK[farmHighest] > LEVEL_RANK[highest]) highest = farmHighest;
+          }
+
+          return {
+            farmer: {
+              id: farmer._id.toString(),
+              name: farmer.name,
+              email: farmer.email,
+              phone: farmer.phone ?? null,
+              district: farmer.district ?? null,
+              language: farmer.language,
+            },
+            farmCount: group.farmCount,
+            districts: group.districts,
+            upazilas: group.upazilas,
+            farmsWithActiveAlerts: alertFarmIds.size,
+            highestRiskLevel: highest,
+          };
+        })
+        .filter((item): item is NonNullable<typeof item> => item !== null);
+
+      res.status(200).json({
+        success: true,
+        data,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          hasMore: skip + grouped.length < total,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/area-risk',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const requestedDistrict =
+        typeof req.query.district === 'string' && req.query.district ? req.query.district : undefined;
+      const upazila =
+        typeof req.query.upazila === 'string' && req.query.upazila ? req.query.upazila : undefined;
+
+      const district =
+        req.user!.role === 'admin' ? requestedDistrict ?? null : req.user!.district ?? requestedDistrict ?? null;
+
+      if (!district && req.user!.role === 'admin' && !upazila) {
+        throw new AppError(
+          'Admin area-risk requests require a district or upazila filter',
+          400,
+          'AREA_FILTER_REQUIRED',
+        );
+      }
+
+      const filter: Record<string, unknown> = {};
+      if (district) filter.district = district;
+      if (upazila) filter.upazila = upazila;
+      if (req.user!.role === 'officer' && !district) {
+        filter.assignedOfficer = req.user!._id;
+      }
+
+      const farms = await Farm.find(filter).select('_id').lean();
+      const farmIds = farms.map((farm) => farm._id);
+      const risks = await latestRisksForFarms(farmIds);
+      const risksByFarm = groupByFarm(risks);
+
+      const counts: Record<RiskLevel, number> = { high: 0, moderate: 0, low: 0, unknown: 0 };
+      const dominant = new Map<RiskType, number>();
+      let farmsWithoutRiskData = 0;
+
+      for (const farmId of farmIds) {
+        const farmRisks = risksByFarm.get(farmId.toString()) ?? [];
+        if (farmRisks.length === 0) farmsWithoutRiskData += 1;
+        const farmLevel = highestLevel(farmRisks.map((item) => item.level));
+        counts[farmLevel] += 1;
+
+        for (const risk of farmRisks) {
+          if (risk.level === 'moderate' || risk.level === 'high') {
+            dominant.set(risk.riskType, (dominant.get(risk.riskType) ?? 0) + 1);
+          }
+        }
+      }
+
+      const dominantRisks = [...dominant.entries()]
+        .map(([riskType, count]) => ({ riskType, count }))
+        .sort((a, b) => b.count - a.count);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          district,
+          upazila: upazila ?? null,
+          totalFarms: farmIds.length,
+          farmsWithoutRiskData,
+          evaluatedAt: new Date(),
+          farmsAtRisk: counts,
+          dominantRisks,
+          riskTypes: RISK_TYPES,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/farm-risks',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+      const upazila = typeof req.query.upazila === 'string' ? req.query.upazila : undefined;
+
+      if (
+        req.user!.role === 'officer' &&
+        district &&
+        req.user!.district &&
+        district !== req.user!.district
+      ) {
+        throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
+      }
+
+      const filter = officerScope(req, district);
+      if (upazila) filter.upazila = upazila;
+
+      const farms = await Farm.find(filter)
+        .select('name district upazila location crop owner assignedOfficer')
+        .sort({ district: 1, upazila: 1, name: 1 })
+        .limit(1000)
+        .lean();
+
+      const risks = await latestRisksForFarms(farms.map((farm) => farm._id));
+      const risksByFarm = groupByFarm(risks);
+
+      const data = farms.map((farm) => {
+        const farmRisks = risksByFarm.get(farm._id.toString()) ?? [];
+        const levels: Record<
+          string,
+          { level: RiskLevel; score: number | null; computedAt: Date | null; ruleId?: string }
+        > = {};
+
+        for (const riskType of RISK_TYPES) {
+          const risk = farmRisks.find((item) => item.riskType === riskType);
+          levels[riskType] = risk
+            ? {
+                level: risk.level,
+                score: risk.score,
+                computedAt: risk.computedAt,
+                ruleId: risk.ruleId,
+              }
+            : { level: 'unknown', score: null, computedAt: null, ruleId: undefined };
+        }
+
+        return {
+          farmId: farm._id.toString(),
+          name: farm.name,
+          district: farm.district,
+          upazila: farm.upazila,
+          coordinates: {
+            longitude: farm.location.coordinates[0],
+            latitude: farm.location.coordinates[1],
+          },
+          crop: farm.crop,
+          highestRiskLevel: highestLevel(farmRisks.map((item) => item.level)),
+          levels,
+        };
+      });
+
+      res.status(200).json({
+        success: true,
+        data,
+        meta: { count: data.length, limit: 1000, evaluatedAt: new Date() },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+export const officerRoutes = router;

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="AgroMind">
+  <rect width="512" height="512" fill="#1b5738"/>
+  <path d="M256 372V242" stroke="#f3ead8" stroke-width="22" stroke-linecap="round"/>
+  <path d="M256 276c-48 0-82-27-89-75 48-7 82 20 89 75Z" fill="#a8cf9f"/>
+  <path d="M256 250c48-7 75-34 75-82-48 0-75 27-75 82Z" fill="#d8c79b"/>
+  <path d="M256 336c-34 0-62-20-69-55 34 0 62 20 69 55Z" fill="#7ab7c9"/>
+  <circle cx="256" cy="186" r="15" fill="#f3ead8"/>
+</svg>

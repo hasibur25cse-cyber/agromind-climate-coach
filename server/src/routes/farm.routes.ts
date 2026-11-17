@@ -1,0 +1,286 @@
+import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { Farm } from '../models/Farm.js';
+import { RiskSnapshot } from '../models/RiskSnapshot.js';
+import { AdviceRecord } from '../models/AdviceRecord.js';
+import { AdviceFeedback } from '../models/AdviceFeedback.js';
+import { BacktestRun } from '../models/BacktestRun.js';
+import { AuditLog } from '../models/AuditLog.js';
+import { authenticate } from '../middleware/auth.js';
+import { roleGuard } from '../middleware/roleGuard.js';
+import { validate } from '../middleware/validate.js';
+import { AppError } from '../middleware/AppError.js';
+import { CropStage } from '@agromind/shared';
+import { validateObjectId } from '../middleware/validateObjectId.js';
+
+const router = Router();
+
+const soilTestSchema = z
+  .object({
+    ph: z.number().min(0).max(14).optional(),
+    organicMatterPercent: z.number().min(0).max(100).optional(),
+    nitrogenPpm: z.number().min(0).optional(),
+    phosphorusPpm: z.number().min(0).optional(),
+    potassiumPpm: z.number().min(0).optional(),
+    testedAt: z.string().datetime().optional().or(z.string().date().optional()),
+  })
+  .strict();
+
+const farmCreateSchema = z.object({
+  name: z.string().min(1, 'Farm name is required').max(120),
+  location: z.object({
+    type: z.literal('Point').default('Point'),
+    coordinates: z
+      .tuple([
+        z.number().min(88.0, 'Longitude must be within Bangladesh region (>= 88.0)').max(93.0),
+        z.number().min(20.5, 'Latitude must be within Bangladesh region (>= 20.5)').max(27.0),
+      ])
+      .describe('[longitude, latitude]'),
+  }),
+  district: z.string().min(1, 'District is required'),
+  upazila: z.string().min(1, 'Upazila is required'),
+  sizeInDecimal: z.number().positive().optional(),
+  crop: z.object({
+    name: z.string().min(1, 'Crop name is required'),
+    variety: z.string().optional(),
+    plantingDate: z.string().datetime().optional().or(z.string().date().optional()),
+    stage: z
+      .enum(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'] as [
+        CropStage,
+        ...CropStage[],
+      ])
+      .optional(),
+  }),
+  soilType: z.string().optional(),
+  soilTest: soilTestSchema.optional(),
+  waterSource: z.string().optional(),
+  notes: z.string().max(1000).optional(),
+});
+
+const farmUpdateSchema = farmCreateSchema.partial();
+
+const paginationQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().positive().max(100).default(20),
+  district: z.string().optional(),
+});
+
+// GET /api/farms
+router.get(
+  '/',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validate({ query: paginationQuerySchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const page = Number(req.query.page) || 1;
+      const limit = Number(req.query.limit) || 20;
+      const skip = (page - 1) * limit;
+
+      const filter: Record<string, unknown> = {};
+
+      if (req.user!.role === 'farmer') {
+        filter.owner = req.user!.id;
+      } else if (req.user!.role === 'officer') {
+        // Officers may access farms in their own district OR where assignedOfficer equals them
+        const scope: Record<string, unknown>[] = [{ assignedOfficer: req.user!.id }];
+        if (req.user!.district) {
+          scope.push({ district: req.user!.district });
+        }
+        filter.$or = scope;
+      } else if (req.user!.role === 'admin') {
+        if (req.query.district) {
+          filter.district = req.query.district;
+        }
+      }
+
+      const [farms, total] = await Promise.all([
+        Farm.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+        Farm.countDocuments(filter),
+      ]);
+
+      res.status(200).json({
+        success: true,
+        data: farms.map((f) => f.toJSON()),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          hasMore: skip + farms.length < total,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// POST /api/farms
+router.post(
+  '/',
+  authenticate,
+  roleGuard('farmer', 'admin'),
+  validate({ body: farmCreateSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farmData = {
+        ...req.body,
+        owner: req.user!.id,
+      };
+
+      const farm = await Farm.create(farmData);
+
+      // Log farm creation
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'farm_create',
+        entity: 'farm',
+        entityId: farm.id,
+        meta: { district: farm.district, upazila: farm.upazila },
+      });
+
+      res.status(201).json({
+        success: true,
+        data: farm.toJSON(),
+        message: 'Farm created successfully',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// GET /api/farms/:id
+router.get(
+  '/:id',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.id);
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+
+      // Check access permission
+      const isOwner = farm.owner.toString() === req.user!.id;
+      const isAdmin = req.user!.role === 'admin';
+      const isOfficer = req.user!.role === 'officer';
+
+      if (!isOwner && !isAdmin && !isOfficer) {
+        throw new AppError('Access forbidden to this farm', 403, 'FORBIDDEN');
+      }
+
+      // Additional officer access control: officers may only access farms
+      // in their own district or where assignedOfficer equals them
+      if (isOfficer && req.user!.district) {
+        const farmInOwnDistrict = farm.district === req.user!.district;
+        const farmAssignedToOfficer = farm.assignedOfficer?.toString() === req.user!.id;
+        if (!farmInOwnDistrict && !farmAssignedToOfficer) {
+          throw new AppError('Access forbidden to this farm. Officers may only access farms in their own district or where assigned.', 403, 'FORBIDDEN');
+        }
+      }
+
+      if (isOfficer && !req.user!.district && farm.assignedOfficer?.toString() !== req.user!.id) {
+        throw new AppError('Access forbidden to this farm. Officers must have a district assigned or be the assigned officer.', 403, 'FORBIDDEN');
+      }
+
+      res.status(200).json({
+        success: true,
+        data: farm.toJSON(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// PATCH /api/farms/:id
+router.patch(
+  '/:id',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validateObjectId('id'),
+  validate({ body: farmUpdateSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.id);
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+
+      const isOwner = farm.owner.toString() === req.user!.id;
+      const isAdmin = req.user!.role === 'admin';
+
+      if (!isOwner && !isAdmin) {
+        throw new AppError('Forbidden: only the farm owner or an administrator can modify this farm', 403, 'FORBIDDEN');
+      }
+
+      Object.assign(farm, req.body);
+      await farm.save();
+
+      res.status(200).json({
+        success: true,
+        data: farm.toJSON(),
+        message: 'Farm updated successfully',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// DELETE /api/farms/:id
+router.delete(
+  '/:id',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.id);
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+
+      const isOwner = farm.owner.toString() === req.user!.id;
+      const isAdmin = req.user!.role === 'admin';
+
+      if (!isOwner && !isAdmin) {
+        throw new AppError('Forbidden: only the farm owner or an administrator can delete this farm', 403, 'FORBIDDEN');
+      }
+
+      // Log farm deletion before deleting
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'farm_delete',
+        entity: 'farm',
+        entityId: farm.id,
+        meta: { district: farm.district, upazila: farm.upazila, owner: farm.owner },
+      });
+
+      const adviceRecords = await AdviceRecord.find({ farm: farm.id }).select('_id').lean();
+      const adviceIds = adviceRecords.map((record) => record._id);
+
+      // Cascade delete related records, including feedback that references advice
+      await Promise.all([
+        RiskSnapshot.deleteMany({ farm: farm.id }),
+        AdviceFeedback.deleteMany({ adviceRecord: { $in: adviceIds } }),
+        AdviceRecord.deleteMany({ farm: farm.id }),
+        BacktestRun.deleteMany({ farm: farm.id }),
+        Farm.findByIdAndDelete(farm.id),
+      ]);
+
+      res.status(200).json({
+        success: true,
+        message: 'Farm and associated risk/advice records successfully deleted',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+export const farmRoutes = router;

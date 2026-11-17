@@ -1,0 +1,2952 @@
+{
+  "location": {
+    "latitude": 23.81,
+    "longitude": 90.41,
+    "name": "Dhaka, Bangladesh"
+  },
+  "requestedStart": "2024-01-01",
+  "requestedEnd": "2024-12-31",
+  "source": "NASA POWER",
+  "sourceUrls": [
+    "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX%2CT2M_MIN%2CPRECTOTCORR%2CRH2M&community=AG&longitude=90.41&latitude=23.81&start=20240101&end=20240330&format=JSON",
+    "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX%2CT2M_MIN%2CPRECTOTCORR%2CRH2M&community=AG&longitude=90.41&latitude=23.81&start=20240331&end=20240628&format=JSON",
+    "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX%2CT2M_MIN%2CPRECTOTCORR%2CRH2M&community=AG&longitude=90.41&latitude=23.81&start=20240629&end=20240926&format=JSON",
+    "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX%2CT2M_MIN%2CPRECTOTCORR%2CRH2M&community=AG&longitude=90.41&latitude=23.81&start=20240927&end=20241225&format=JSON",
+    "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=T2M_MAX%2CT2M_MIN%2CPRECTOTCORR%2CRH2M&community=AG&longitude=90.41&latitude=23.81&start=20241226&end=20241231&format=JSON"
+  ],
+  "retrievedAt": "2026-10-22T17:49:59.759Z",
+  "days": [
+    {
+      "date": "2024-01-01",
+      "tmax": 24.25,
+      "tmin": 12.67,
+      "precipitation": 0.01,
+      "humidity": 82.59,
+      "complete": true
+    },
+    {
+      "date": "2024-01-02",
+      "tmax": 23.28,
+      "tmin": 12.01,
+      "precipitation": 0.8,
+      "humidity": 83.71,
+      "complete": true
+    },
+    {
+      "date": "2024-01-03",
+      "tmax": 24.13,
+      "tmin": 10.83,
+      "precipitation": 0,
+      "humidity": 78.79,
+      "complete": true
+    },
+    {
+      "date": "2024-01-04",
+      "tmax": 23.26,
+      "tmin": 11.31,
+      "precipitation": 0,
+      "humidity": 80.55,
+      "complete": true
+    },
+    {
+      "date": "2024-01-05",
+      "tmax": 23.48,
+      "tmin": 11.8,
+      "precipitation": 0,
+      "humidity": 79.4,
+      "complete": true
+    },
+    {
+      "date": "2024-01-06",
+      "tmax": 24.57,
+      "tmin": 12.08,
+      "precipitation": 0,
+      "humidity": 79.09,
+      "complete": true
+    },
+    {
+      "date": "2024-01-07",
+      "tmax": 24.62,
+      "tmin": 13.06,
+      "precipitation": 0,
+      "humidity": 79.22,
+      "complete": true
+    },
+    {
+      "date": "2024-01-08",
+      "tmax": 24.45,
+      "tmin": 12.64,
+      "precipitation": 0,
+      "humidity": 82.54,
+      "complete": true
+    },
+    {
+      "date": "2024-01-09",
+      "tmax": 23.77,
+      "tmin": 11.3,
+      "precipitation": 0,
+      "humidity": 80.49,
+      "complete": true
+    },
+    {
+      "date": "2024-01-10",
+      "tmax": 23.29,
+      "tmin": 10.15,
+      "precipitation": 0,
+      "humidity": 76.28,
+      "complete": true
+    },
+    {
+      "date": "2024-01-11",
+      "tmax": 22.94,
+      "tmin": 11.42,
+      "precipitation": 0,
+      "humidity": 80.2,
+      "complete": true
+    },
+    {
+      "date": "2024-01-12",
+      "tmax": 22.33,
+      "tmin": 9.15,
+      "precipitation": 0,
+      "humidity": 81.03,
+      "complete": true
+    },
+    {
+      "date": "2024-01-13",
+      "tmax": 22.14,
+      "tmin": 9.7,
+      "precipitation": 0,
+      "humidity": 80.44,
+      "complete": true
+    },
+    {
+      "date": "2024-01-14",
+      "tmax": 22.43,
+      "tmin": 9.45,
+      "precipitation": 0,
+      "humidity": 77.33,
+      "complete": true
+    },
+    {
+      "date": "2024-01-15",
+      "tmax": 22.68,
+      "tmin": 11.43,
+      "precipitation": 0,
+      "humidity": 79.18,
+      "complete": true
+    },
+    {
+      "date": "2024-01-16",
+      "tmax": 21.2,
+      "tmin": 10.64,
+      "precipitation": 0,
+      "humidity": 78.05,
+      "complete": true
+    },
+    {
+      "date": "2024-01-17",
+      "tmax": 21.21,
+      "tmin": 10.47,
+      "precipitation": 0,
+      "humidity": 74.3,
+      "complete": true
+    },
+    {
+      "date": "2024-01-18",
+      "tmax": 22,
+      "tmin": 9.5,
+      "precipitation": 0.16,
+      "humidity": 74.12,
+      "complete": true
+    },
+    {
+      "date": "2024-01-19",
+      "tmax": 23.84,
+      "tmin": 12.3,
+      "precipitation": 0.24,
+      "humidity": 76.35,
+      "complete": true
+    },
+    {
+      "date": "2024-01-20",
+      "tmax": 22.56,
+      "tmin": 10.57,
+      "precipitation": 23.03,
+      "humidity": 80.02,
+      "complete": true
+    },
+    {
+      "date": "2024-01-21",
+      "tmax": 21.27,
+      "tmin": 9.14,
+      "precipitation": 0.04,
+      "humidity": 75.8,
+      "complete": true
+    },
+    {
+      "date": "2024-01-22",
+      "tmax": 21.23,
+      "tmin": 7.53,
+      "precipitation": 0,
+      "humidity": 71.01,
+      "complete": true
+    },
+    {
+      "date": "2024-01-23",
+      "tmax": 21.9,
+      "tmin": 8.51,
+      "precipitation": 0,
+      "humidity": 75.46,
+      "complete": true
+    },
+    {
+      "date": "2024-01-24",
+      "tmax": 22.25,
+      "tmin": 9.73,
+      "precipitation": 2.35,
+      "humidity": 76.25,
+      "complete": true
+    },
+    {
+      "date": "2024-01-25",
+      "tmax": 23.35,
+      "tmin": 10.42,
+      "precipitation": 0.17,
+      "humidity": 72.77,
+      "complete": true
+    },
+    {
+      "date": "2024-01-26",
+      "tmax": 21.91,
+      "tmin": 9.48,
+      "precipitation": 0.28,
+      "humidity": 70.4,
+      "complete": true
+    },
+    {
+      "date": "2024-01-27",
+      "tmax": 21.98,
+      "tmin": 8.51,
+      "precipitation": 0,
+      "humidity": 72.61,
+      "complete": true
+    },
+    {
+      "date": "2024-01-28",
+      "tmax": 22.76,
+      "tmin": 8.87,
+      "precipitation": 0,
+      "humidity": 69.19,
+      "complete": true
+    },
+    {
+      "date": "2024-01-29",
+      "tmax": 23.89,
+      "tmin": 9.77,
+      "precipitation": 0,
+      "humidity": 66,
+      "complete": true
+    },
+    {
+      "date": "2024-01-30",
+      "tmax": 24.11,
+      "tmin": 11.53,
+      "precipitation": 0,
+      "humidity": 58.66,
+      "complete": true
+    },
+    {
+      "date": "2024-01-31",
+      "tmax": 25.46,
+      "tmin": 12.53,
+      "precipitation": 0.13,
+      "humidity": 66.53,
+      "complete": true
+    },
+    {
+      "date": "2024-02-01",
+      "tmax": 24.8,
+      "tmin": 15.26,
+      "precipitation": 0.45,
+      "humidity": 74.65,
+      "complete": true
+    },
+    {
+      "date": "2024-02-02",
+      "tmax": 25.4,
+      "tmin": 15.55,
+      "precipitation": 1.02,
+      "humidity": 80.12,
+      "complete": true
+    },
+    {
+      "date": "2024-02-03",
+      "tmax": 26.08,
+      "tmin": 13.41,
+      "precipitation": 0.03,
+      "humidity": 68.65,
+      "complete": true
+    },
+    {
+      "date": "2024-02-04",
+      "tmax": 25,
+      "tmin": 12.57,
+      "precipitation": 0.03,
+      "humidity": 57.59,
+      "complete": true
+    },
+    {
+      "date": "2024-02-05",
+      "tmax": 26.27,
+      "tmin": 13.46,
+      "precipitation": 0,
+      "humidity": 60.9,
+      "complete": true
+    },
+    {
+      "date": "2024-02-06",
+      "tmax": 25.88,
+      "tmin": 14.49,
+      "precipitation": 0,
+      "humidity": 72.2,
+      "complete": true
+    },
+    {
+      "date": "2024-02-07",
+      "tmax": 25.57,
+      "tmin": 15.03,
+      "precipitation": 0,
+      "humidity": 71.86,
+      "complete": true
+    },
+    {
+      "date": "2024-02-08",
+      "tmax": 23.96,
+      "tmin": 12.2,
+      "precipitation": 0,
+      "humidity": 54.29,
+      "complete": true
+    },
+    {
+      "date": "2024-02-09",
+      "tmax": 23.85,
+      "tmin": 9.87,
+      "precipitation": 0,
+      "humidity": 59.93,
+      "complete": true
+    },
+    {
+      "date": "2024-02-10",
+      "tmax": 26.01,
+      "tmin": 10.77,
+      "precipitation": 0,
+      "humidity": 65.66,
+      "complete": true
+    },
+    {
+      "date": "2024-02-11",
+      "tmax": 27.09,
+      "tmin": 11.38,
+      "precipitation": 0,
+      "humidity": 65.11,
+      "complete": true
+    },
+    {
+      "date": "2024-02-12",
+      "tmax": 27.23,
+      "tmin": 13.07,
+      "precipitation": 0,
+      "humidity": 57.28,
+      "complete": true
+    },
+    {
+      "date": "2024-02-13",
+      "tmax": 28.71,
+      "tmin": 13.26,
+      "precipitation": 0,
+      "humidity": 53.5,
+      "complete": true
+    },
+    {
+      "date": "2024-02-14",
+      "tmax": 28.62,
+      "tmin": 15.56,
+      "precipitation": 0,
+      "humidity": 60.8,
+      "complete": true
+    },
+    {
+      "date": "2024-02-15",
+      "tmax": 28.34,
+      "tmin": 16.75,
+      "precipitation": 0.23,
+      "humidity": 70.64,
+      "complete": true
+    },
+    {
+      "date": "2024-02-16",
+      "tmax": 28.53,
+      "tmin": 16.05,
+      "precipitation": 0,
+      "humidity": 71.68,
+      "complete": true
+    },
+    {
+      "date": "2024-02-17",
+      "tmax": 28.32,
+      "tmin": 14.33,
+      "precipitation": 0.2,
+      "humidity": 60.58,
+      "complete": true
+    },
+    {
+      "date": "2024-02-18",
+      "tmax": 27.84,
+      "tmin": 16.47,
+      "precipitation": 0,
+      "humidity": 49.02,
+      "complete": true
+    },
+    {
+      "date": "2024-02-19",
+      "tmax": 28.26,
+      "tmin": 14.69,
+      "precipitation": 0,
+      "humidity": 46.54,
+      "complete": true
+    },
+    {
+      "date": "2024-02-20",
+      "tmax": 29.97,
+      "tmin": 15.35,
+      "precipitation": 0,
+      "humidity": 65.52,
+      "complete": true
+    },
+    {
+      "date": "2024-02-21",
+      "tmax": 32.21,
+      "tmin": 18.78,
+      "precipitation": 0.78,
+      "humidity": 72.26,
+      "complete": true
+    },
+    {
+      "date": "2024-02-22",
+      "tmax": 32.21,
+      "tmin": 20.04,
+      "precipitation": 19.97,
+      "humidity": 77.89,
+      "complete": true
+    },
+    {
+      "date": "2024-02-23",
+      "tmax": 28.1,
+      "tmin": 18.41,
+      "precipitation": 7.81,
+      "humidity": 66.8,
+      "complete": true
+    },
+    {
+      "date": "2024-02-24",
+      "tmax": 28.96,
+      "tmin": 15.75,
+      "precipitation": 1.57,
+      "humidity": 63.53,
+      "complete": true
+    },
+    {
+      "date": "2024-02-25",
+      "tmax": 27.5,
+      "tmin": 15.9,
+      "precipitation": 1.54,
+      "humidity": 60.41,
+      "complete": true
+    },
+    {
+      "date": "2024-02-26",
+      "tmax": 28.83,
+      "tmin": 13.75,
+      "precipitation": 2.34,
+      "humidity": 60.51,
+      "complete": true
+    },
+    {
+      "date": "2024-02-27",
+      "tmax": 29.53,
+      "tmin": 16.39,
+      "precipitation": 0,
+      "humidity": 53.56,
+      "complete": true
+    },
+    {
+      "date": "2024-02-28",
+      "tmax": 28.79,
+      "tmin": 17.33,
+      "precipitation": 0,
+      "humidity": 50.74,
+      "complete": true
+    },
+    {
+      "date": "2024-02-29",
+      "tmax": 29.57,
+      "tmin": 17.51,
+      "precipitation": 0,
+      "humidity": 56.47,
+      "complete": true
+    },
+    {
+      "date": "2024-03-01",
+      "tmax": 29.72,
+      "tmin": 15.73,
+      "precipitation": 0,
+      "humidity": 52.84,
+      "complete": true
+    },
+    {
+      "date": "2024-03-02",
+      "tmax": 30.12,
+      "tmin": 15.18,
+      "precipitation": 0,
+      "humidity": 49.16,
+      "complete": true
+    },
+    {
+      "date": "2024-03-03",
+      "tmax": 30.88,
+      "tmin": 17.65,
+      "precipitation": 0.01,
+      "humidity": 48.57,
+      "complete": true
+    },
+    {
+      "date": "2024-03-04",
+      "tmax": 28.92,
+      "tmin": 18.17,
+      "precipitation": 1.09,
+      "humidity": 57.07,
+      "complete": true
+    },
+    {
+      "date": "2024-03-05",
+      "tmax": 31.32,
+      "tmin": 17.49,
+      "precipitation": 1.14,
+      "humidity": 62.05,
+      "complete": true
+    },
+    {
+      "date": "2024-03-06",
+      "tmax": 30.71,
+      "tmin": 15.84,
+      "precipitation": 0,
+      "humidity": 45.73,
+      "complete": true
+    },
+    {
+      "date": "2024-03-07",
+      "tmax": 30.93,
+      "tmin": 15.35,
+      "precipitation": 0,
+      "humidity": 40.27,
+      "complete": true
+    },
+    {
+      "date": "2024-03-08",
+      "tmax": 31.18,
+      "tmin": 16.82,
+      "precipitation": 0,
+      "humidity": 41.22,
+      "complete": true
+    },
+    {
+      "date": "2024-03-09",
+      "tmax": 30.87,
+      "tmin": 18.25,
+      "precipitation": 0,
+      "humidity": 36.85,
+      "complete": true
+    },
+    {
+      "date": "2024-03-10",
+      "tmax": 30.6,
+      "tmin": 17.04,
+      "precipitation": 0,
+      "humidity": 38.09,
+      "complete": true
+    },
+    {
+      "date": "2024-03-11",
+      "tmax": 31.06,
+      "tmin": 14.63,
+      "precipitation": 0,
+      "humidity": 45.63,
+      "complete": true
+    },
+    {
+      "date": "2024-03-12",
+      "tmax": 33.26,
+      "tmin": 17.8,
+      "precipitation": 0,
+      "humidity": 45.33,
+      "complete": true
+    },
+    {
+      "date": "2024-03-13",
+      "tmax": 33.94,
+      "tmin": 18.05,
+      "precipitation": 0,
+      "humidity": 62.1,
+      "complete": true
+    },
+    {
+      "date": "2024-03-14",
+      "tmax": 33.52,
+      "tmin": 20.2,
+      "precipitation": 2.36,
+      "humidity": 70.6,
+      "complete": true
+    },
+    {
+      "date": "2024-03-15",
+      "tmax": 33.97,
+      "tmin": 21.41,
+      "precipitation": 4.51,
+      "humidity": 64.5,
+      "complete": true
+    },
+    {
+      "date": "2024-03-16",
+      "tmax": 34.07,
+      "tmin": 20.04,
+      "precipitation": 5.91,
+      "humidity": 62.64,
+      "complete": true
+    },
+    {
+      "date": "2024-03-17",
+      "tmax": 34.82,
+      "tmin": 21.41,
+      "precipitation": 1.35,
+      "humidity": 54.17,
+      "complete": true
+    },
+    {
+      "date": "2024-03-18",
+      "tmax": 34.41,
+      "tmin": 22.37,
+      "precipitation": 0.97,
+      "humidity": 49.58,
+      "complete": true
+    },
+    {
+      "date": "2024-03-19",
+      "tmax": 35,
+      "tmin": 23.3,
+      "precipitation": 1.21,
+      "humidity": 53.08,
+      "complete": true
+    },
+    {
+      "date": "2024-03-20",
+      "tmax": 28.86,
+      "tmin": 20.86,
+      "precipitation": 8.05,
+      "humidity": 64.58,
+      "complete": true
+    },
+    {
+      "date": "2024-03-21",
+      "tmax": 29.87,
+      "tmin": 19.34,
+      "precipitation": 3.11,
+      "humidity": 66.51,
+      "complete": true
+    },
+    {
+      "date": "2024-03-22",
+      "tmax": 29.6,
+      "tmin": 18.95,
+      "precipitation": 4.61,
+      "humidity": 67.32,
+      "complete": true
+    },
+    {
+      "date": "2024-03-23",
+      "tmax": 30.81,
+      "tmin": 18.53,
+      "precipitation": 8.67,
+      "humidity": 70.72,
+      "complete": true
+    },
+    {
+      "date": "2024-03-24",
+      "tmax": 33.02,
+      "tmin": 21.24,
+      "precipitation": 13.54,
+      "humidity": 74.2,
+      "complete": true
+    },
+    {
+      "date": "2024-03-25",
+      "tmax": 32.08,
+      "tmin": 21.03,
+      "precipitation": 10.08,
+      "humidity": 75.05,
+      "complete": true
+    },
+    {
+      "date": "2024-03-26",
+      "tmax": 32.58,
+      "tmin": 21.29,
+      "precipitation": 11.95,
+      "humidity": 71.73,
+      "complete": true
+    },
+    {
+      "date": "2024-03-27",
+      "tmax": 33.51,
+      "tmin": 20.41,
+      "precipitation": 0.09,
+      "humidity": 63.5,
+      "complete": true
+    },
+    {
+      "date": "2024-03-28",
+      "tmax": 33.21,
+      "tmin": 21.67,
+      "precipitation": 1.82,
+      "humidity": 66.45,
+      "complete": true
+    },
+    {
+      "date": "2024-03-29",
+      "tmax": 32.83,
+      "tmin": 21.46,
+      "precipitation": 3.89,
+      "humidity": 69.66,
+      "complete": true
+    },
+    {
+      "date": "2024-03-30",
+      "tmax": 32.82,
+      "tmin": 22.76,
+      "precipitation": 11.93,
+      "humidity": 76.71,
+      "complete": true
+    },
+    {
+      "date": "2024-03-31",
+      "tmax": 35.58,
+      "tmin": 24.22,
+      "precipitation": 17.01,
+      "humidity": 76.55,
+      "complete": true
+    },
+    {
+      "date": "2024-04-01",
+      "tmax": 35.58,
+      "tmin": 24.09,
+      "precipitation": 25.61,
+      "humidity": 73.05,
+      "complete": true
+    },
+    {
+      "date": "2024-04-02",
+      "tmax": 35.93,
+      "tmin": 23.73,
+      "precipitation": 0.35,
+      "humidity": 69.25,
+      "complete": true
+    },
+    {
+      "date": "2024-04-03",
+      "tmax": 36.46,
+      "tmin": 24.09,
+      "precipitation": 1.1,
+      "humidity": 65.67,
+      "complete": true
+    },
+    {
+      "date": "2024-04-04",
+      "tmax": 36.72,
+      "tmin": 23.7,
+      "precipitation": 0.74,
+      "humidity": 72.05,
+      "complete": true
+    },
+    {
+      "date": "2024-04-05",
+      "tmax": 35.76,
+      "tmin": 23.97,
+      "precipitation": 0.72,
+      "humidity": 74.71,
+      "complete": true
+    },
+    {
+      "date": "2024-04-06",
+      "tmax": 38.04,
+      "tmin": 24.19,
+      "precipitation": 0.13,
+      "humidity": 65.07,
+      "complete": true
+    },
+    {
+      "date": "2024-04-07",
+      "tmax": 36.49,
+      "tmin": 24.22,
+      "precipitation": 3.78,
+      "humidity": 69.6,
+      "complete": true
+    },
+    {
+      "date": "2024-04-08",
+      "tmax": 36.39,
+      "tmin": 23.35,
+      "precipitation": 0.12,
+      "humidity": 55.83,
+      "complete": true
+    },
+    {
+      "date": "2024-04-09",
+      "tmax": 36.16,
+      "tmin": 22.57,
+      "precipitation": 0,
+      "humidity": 50.76,
+      "complete": true
+    },
+    {
+      "date": "2024-04-10",
+      "tmax": 36.44,
+      "tmin": 22.61,
+      "precipitation": 0,
+      "humidity": 48.73,
+      "complete": true
+    },
+    {
+      "date": "2024-04-11",
+      "tmax": 36.39,
+      "tmin": 22.02,
+      "precipitation": 0,
+      "humidity": 50.64,
+      "complete": true
+    },
+    {
+      "date": "2024-04-12",
+      "tmax": 36.96,
+      "tmin": 23.47,
+      "precipitation": 0,
+      "humidity": 48.21,
+      "complete": true
+    },
+    {
+      "date": "2024-04-13",
+      "tmax": 37.12,
+      "tmin": 22.54,
+      "precipitation": 0,
+      "humidity": 50.56,
+      "complete": true
+    },
+    {
+      "date": "2024-04-14",
+      "tmax": 37.67,
+      "tmin": 23.54,
+      "precipitation": 0,
+      "humidity": 48.85,
+      "complete": true
+    },
+    {
+      "date": "2024-04-15",
+      "tmax": 38.22,
+      "tmin": 24.14,
+      "precipitation": 0.01,
+      "humidity": 48.7,
+      "complete": true
+    },
+    {
+      "date": "2024-04-16",
+      "tmax": 38.82,
+      "tmin": 25.38,
+      "precipitation": 1.38,
+      "humidity": 56.36,
+      "complete": true
+    },
+    {
+      "date": "2024-04-17",
+      "tmax": 38.44,
+      "tmin": 24.79,
+      "precipitation": 6.58,
+      "humidity": 66.77,
+      "complete": true
+    },
+    {
+      "date": "2024-04-18",
+      "tmax": 37.25,
+      "tmin": 25.97,
+      "precipitation": 7.51,
+      "humidity": 69.97,
+      "complete": true
+    },
+    {
+      "date": "2024-04-19",
+      "tmax": 39.64,
+      "tmin": 25.71,
+      "precipitation": 3.72,
+      "humidity": 65.04,
+      "complete": true
+    },
+    {
+      "date": "2024-04-20",
+      "tmax": 40.8,
+      "tmin": 25.27,
+      "precipitation": 3.13,
+      "humidity": 60.99,
+      "complete": true
+    },
+    {
+      "date": "2024-04-21",
+      "tmax": 41.29,
+      "tmin": 24.75,
+      "precipitation": 0.3,
+      "humidity": 62.32,
+      "complete": true
+    },
+    {
+      "date": "2024-04-22",
+      "tmax": 40.65,
+      "tmin": 27.03,
+      "precipitation": 1.21,
+      "humidity": 61.93,
+      "complete": true
+    },
+    {
+      "date": "2024-04-23",
+      "tmax": 38.62,
+      "tmin": 25.56,
+      "precipitation": 0.63,
+      "humidity": 58.69,
+      "complete": true
+    },
+    {
+      "date": "2024-04-24",
+      "tmax": 39.89,
+      "tmin": 25.98,
+      "precipitation": 0,
+      "humidity": 52.86,
+      "complete": true
+    },
+    {
+      "date": "2024-04-25",
+      "tmax": 41.24,
+      "tmin": 25.5,
+      "precipitation": 0.09,
+      "humidity": 53.97,
+      "complete": true
+    },
+    {
+      "date": "2024-04-26",
+      "tmax": 40.89,
+      "tmin": 25.55,
+      "precipitation": 0.29,
+      "humidity": 56.29,
+      "complete": true
+    },
+    {
+      "date": "2024-04-27",
+      "tmax": 40.83,
+      "tmin": 25.79,
+      "precipitation": 1.83,
+      "humidity": 60.45,
+      "complete": true
+    },
+    {
+      "date": "2024-04-28",
+      "tmax": 41.64,
+      "tmin": 26.24,
+      "precipitation": 1.19,
+      "humidity": 59.34,
+      "complete": true
+    },
+    {
+      "date": "2024-04-29",
+      "tmax": 41.86,
+      "tmin": 26.79,
+      "precipitation": 1.52,
+      "humidity": 57.23,
+      "complete": true
+    },
+    {
+      "date": "2024-04-30",
+      "tmax": 43.27,
+      "tmin": 26.12,
+      "precipitation": 0.08,
+      "humidity": 58.62,
+      "complete": true
+    },
+    {
+      "date": "2024-05-01",
+      "tmax": 42.2,
+      "tmin": 26.64,
+      "precipitation": 1.17,
+      "humidity": 58.65,
+      "complete": true
+    },
+    {
+      "date": "2024-05-02",
+      "tmax": 39.36,
+      "tmin": 27.12,
+      "precipitation": 6.5,
+      "humidity": 66.03,
+      "complete": true
+    },
+    {
+      "date": "2024-05-03",
+      "tmax": 39.35,
+      "tmin": 24.97,
+      "precipitation": 2.59,
+      "humidity": 59.77,
+      "complete": true
+    },
+    {
+      "date": "2024-05-04",
+      "tmax": 37.02,
+      "tmin": 26.38,
+      "precipitation": 5.94,
+      "humidity": 64.68,
+      "complete": true
+    },
+    {
+      "date": "2024-05-05",
+      "tmax": 35.58,
+      "tmin": 26.21,
+      "precipitation": 25.11,
+      "humidity": 76.19,
+      "complete": true
+    },
+    {
+      "date": "2024-05-06",
+      "tmax": 33.89,
+      "tmin": 26.11,
+      "precipitation": 28.48,
+      "humidity": 81.39,
+      "complete": true
+    },
+    {
+      "date": "2024-05-07",
+      "tmax": 32.26,
+      "tmin": 24.62,
+      "precipitation": 14.28,
+      "humidity": 77.52,
+      "complete": true
+    },
+    {
+      "date": "2024-05-08",
+      "tmax": 29.4,
+      "tmin": 22.73,
+      "precipitation": 26.34,
+      "humidity": 74.54,
+      "complete": true
+    },
+    {
+      "date": "2024-05-09",
+      "tmax": 31.93,
+      "tmin": 22.85,
+      "precipitation": 3.08,
+      "humidity": 68.05,
+      "complete": true
+    },
+    {
+      "date": "2024-05-10",
+      "tmax": 31.7,
+      "tmin": 24.14,
+      "precipitation": 8.96,
+      "humidity": 70.67,
+      "complete": true
+    },
+    {
+      "date": "2024-05-11",
+      "tmax": 30.67,
+      "tmin": 24.65,
+      "precipitation": 36.95,
+      "humidity": 82.19,
+      "complete": true
+    },
+    {
+      "date": "2024-05-12",
+      "tmax": 33.08,
+      "tmin": 23.76,
+      "precipitation": 3.43,
+      "humidity": 73.73,
+      "complete": true
+    },
+    {
+      "date": "2024-05-13",
+      "tmax": 33.54,
+      "tmin": 24.63,
+      "precipitation": 0.34,
+      "humidity": 71.45,
+      "complete": true
+    },
+    {
+      "date": "2024-05-14",
+      "tmax": 34.33,
+      "tmin": 25.59,
+      "precipitation": 1.09,
+      "humidity": 72.57,
+      "complete": true
+    },
+    {
+      "date": "2024-05-15",
+      "tmax": 34.47,
+      "tmin": 26.24,
+      "precipitation": 0.18,
+      "humidity": 73.58,
+      "complete": true
+    },
+    {
+      "date": "2024-05-16",
+      "tmax": 34.62,
+      "tmin": 25.81,
+      "precipitation": 0.06,
+      "humidity": 71.17,
+      "complete": true
+    },
+    {
+      "date": "2024-05-17",
+      "tmax": 35.16,
+      "tmin": 25.67,
+      "precipitation": 0.1,
+      "humidity": 70.22,
+      "complete": true
+    },
+    {
+      "date": "2024-05-18",
+      "tmax": 34.41,
+      "tmin": 26.88,
+      "precipitation": 15.48,
+      "humidity": 79.3,
+      "complete": true
+    },
+    {
+      "date": "2024-05-19",
+      "tmax": 34.86,
+      "tmin": 26.33,
+      "precipitation": 9.12,
+      "humidity": 79.33,
+      "complete": true
+    },
+    {
+      "date": "2024-05-20",
+      "tmax": 33.29,
+      "tmin": 25.72,
+      "precipitation": 6.28,
+      "humidity": 76.71,
+      "complete": true
+    },
+    {
+      "date": "2024-05-21",
+      "tmax": 34.62,
+      "tmin": 25.75,
+      "precipitation": 4.58,
+      "humidity": 69.07,
+      "complete": true
+    },
+    {
+      "date": "2024-05-22",
+      "tmax": 34.61,
+      "tmin": 27.08,
+      "precipitation": 8.22,
+      "humidity": 68.75,
+      "complete": true
+    },
+    {
+      "date": "2024-05-23",
+      "tmax": 35.59,
+      "tmin": 27.06,
+      "precipitation": 1.81,
+      "humidity": 66.31,
+      "complete": true
+    },
+    {
+      "date": "2024-05-24",
+      "tmax": 37.56,
+      "tmin": 27.67,
+      "precipitation": 1.15,
+      "humidity": 66.65,
+      "complete": true
+    },
+    {
+      "date": "2024-05-25",
+      "tmax": 37.2,
+      "tmin": 28.02,
+      "precipitation": 0.58,
+      "humidity": 71.3,
+      "complete": true
+    },
+    {
+      "date": "2024-05-26",
+      "tmax": 34.49,
+      "tmin": 27.72,
+      "precipitation": 39.02,
+      "humidity": 83.1,
+      "complete": true
+    },
+    {
+      "date": "2024-05-27",
+      "tmax": 30.47,
+      "tmin": 26.96,
+      "precipitation": 48.04,
+      "humidity": 89.48,
+      "complete": true
+    },
+    {
+      "date": "2024-05-28",
+      "tmax": 31.33,
+      "tmin": 25.16,
+      "precipitation": 130.72,
+      "humidity": 89.78,
+      "complete": true
+    },
+    {
+      "date": "2024-05-29",
+      "tmax": 33.03,
+      "tmin": 28.03,
+      "precipitation": 7.05,
+      "humidity": 89.77,
+      "complete": true
+    },
+    {
+      "date": "2024-05-30",
+      "tmax": 32.64,
+      "tmin": 28,
+      "precipitation": 8.31,
+      "humidity": 89.74,
+      "complete": true
+    },
+    {
+      "date": "2024-05-31",
+      "tmax": 32.59,
+      "tmin": 27.58,
+      "precipitation": 4.95,
+      "humidity": 87.73,
+      "complete": true
+    },
+    {
+      "date": "2024-06-01",
+      "tmax": 33.33,
+      "tmin": 26.86,
+      "precipitation": 1.94,
+      "humidity": 84.41,
+      "complete": true
+    },
+    {
+      "date": "2024-06-02",
+      "tmax": 32.79,
+      "tmin": 26.54,
+      "precipitation": 14.08,
+      "humidity": 87.25,
+      "complete": true
+    },
+    {
+      "date": "2024-06-03",
+      "tmax": 31.17,
+      "tmin": 26.76,
+      "precipitation": 38.66,
+      "humidity": 89.48,
+      "complete": true
+    },
+    {
+      "date": "2024-06-04",
+      "tmax": 32.03,
+      "tmin": 26.28,
+      "precipitation": 21.42,
+      "humidity": 89.4,
+      "complete": true
+    },
+    {
+      "date": "2024-06-05",
+      "tmax": 32.96,
+      "tmin": 26.41,
+      "precipitation": 15.22,
+      "humidity": 85.9,
+      "complete": true
+    },
+    {
+      "date": "2024-06-06",
+      "tmax": 32.49,
+      "tmin": 26.83,
+      "precipitation": 29.86,
+      "humidity": 87.61,
+      "complete": true
+    },
+    {
+      "date": "2024-06-07",
+      "tmax": 33.9,
+      "tmin": 27.29,
+      "precipitation": 13.86,
+      "humidity": 85.05,
+      "complete": true
+    },
+    {
+      "date": "2024-06-08",
+      "tmax": 32.89,
+      "tmin": 27.02,
+      "precipitation": 18.53,
+      "humidity": 88.77,
+      "complete": true
+    },
+    {
+      "date": "2024-06-09",
+      "tmax": 31.35,
+      "tmin": 27.48,
+      "precipitation": 28.76,
+      "humidity": 92.22,
+      "complete": true
+    },
+    {
+      "date": "2024-06-10",
+      "tmax": 31.03,
+      "tmin": 27.44,
+      "precipitation": 9.26,
+      "humidity": 92.41,
+      "complete": true
+    },
+    {
+      "date": "2024-06-11",
+      "tmax": 31.94,
+      "tmin": 27.17,
+      "precipitation": 2.12,
+      "humidity": 89.01,
+      "complete": true
+    },
+    {
+      "date": "2024-06-12",
+      "tmax": 32.61,
+      "tmin": 25.73,
+      "precipitation": 5.29,
+      "humidity": 86.55,
+      "complete": true
+    },
+    {
+      "date": "2024-06-13",
+      "tmax": 31.85,
+      "tmin": 27.15,
+      "precipitation": 22.35,
+      "humidity": 90.35,
+      "complete": true
+    },
+    {
+      "date": "2024-06-14",
+      "tmax": 31.21,
+      "tmin": 27.05,
+      "precipitation": 21.22,
+      "humidity": 92.1,
+      "complete": true
+    },
+    {
+      "date": "2024-06-15",
+      "tmax": 32.31,
+      "tmin": 27.77,
+      "precipitation": 16.01,
+      "humidity": 90.53,
+      "complete": true
+    },
+    {
+      "date": "2024-06-16",
+      "tmax": 32.97,
+      "tmin": 27.73,
+      "precipitation": 5.59,
+      "humidity": 89.57,
+      "complete": true
+    },
+    {
+      "date": "2024-06-17",
+      "tmax": 31.32,
+      "tmin": 27.8,
+      "precipitation": 10.32,
+      "humidity": 92.54,
+      "complete": true
+    },
+    {
+      "date": "2024-06-18",
+      "tmax": 32.04,
+      "tmin": 27.82,
+      "precipitation": 17.93,
+      "humidity": 91.08,
+      "complete": true
+    },
+    {
+      "date": "2024-06-19",
+      "tmax": 31,
+      "tmin": 27,
+      "precipitation": 43.58,
+      "humidity": 93.66,
+      "complete": true
+    },
+    {
+      "date": "2024-06-20",
+      "tmax": 31.97,
+      "tmin": 26.31,
+      "precipitation": 6.36,
+      "humidity": 89.86,
+      "complete": true
+    },
+    {
+      "date": "2024-06-21",
+      "tmax": 32.29,
+      "tmin": 26.14,
+      "precipitation": 7.22,
+      "humidity": 83.86,
+      "complete": true
+    },
+    {
+      "date": "2024-06-22",
+      "tmax": 31.4,
+      "tmin": 26.42,
+      "precipitation": 8.97,
+      "humidity": 87.05,
+      "complete": true
+    },
+    {
+      "date": "2024-06-23",
+      "tmax": 32.94,
+      "tmin": 26.43,
+      "precipitation": 4.67,
+      "humidity": 86,
+      "complete": true
+    },
+    {
+      "date": "2024-06-24",
+      "tmax": 32.2,
+      "tmin": 27.05,
+      "precipitation": 2.52,
+      "humidity": 88.08,
+      "complete": true
+    },
+    {
+      "date": "2024-06-25",
+      "tmax": 31.74,
+      "tmin": 27.1,
+      "precipitation": 0.75,
+      "humidity": 87.84,
+      "complete": true
+    },
+    {
+      "date": "2024-06-26",
+      "tmax": 33.54,
+      "tmin": 27.09,
+      "precipitation": 7.07,
+      "humidity": 82.8,
+      "complete": true
+    },
+    {
+      "date": "2024-06-27",
+      "tmax": 31.12,
+      "tmin": 26.94,
+      "precipitation": 9.15,
+      "humidity": 90.74,
+      "complete": true
+    },
+    {
+      "date": "2024-06-28",
+      "tmax": 31.84,
+      "tmin": 26.4,
+      "precipitation": 13.89,
+      "humidity": 90.68,
+      "complete": true
+    },
+    {
+      "date": "2024-06-29",
+      "tmax": 31.13,
+      "tmin": 26.94,
+      "precipitation": 20.36,
+      "humidity": 91.21,
+      "complete": true
+    },
+    {
+      "date": "2024-06-30",
+      "tmax": 29.91,
+      "tmin": 27.47,
+      "precipitation": 111.13,
+      "humidity": 94.9,
+      "complete": true
+    },
+    {
+      "date": "2024-07-01",
+      "tmax": 29.54,
+      "tmin": 26.82,
+      "precipitation": 46.61,
+      "humidity": 94.54,
+      "complete": true
+    },
+    {
+      "date": "2024-07-02",
+      "tmax": 30.96,
+      "tmin": 26.37,
+      "precipitation": 33.07,
+      "humidity": 91.79,
+      "complete": true
+    },
+    {
+      "date": "2024-07-03",
+      "tmax": 31.68,
+      "tmin": 26.45,
+      "precipitation": 20.61,
+      "humidity": 90.39,
+      "complete": true
+    },
+    {
+      "date": "2024-07-04",
+      "tmax": 30.79,
+      "tmin": 25.97,
+      "precipitation": 21.55,
+      "humidity": 91.39,
+      "complete": true
+    },
+    {
+      "date": "2024-07-05",
+      "tmax": 30.91,
+      "tmin": 26.55,
+      "precipitation": 14.37,
+      "humidity": 91.58,
+      "complete": true
+    },
+    {
+      "date": "2024-07-06",
+      "tmax": 31.85,
+      "tmin": 25.92,
+      "precipitation": 4.53,
+      "humidity": 88.86,
+      "complete": true
+    },
+    {
+      "date": "2024-07-07",
+      "tmax": 32.86,
+      "tmin": 26.3,
+      "precipitation": 6.19,
+      "humidity": 88.77,
+      "complete": true
+    },
+    {
+      "date": "2024-07-08",
+      "tmax": 31.68,
+      "tmin": 26.5,
+      "precipitation": 4.07,
+      "humidity": 88.41,
+      "complete": true
+    },
+    {
+      "date": "2024-07-09",
+      "tmax": 32.42,
+      "tmin": 26.45,
+      "precipitation": 4.16,
+      "humidity": 89.65,
+      "complete": true
+    },
+    {
+      "date": "2024-07-10",
+      "tmax": 32.7,
+      "tmin": 26.99,
+      "precipitation": 6.97,
+      "humidity": 89.33,
+      "complete": true
+    },
+    {
+      "date": "2024-07-11",
+      "tmax": 32.37,
+      "tmin": 26.76,
+      "precipitation": 25.75,
+      "humidity": 89.95,
+      "complete": true
+    },
+    {
+      "date": "2024-07-12",
+      "tmax": 31.98,
+      "tmin": 26.81,
+      "precipitation": 53.99,
+      "humidity": 90.13,
+      "complete": true
+    },
+    {
+      "date": "2024-07-13",
+      "tmax": 32.84,
+      "tmin": 25.97,
+      "precipitation": 10.99,
+      "humidity": 88.53,
+      "complete": true
+    },
+    {
+      "date": "2024-07-14",
+      "tmax": 32.57,
+      "tmin": 26.79,
+      "precipitation": 3.94,
+      "humidity": 87.3,
+      "complete": true
+    },
+    {
+      "date": "2024-07-15",
+      "tmax": 32.24,
+      "tmin": 26.72,
+      "precipitation": 4.3,
+      "humidity": 89.24,
+      "complete": true
+    },
+    {
+      "date": "2024-07-16",
+      "tmax": 31.51,
+      "tmin": 26.92,
+      "precipitation": 7.49,
+      "humidity": 89.97,
+      "complete": true
+    },
+    {
+      "date": "2024-07-17",
+      "tmax": 30.77,
+      "tmin": 26.69,
+      "precipitation": 1.04,
+      "humidity": 87.84,
+      "complete": true
+    },
+    {
+      "date": "2024-07-18",
+      "tmax": 33.17,
+      "tmin": 26.76,
+      "precipitation": 1.22,
+      "humidity": 84.21,
+      "complete": true
+    },
+    {
+      "date": "2024-07-19",
+      "tmax": 33.22,
+      "tmin": 27.09,
+      "precipitation": 6.68,
+      "humidity": 87.56,
+      "complete": true
+    },
+    {
+      "date": "2024-07-20",
+      "tmax": 32.62,
+      "tmin": 26.84,
+      "precipitation": 6.04,
+      "humidity": 88.68,
+      "complete": true
+    },
+    {
+      "date": "2024-07-21",
+      "tmax": 31.83,
+      "tmin": 26.7,
+      "precipitation": 6.57,
+      "humidity": 90.52,
+      "complete": true
+    },
+    {
+      "date": "2024-07-22",
+      "tmax": 31.14,
+      "tmin": 26.91,
+      "precipitation": 8.26,
+      "humidity": 90.69,
+      "complete": true
+    },
+    {
+      "date": "2024-07-23",
+      "tmax": 32.11,
+      "tmin": 26.44,
+      "precipitation": 4.48,
+      "humidity": 89.11,
+      "complete": true
+    },
+    {
+      "date": "2024-07-24",
+      "tmax": 32.84,
+      "tmin": 26.02,
+      "precipitation": 5.11,
+      "humidity": 90.32,
+      "complete": true
+    },
+    {
+      "date": "2024-07-25",
+      "tmax": 32.94,
+      "tmin": 27.04,
+      "precipitation": 5.94,
+      "humidity": 88.2,
+      "complete": true
+    },
+    {
+      "date": "2024-07-26",
+      "tmax": 33.52,
+      "tmin": 27.36,
+      "precipitation": 5.63,
+      "humidity": 87.65,
+      "complete": true
+    },
+    {
+      "date": "2024-07-27",
+      "tmax": 33.09,
+      "tmin": 27.05,
+      "precipitation": 2.24,
+      "humidity": 87.72,
+      "complete": true
+    },
+    {
+      "date": "2024-07-28",
+      "tmax": 33.34,
+      "tmin": 26.71,
+      "precipitation": 1.92,
+      "humidity": 87.32,
+      "complete": true
+    },
+    {
+      "date": "2024-07-29",
+      "tmax": 33.21,
+      "tmin": 26.83,
+      "precipitation": 4.49,
+      "humidity": 87.74,
+      "complete": true
+    },
+    {
+      "date": "2024-07-30",
+      "tmax": 31.56,
+      "tmin": 26.92,
+      "precipitation": 8.7,
+      "humidity": 90.66,
+      "complete": true
+    },
+    {
+      "date": "2024-07-31",
+      "tmax": 31.91,
+      "tmin": 27.07,
+      "precipitation": 7.74,
+      "humidity": 89.57,
+      "complete": true
+    },
+    {
+      "date": "2024-08-01",
+      "tmax": 30.42,
+      "tmin": 26.36,
+      "precipitation": 55.9,
+      "humidity": 91.87,
+      "complete": true
+    },
+    {
+      "date": "2024-08-02",
+      "tmax": 28.82,
+      "tmin": 26.18,
+      "precipitation": 72.33,
+      "humidity": 93.85,
+      "complete": true
+    },
+    {
+      "date": "2024-08-03",
+      "tmax": 30.46,
+      "tmin": 26.33,
+      "precipitation": 28.88,
+      "humidity": 91.99,
+      "complete": true
+    },
+    {
+      "date": "2024-08-04",
+      "tmax": 32.05,
+      "tmin": 25.95,
+      "precipitation": 12.4,
+      "humidity": 87.93,
+      "complete": true
+    },
+    {
+      "date": "2024-08-05",
+      "tmax": 30.93,
+      "tmin": 25.8,
+      "precipitation": 18.98,
+      "humidity": 89.85,
+      "complete": true
+    },
+    {
+      "date": "2024-08-06",
+      "tmax": 30.72,
+      "tmin": 26.23,
+      "precipitation": 6.61,
+      "humidity": 90.85,
+      "complete": true
+    },
+    {
+      "date": "2024-08-07",
+      "tmax": 31.01,
+      "tmin": 25.94,
+      "precipitation": 5.01,
+      "humidity": 90.23,
+      "complete": true
+    },
+    {
+      "date": "2024-08-08",
+      "tmax": 29.53,
+      "tmin": 25.86,
+      "precipitation": 7.94,
+      "humidity": 92.82,
+      "complete": true
+    },
+    {
+      "date": "2024-08-09",
+      "tmax": 30.76,
+      "tmin": 25.73,
+      "precipitation": 13.83,
+      "humidity": 90.51,
+      "complete": true
+    },
+    {
+      "date": "2024-08-10",
+      "tmax": 32.06,
+      "tmin": 26,
+      "precipitation": 13.24,
+      "humidity": 89.31,
+      "complete": true
+    },
+    {
+      "date": "2024-08-11",
+      "tmax": 31.1,
+      "tmin": 27.09,
+      "precipitation": 7.51,
+      "humidity": 90.23,
+      "complete": true
+    },
+    {
+      "date": "2024-08-12",
+      "tmax": 30.99,
+      "tmin": 26.79,
+      "precipitation": 17.78,
+      "humidity": 91.01,
+      "complete": true
+    },
+    {
+      "date": "2024-08-13",
+      "tmax": 32.05,
+      "tmin": 26.74,
+      "precipitation": 12.09,
+      "humidity": 89.1,
+      "complete": true
+    },
+    {
+      "date": "2024-08-14",
+      "tmax": 31.23,
+      "tmin": 26.64,
+      "precipitation": 9.12,
+      "humidity": 89.52,
+      "complete": true
+    },
+    {
+      "date": "2024-08-15",
+      "tmax": 31.88,
+      "tmin": 26.73,
+      "precipitation": 3,
+      "humidity": 89.18,
+      "complete": true
+    },
+    {
+      "date": "2024-08-16",
+      "tmax": 30.63,
+      "tmin": 25.88,
+      "precipitation": 18.84,
+      "humidity": 89.95,
+      "complete": true
+    },
+    {
+      "date": "2024-08-17",
+      "tmax": 29.48,
+      "tmin": 26.01,
+      "precipitation": 13.31,
+      "humidity": 91.79,
+      "complete": true
+    },
+    {
+      "date": "2024-08-18",
+      "tmax": 28.63,
+      "tmin": 25.57,
+      "precipitation": 24.36,
+      "humidity": 94.23,
+      "complete": true
+    },
+    {
+      "date": "2024-08-19",
+      "tmax": 29.43,
+      "tmin": 26.01,
+      "precipitation": 48.34,
+      "humidity": 93.83,
+      "complete": true
+    },
+    {
+      "date": "2024-08-20",
+      "tmax": 30.72,
+      "tmin": 26.42,
+      "precipitation": 41.5,
+      "humidity": 92.33,
+      "complete": true
+    },
+    {
+      "date": "2024-08-21",
+      "tmax": 29.3,
+      "tmin": 26.96,
+      "precipitation": 85.01,
+      "humidity": 95.05,
+      "complete": true
+    },
+    {
+      "date": "2024-08-22",
+      "tmax": 29.41,
+      "tmin": 26.1,
+      "precipitation": 50.4,
+      "humidity": 94.75,
+      "complete": true
+    },
+    {
+      "date": "2024-08-23",
+      "tmax": 28.59,
+      "tmin": 25.88,
+      "precipitation": 6.82,
+      "humidity": 94.31,
+      "complete": true
+    },
+    {
+      "date": "2024-08-24",
+      "tmax": 29.81,
+      "tmin": 25.73,
+      "precipitation": 7.65,
+      "humidity": 91.82,
+      "complete": true
+    },
+    {
+      "date": "2024-08-25",
+      "tmax": 28.83,
+      "tmin": 25.35,
+      "precipitation": 22.95,
+      "humidity": 92.61,
+      "complete": true
+    },
+    {
+      "date": "2024-08-26",
+      "tmax": 28.8,
+      "tmin": 24.58,
+      "precipitation": 6.55,
+      "humidity": 93.17,
+      "complete": true
+    },
+    {
+      "date": "2024-08-27",
+      "tmax": 31.38,
+      "tmin": 25.19,
+      "precipitation": 1.37,
+      "humidity": 89.98,
+      "complete": true
+    },
+    {
+      "date": "2024-08-28",
+      "tmax": 31.61,
+      "tmin": 25.78,
+      "precipitation": 2.16,
+      "humidity": 85.07,
+      "complete": true
+    },
+    {
+      "date": "2024-08-29",
+      "tmax": 32.49,
+      "tmin": 26.09,
+      "precipitation": 1.29,
+      "humidity": 84.83,
+      "complete": true
+    },
+    {
+      "date": "2024-08-30",
+      "tmax": 31.13,
+      "tmin": 26.34,
+      "precipitation": 3.87,
+      "humidity": 90.1,
+      "complete": true
+    },
+    {
+      "date": "2024-08-31",
+      "tmax": 29.09,
+      "tmin": 26.03,
+      "precipitation": 11.14,
+      "humidity": 93.24,
+      "complete": true
+    },
+    {
+      "date": "2024-09-01",
+      "tmax": 29.97,
+      "tmin": 26.14,
+      "precipitation": 11.47,
+      "humidity": 89.1,
+      "complete": true
+    },
+    {
+      "date": "2024-09-02",
+      "tmax": 31.37,
+      "tmin": 26.13,
+      "precipitation": 7.89,
+      "humidity": 86.02,
+      "complete": true
+    },
+    {
+      "date": "2024-09-03",
+      "tmax": 29.26,
+      "tmin": 26.03,
+      "precipitation": 40.49,
+      "humidity": 93.01,
+      "complete": true
+    },
+    {
+      "date": "2024-09-04",
+      "tmax": 31.19,
+      "tmin": 25.5,
+      "precipitation": 3.2,
+      "humidity": 89.26,
+      "complete": true
+    },
+    {
+      "date": "2024-09-05",
+      "tmax": 30.66,
+      "tmin": 26.22,
+      "precipitation": 12.01,
+      "humidity": 91.48,
+      "complete": true
+    },
+    {
+      "date": "2024-09-06",
+      "tmax": 31.99,
+      "tmin": 25.82,
+      "precipitation": 6.87,
+      "humidity": 82.84,
+      "complete": true
+    },
+    {
+      "date": "2024-09-07",
+      "tmax": 32.04,
+      "tmin": 26.2,
+      "precipitation": 12.16,
+      "humidity": 86.47,
+      "complete": true
+    },
+    {
+      "date": "2024-09-08",
+      "tmax": 32.93,
+      "tmin": 26.57,
+      "precipitation": 4.35,
+      "humidity": 86.01,
+      "complete": true
+    },
+    {
+      "date": "2024-09-09",
+      "tmax": 31.42,
+      "tmin": 26.5,
+      "precipitation": 4.99,
+      "humidity": 89.56,
+      "complete": true
+    },
+    {
+      "date": "2024-09-10",
+      "tmax": 31.27,
+      "tmin": 26.8,
+      "precipitation": 3.6,
+      "humidity": 92.3,
+      "complete": true
+    },
+    {
+      "date": "2024-09-11",
+      "tmax": 31.05,
+      "tmin": 26.48,
+      "precipitation": 5.79,
+      "humidity": 89,
+      "complete": true
+    },
+    {
+      "date": "2024-09-12",
+      "tmax": 33.69,
+      "tmin": 26.44,
+      "precipitation": 6.92,
+      "humidity": 83.79,
+      "complete": true
+    },
+    {
+      "date": "2024-09-13",
+      "tmax": 32.64,
+      "tmin": 27.18,
+      "precipitation": 16.01,
+      "humidity": 89.78,
+      "complete": true
+    },
+    {
+      "date": "2024-09-14",
+      "tmax": 28.99,
+      "tmin": 25.42,
+      "precipitation": 18.29,
+      "humidity": 94.33,
+      "complete": true
+    },
+    {
+      "date": "2024-09-15",
+      "tmax": 28.05,
+      "tmin": 23.78,
+      "precipitation": 55.76,
+      "humidity": 92.96,
+      "complete": true
+    },
+    {
+      "date": "2024-09-16",
+      "tmax": 31.01,
+      "tmin": 24.52,
+      "precipitation": 12.43,
+      "humidity": 90.03,
+      "complete": true
+    },
+    {
+      "date": "2024-09-17",
+      "tmax": 31.87,
+      "tmin": 25.24,
+      "precipitation": 7.62,
+      "humidity": 85.93,
+      "complete": true
+    },
+    {
+      "date": "2024-09-18",
+      "tmax": 32.77,
+      "tmin": 25.99,
+      "precipitation": 0.34,
+      "humidity": 84.22,
+      "complete": true
+    },
+    {
+      "date": "2024-09-19",
+      "tmax": 32.63,
+      "tmin": 26.29,
+      "precipitation": 0.97,
+      "humidity": 88.35,
+      "complete": true
+    },
+    {
+      "date": "2024-09-20",
+      "tmax": 34.78,
+      "tmin": 26.85,
+      "precipitation": 1.77,
+      "humidity": 85.02,
+      "complete": true
+    },
+    {
+      "date": "2024-09-21",
+      "tmax": 32.8,
+      "tmin": 26.99,
+      "precipitation": 9.91,
+      "humidity": 88.46,
+      "complete": true
+    },
+    {
+      "date": "2024-09-22",
+      "tmax": 33.6,
+      "tmin": 25.67,
+      "precipitation": 2.06,
+      "humidity": 83.8,
+      "complete": true
+    },
+    {
+      "date": "2024-09-23",
+      "tmax": 32.59,
+      "tmin": 27.56,
+      "precipitation": 2.87,
+      "humidity": 87.25,
+      "complete": true
+    },
+    {
+      "date": "2024-09-24",
+      "tmax": 28.54,
+      "tmin": 26.85,
+      "precipitation": 11.3,
+      "humidity": 92.14,
+      "complete": true
+    },
+    {
+      "date": "2024-09-25",
+      "tmax": 28.41,
+      "tmin": 25.22,
+      "precipitation": 57.65,
+      "humidity": 95.26,
+      "complete": true
+    },
+    {
+      "date": "2024-09-26",
+      "tmax": 28.68,
+      "tmin": 24.63,
+      "precipitation": 31.79,
+      "humidity": 93.86,
+      "complete": true
+    },
+    {
+      "date": "2024-09-27",
+      "tmax": 30.51,
+      "tmin": 23.87,
+      "precipitation": 13.51,
+      "humidity": 89.3,
+      "complete": true
+    },
+    {
+      "date": "2024-09-28",
+      "tmax": 31.46,
+      "tmin": 24.96,
+      "precipitation": 3.09,
+      "humidity": 89.07,
+      "complete": true
+    },
+    {
+      "date": "2024-09-29",
+      "tmax": 31.65,
+      "tmin": 25.94,
+      "precipitation": 12.17,
+      "humidity": 90.2,
+      "complete": true
+    },
+    {
+      "date": "2024-09-30",
+      "tmax": 31.6,
+      "tmin": 26.48,
+      "precipitation": 6.25,
+      "humidity": 89.97,
+      "complete": true
+    },
+    {
+      "date": "2024-10-01",
+      "tmax": 31.48,
+      "tmin": 26.44,
+      "precipitation": 9.8,
+      "humidity": 89.23,
+      "complete": true
+    },
+    {
+      "date": "2024-10-02",
+      "tmax": 30.95,
+      "tmin": 26.82,
+      "precipitation": 15.72,
+      "humidity": 86.94,
+      "complete": true
+    },
+    {
+      "date": "2024-10-03",
+      "tmax": 29.44,
+      "tmin": 26.15,
+      "precipitation": 43.09,
+      "humidity": 92.88,
+      "complete": true
+    },
+    {
+      "date": "2024-10-04",
+      "tmax": 29.24,
+      "tmin": 25.77,
+      "precipitation": 48.78,
+      "humidity": 92.27,
+      "complete": true
+    },
+    {
+      "date": "2024-10-05",
+      "tmax": 29.69,
+      "tmin": 25.77,
+      "precipitation": 55.65,
+      "humidity": 93.07,
+      "complete": true
+    },
+    {
+      "date": "2024-10-06",
+      "tmax": 29.32,
+      "tmin": 25.66,
+      "precipitation": 13.36,
+      "humidity": 89.24,
+      "complete": true
+    },
+    {
+      "date": "2024-10-07",
+      "tmax": 31.11,
+      "tmin": 24.77,
+      "precipitation": 6.31,
+      "humidity": 86.77,
+      "complete": true
+    },
+    {
+      "date": "2024-10-08",
+      "tmax": 30.46,
+      "tmin": 24.99,
+      "precipitation": 8.5,
+      "humidity": 87.75,
+      "complete": true
+    },
+    {
+      "date": "2024-10-09",
+      "tmax": 30.28,
+      "tmin": 25.15,
+      "precipitation": 5.23,
+      "humidity": 87.73,
+      "complete": true
+    },
+    {
+      "date": "2024-10-10",
+      "tmax": 29.59,
+      "tmin": 24.75,
+      "precipitation": 5.92,
+      "humidity": 90.88,
+      "complete": true
+    },
+    {
+      "date": "2024-10-11",
+      "tmax": 30.17,
+      "tmin": 25.34,
+      "precipitation": 9.9,
+      "humidity": 90.96,
+      "complete": true
+    },
+    {
+      "date": "2024-10-12",
+      "tmax": 30.89,
+      "tmin": 25.12,
+      "precipitation": 30.24,
+      "humidity": 87.32,
+      "complete": true
+    },
+    {
+      "date": "2024-10-13",
+      "tmax": 30.99,
+      "tmin": 24.93,
+      "precipitation": 2.1,
+      "humidity": 84.77,
+      "complete": true
+    },
+    {
+      "date": "2024-10-14",
+      "tmax": 30.04,
+      "tmin": 22.94,
+      "precipitation": 0,
+      "humidity": 83.21,
+      "complete": true
+    },
+    {
+      "date": "2024-10-15",
+      "tmax": 29.94,
+      "tmin": 23.52,
+      "precipitation": 0.05,
+      "humidity": 82.42,
+      "complete": true
+    },
+    {
+      "date": "2024-10-16",
+      "tmax": 30.81,
+      "tmin": 23.1,
+      "precipitation": 0.65,
+      "humidity": 80.83,
+      "complete": true
+    },
+    {
+      "date": "2024-10-17",
+      "tmax": 30.78,
+      "tmin": 23.96,
+      "precipitation": 4.76,
+      "humidity": 85.41,
+      "complete": true
+    },
+    {
+      "date": "2024-10-18",
+      "tmax": 30.39,
+      "tmin": 23.57,
+      "precipitation": 4.24,
+      "humidity": 87.38,
+      "complete": true
+    },
+    {
+      "date": "2024-10-19",
+      "tmax": 30.48,
+      "tmin": 24.2,
+      "precipitation": 5.27,
+      "humidity": 82.46,
+      "complete": true
+    },
+    {
+      "date": "2024-10-20",
+      "tmax": 29.75,
+      "tmin": 22.97,
+      "precipitation": 0.55,
+      "humidity": 84.88,
+      "complete": true
+    },
+    {
+      "date": "2024-10-21",
+      "tmax": 30.25,
+      "tmin": 21.79,
+      "precipitation": 0,
+      "humidity": 81.92,
+      "complete": true
+    },
+    {
+      "date": "2024-10-22",
+      "tmax": 30.88,
+      "tmin": 22.82,
+      "precipitation": 13.46,
+      "humidity": 84.66,
+      "complete": true
+    },
+    {
+      "date": "2024-10-23",
+      "tmax": 28.58,
+      "tmin": 24.47,
+      "precipitation": 143.66,
+      "humidity": 92.15,
+      "complete": true
+    },
+    {
+      "date": "2024-10-24",
+      "tmax": 28.25,
+      "tmin": 23.22,
+      "precipitation": 12.66,
+      "humidity": 92.87,
+      "complete": true
+    },
+    {
+      "date": "2024-10-25",
+      "tmax": 29.34,
+      "tmin": 23.2,
+      "precipitation": 3.64,
+      "humidity": 91.01,
+      "complete": true
+    },
+    {
+      "date": "2024-10-26",
+      "tmax": 30.33,
+      "tmin": 24.46,
+      "precipitation": 4.44,
+      "humidity": 88.34,
+      "complete": true
+    },
+    {
+      "date": "2024-10-27",
+      "tmax": 31,
+      "tmin": 22.96,
+      "precipitation": 0.14,
+      "humidity": 80.88,
+      "complete": true
+    },
+    {
+      "date": "2024-10-28",
+      "tmax": 30.29,
+      "tmin": 22.83,
+      "precipitation": 0,
+      "humidity": 85.62,
+      "complete": true
+    },
+    {
+      "date": "2024-10-29",
+      "tmax": 31.39,
+      "tmin": 22.48,
+      "precipitation": 0.03,
+      "humidity": 80.28,
+      "complete": true
+    },
+    {
+      "date": "2024-10-30",
+      "tmax": 30.66,
+      "tmin": 23.39,
+      "precipitation": 1.08,
+      "humidity": 81.36,
+      "complete": true
+    },
+    {
+      "date": "2024-10-31",
+      "tmax": 30.74,
+      "tmin": 25.04,
+      "precipitation": 1.47,
+      "humidity": 83.47,
+      "complete": true
+    },
+    {
+      "date": "2024-11-01",
+      "tmax": 30.15,
+      "tmin": 23.68,
+      "precipitation": 4.61,
+      "humidity": 88.22,
+      "complete": true
+    },
+    {
+      "date": "2024-11-02",
+      "tmax": 29.21,
+      "tmin": 21.19,
+      "precipitation": 0.01,
+      "humidity": 81.79,
+      "complete": true
+    },
+    {
+      "date": "2024-11-03",
+      "tmax": 29.46,
+      "tmin": 20.11,
+      "precipitation": 0,
+      "humidity": 79.46,
+      "complete": true
+    },
+    {
+      "date": "2024-11-04",
+      "tmax": 29.24,
+      "tmin": 20.22,
+      "precipitation": 0.02,
+      "humidity": 82.29,
+      "complete": true
+    },
+    {
+      "date": "2024-11-05",
+      "tmax": 29.32,
+      "tmin": 21.53,
+      "precipitation": 4.63,
+      "humidity": 81.67,
+      "complete": true
+    },
+    {
+      "date": "2024-11-06",
+      "tmax": 27.34,
+      "tmin": 21.91,
+      "precipitation": 6.94,
+      "humidity": 88.43,
+      "complete": true
+    },
+    {
+      "date": "2024-11-07",
+      "tmax": 28.15,
+      "tmin": 20.59,
+      "precipitation": 2.9,
+      "humidity": 86.14,
+      "complete": true
+    },
+    {
+      "date": "2024-11-08",
+      "tmax": 28.06,
+      "tmin": 19.27,
+      "precipitation": 0,
+      "humidity": 83.07,
+      "complete": true
+    },
+    {
+      "date": "2024-11-09",
+      "tmax": 28.5,
+      "tmin": 19.2,
+      "precipitation": 0,
+      "humidity": 83.36,
+      "complete": true
+    },
+    {
+      "date": "2024-11-10",
+      "tmax": 28.76,
+      "tmin": 19.24,
+      "precipitation": 0,
+      "humidity": 80.71,
+      "complete": true
+    },
+    {
+      "date": "2024-11-11",
+      "tmax": 28.68,
+      "tmin": 18.76,
+      "precipitation": 0,
+      "humidity": 82.93,
+      "complete": true
+    },
+    {
+      "date": "2024-11-12",
+      "tmax": 28.66,
+      "tmin": 19.41,
+      "precipitation": 0,
+      "humidity": 81.73,
+      "complete": true
+    },
+    {
+      "date": "2024-11-13",
+      "tmax": 27.19,
+      "tmin": 17.23,
+      "precipitation": 0,
+      "humidity": 80.09,
+      "complete": true
+    },
+    {
+      "date": "2024-11-14",
+      "tmax": 27.32,
+      "tmin": 17.57,
+      "precipitation": 0,
+      "humidity": 85.1,
+      "complete": true
+    },
+    {
+      "date": "2024-11-15",
+      "tmax": 27.14,
+      "tmin": 17.28,
+      "precipitation": 0,
+      "humidity": 84.88,
+      "complete": true
+    },
+    {
+      "date": "2024-11-16",
+      "tmax": 27.32,
+      "tmin": 16.98,
+      "precipitation": 0,
+      "humidity": 81.77,
+      "complete": true
+    },
+    {
+      "date": "2024-11-17",
+      "tmax": 26.52,
+      "tmin": 15.88,
+      "precipitation": 0,
+      "humidity": 75.77,
+      "complete": true
+    },
+    {
+      "date": "2024-11-18",
+      "tmax": 26.25,
+      "tmin": 15.34,
+      "precipitation": 0,
+      "humidity": 74.28,
+      "complete": true
+    },
+    {
+      "date": "2024-11-19",
+      "tmax": 27.01,
+      "tmin": 15.67,
+      "precipitation": 0,
+      "humidity": 73.76,
+      "complete": true
+    },
+    {
+      "date": "2024-11-20",
+      "tmax": 26.36,
+      "tmin": 15.87,
+      "precipitation": 0,
+      "humidity": 71.69,
+      "complete": true
+    },
+    {
+      "date": "2024-11-21",
+      "tmax": 26,
+      "tmin": 15.82,
+      "precipitation": 0,
+      "humidity": 70.59,
+      "complete": true
+    },
+    {
+      "date": "2024-11-22",
+      "tmax": 25.52,
+      "tmin": 16.56,
+      "precipitation": 0,
+      "humidity": 66.26,
+      "complete": true
+    },
+    {
+      "date": "2024-11-23",
+      "tmax": 26.61,
+      "tmin": 16.75,
+      "precipitation": 0,
+      "humidity": 71.7,
+      "complete": true
+    },
+    {
+      "date": "2024-11-24",
+      "tmax": 24.59,
+      "tmin": 15.63,
+      "precipitation": 0,
+      "humidity": 83.74,
+      "complete": true
+    },
+    {
+      "date": "2024-11-25",
+      "tmax": 25.45,
+      "tmin": 15.16,
+      "precipitation": 0,
+      "humidity": 82.26,
+      "complete": true
+    },
+    {
+      "date": "2024-11-26",
+      "tmax": 25.44,
+      "tmin": 14.95,
+      "precipitation": 0,
+      "humidity": 78.37,
+      "complete": true
+    },
+    {
+      "date": "2024-11-27",
+      "tmax": 25.33,
+      "tmin": 15.12,
+      "precipitation": 0,
+      "humidity": 79.06,
+      "complete": true
+    },
+    {
+      "date": "2024-11-28",
+      "tmax": 25.62,
+      "tmin": 14.34,
+      "precipitation": 0,
+      "humidity": 81.62,
+      "complete": true
+    },
+    {
+      "date": "2024-11-29",
+      "tmax": 27.06,
+      "tmin": 16.55,
+      "precipitation": 0,
+      "humidity": 82.18,
+      "complete": true
+    },
+    {
+      "date": "2024-11-30",
+      "tmax": 27.16,
+      "tmin": 17.24,
+      "precipitation": 0.09,
+      "humidity": 80.05,
+      "complete": true
+    },
+    {
+      "date": "2024-12-01",
+      "tmax": 24.33,
+      "tmin": 17.26,
+      "precipitation": 1.35,
+      "humidity": 78.43,
+      "complete": true
+    },
+    {
+      "date": "2024-12-02",
+      "tmax": 25.24,
+      "tmin": 15.65,
+      "precipitation": 0.01,
+      "humidity": 80.77,
+      "complete": true
+    },
+    {
+      "date": "2024-12-03",
+      "tmax": 25.51,
+      "tmin": 15.18,
+      "precipitation": 0,
+      "humidity": 81.38,
+      "complete": true
+    },
+    {
+      "date": "2024-12-04",
+      "tmax": 24.33,
+      "tmin": 13.35,
+      "precipitation": 0,
+      "humidity": 83.03,
+      "complete": true
+    },
+    {
+      "date": "2024-12-05",
+      "tmax": 24.92,
+      "tmin": 14.47,
+      "precipitation": 0,
+      "humidity": 77.13,
+      "complete": true
+    },
+    {
+      "date": "2024-12-06",
+      "tmax": 23.8,
+      "tmin": 13.25,
+      "precipitation": 0,
+      "humidity": 79.78,
+      "complete": true
+    },
+    {
+      "date": "2024-12-07",
+      "tmax": 24.1,
+      "tmin": 12.05,
+      "precipitation": 0,
+      "humidity": 72.38,
+      "complete": true
+    },
+    {
+      "date": "2024-12-08",
+      "tmax": 23.12,
+      "tmin": 11.89,
+      "precipitation": 0,
+      "humidity": 72.32,
+      "complete": true
+    },
+    {
+      "date": "2024-12-09",
+      "tmax": 21.52,
+      "tmin": 11,
+      "precipitation": 0,
+      "humidity": 81.35,
+      "complete": true
+    },
+    {
+      "date": "2024-12-10",
+      "tmax": 23.34,
+      "tmin": 14.16,
+      "precipitation": 0,
+      "humidity": 83.05,
+      "complete": true
+    },
+    {
+      "date": "2024-12-11",
+      "tmax": 22.39,
+      "tmin": 11.31,
+      "precipitation": 0,
+      "humidity": 83.64,
+      "complete": true
+    },
+    {
+      "date": "2024-12-12",
+      "tmax": 22.22,
+      "tmin": 10.01,
+      "precipitation": 0,
+      "humidity": 85.51,
+      "complete": true
+    },
+    {
+      "date": "2024-12-13",
+      "tmax": 22.95,
+      "tmin": 10.44,
+      "precipitation": 0,
+      "humidity": 82.92,
+      "complete": true
+    },
+    {
+      "date": "2024-12-14",
+      "tmax": 23.49,
+      "tmin": 10.57,
+      "precipitation": 0,
+      "humidity": 79.19,
+      "complete": true
+    },
+    {
+      "date": "2024-12-15",
+      "tmax": 22.74,
+      "tmin": 10.8,
+      "precipitation": 0,
+      "humidity": 75.91,
+      "complete": true
+    },
+    {
+      "date": "2024-12-16",
+      "tmax": 24.2,
+      "tmin": 9.74,
+      "precipitation": 0,
+      "humidity": 70.01,
+      "complete": true
+    },
+    {
+      "date": "2024-12-17",
+      "tmax": 25.3,
+      "tmin": 12.5,
+      "precipitation": 0,
+      "humidity": 77.47,
+      "complete": true
+    },
+    {
+      "date": "2024-12-18",
+      "tmax": 24.1,
+      "tmin": 14.03,
+      "precipitation": 0.01,
+      "humidity": 74.36,
+      "complete": true
+    },
+    {
+      "date": "2024-12-19",
+      "tmax": 24.25,
+      "tmin": 12.71,
+      "precipitation": 0,
+      "humidity": 74.75,
+      "complete": true
+    },
+    {
+      "date": "2024-12-20",
+      "tmax": 23.73,
+      "tmin": 11.98,
+      "precipitation": 0,
+      "humidity": 76.16,
+      "complete": true
+    },
+    {
+      "date": "2024-12-21",
+      "tmax": 23.74,
+      "tmin": 13,
+      "precipitation": 0.12,
+      "humidity": 83.67,
+      "complete": true
+    },
+    {
+      "date": "2024-12-22",
+      "tmax": 23.5,
+      "tmin": 11.24,
+      "precipitation": 0.13,
+      "humidity": 82.03,
+      "complete": true
+    },
+    {
+      "date": "2024-12-23",
+      "tmax": 24.33,
+      "tmin": 12.31,
+      "precipitation": 0.02,
+      "humidity": 70.46,
+      "complete": true
+    },
+    {
+      "date": "2024-12-24",
+      "tmax": 23.95,
+      "tmin": 11.62,
+      "precipitation": 0,
+      "humidity": 71.34,
+      "complete": true
+    },
+    {
+      "date": "2024-12-25",
+      "tmax": 23.7,
+      "tmin": 12.54,
+      "precipitation": 0,
+      "humidity": 69.31,
+      "complete": true
+    },
+    {
+      "date": "2024-12-26",
+      "tmax": 25.1,
+      "tmin": 13.07,
+      "precipitation": 0,
+      "humidity": 76.03,
+      "complete": true
+    },
+    {
+      "date": "2024-12-27",
+      "tmax": 24.95,
+      "tmin": 12.59,
+      "precipitation": 0,
+      "humidity": 73.25,
+      "complete": true
+    },
+    {
+      "date": "2024-12-28",
+      "tmax": 25.51,
+      "tmin": 12.97,
+      "precipitation": 0,
+      "humidity": 67.64,
+      "complete": true
+    },
+    {
+      "date": "2024-12-29",
+      "tmax": 25.54,
+      "tmin": 14.1,
+      "precipitation": 0,
+      "humidity": 74.22,
+      "complete": true
+    },
+    {
+      "date": "2024-12-30",
+      "tmax": 25.24,
+      "tmin": 13.44,
+      "precipitation": 0,
+      "humidity": 76.78,
+      "complete": true
+    },
+    {
+      "date": "2024-12-31",
+      "tmax": 23.41,
+      "tmin": 12.92,
+      "precipitation": 0,
+      "humidity": 80.71,
+      "complete": true
+    }
+  ],
+  "completeness": 1,
+  "missingDays": [],
+  "firstValidDate": "2024-01-01",
+  "lastValidDate": "2024-12-31"
+}

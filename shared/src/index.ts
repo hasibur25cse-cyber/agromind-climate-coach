@@ -1,0 +1,595 @@
+// Shared domain definitions for AgroMind Climate Coach
+
+export type UserRole = 'farmer' | 'officer' | 'admin';
+export type SupportedLanguage = 'bn' | 'en';
+export type RiskLevel = 'low' | 'moderate' | 'high' | 'unknown';
+export type AssessedRiskLevel = 'low' | 'moderate' | 'high';
+export type RiskType = 'heat' | 'heavy_rain' | 'drought' | 'cold_wave';
+export type CropStage = 'sowing' | 'vegetative' | 'flowering' | 'ripening' | 'harvest';
+export type VerificationStatus = 'verified' | 'needs_verification';
+export type AdviceFeedbackChoice = 'yes' | 'no' | 'partly';
+
+export interface GeoLocation {
+  type: 'Point';
+  coordinates: [number, number]; // [longitude, latitude]
+}
+
+export interface UserConsent {
+  dataProcessing: boolean;
+  acceptedAt: Date | string;
+}
+
+export interface IUser {
+  id?: string;
+  _id?: string;
+  name: string;
+  email: string;
+  passwordHash?: string;
+  role: UserRole;
+  language: SupportedLanguage;
+  phone?: string;
+  district?: string;
+  consent: UserConsent;
+  officerApproved?: boolean;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface ICrop {
+  name: string;
+  variety?: string;
+  plantingDate?: Date | string;
+  stage?: CropStage;
+}
+
+export interface ISoilTest {
+  ph?: number;
+  organicMatterPercent?: number;
+  nitrogenPpm?: number;
+  phosphorusPpm?: number;
+  potassiumPpm?: number;
+  testedAt?: Date | string;
+}
+
+export interface IFarm {
+  id?: string;
+  _id?: string;
+  owner: string; // User ID
+  name: string;
+  location: GeoLocation;
+  district: string;
+  upazila: string;
+  sizeInDecimal?: number;
+  crop: ICrop;
+  soilType?: string;
+  soilTest?: ISoilTest;
+  waterSource?: string;
+  notes?: string;
+  assignedOfficer?: string; // User ID
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface IKnowledgeSource {
+  id?: string;
+  _id?: string;
+  title: string;
+  publisher: string;
+  url: string;
+  retrievedAt: Date | string;
+  license?: string;
+  language: SupportedLanguage;
+  status: VerificationStatus;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface IKnowledgeChunk {
+  id?: string;
+  _id?: string;
+  source: string; // KnowledgeSource ID
+  text: string;
+  language: SupportedLanguage;
+  crop: string;
+  topic: string;
+  riskTypes: RiskType[];
+  cropStage?: CropStage;
+  status: VerificationStatus;
+  tags: string[];
+  metadata?: Record<string, unknown>;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface IWeatherCache {
+  id?: string;
+  _id?: string;
+  locationKey: string; // formatted "lat,lng" e.g. "23.81,90.41"
+  parameters: string[];
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  data: Record<string, unknown>;
+  fetchedAt: Date | string;
+  source: 'NASA POWER';
+}
+
+export interface IRiskDataSource {
+  name: string;
+  retrievedAt: Date | string;
+  locationKey?: string;
+  url?: string;
+  type?: 'weather' | 'rule';
+}
+
+export interface IRiskSnapshot {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  computedAt: Date | string;
+  riskType: RiskType;
+  level: RiskLevel;
+  score: number | null; // 0 - 100, null when level is unknown
+  explanation: string;
+  inputs: Record<string, unknown>;
+  ruleVersion: string;
+  ruleId?: string;
+  confidence: RiskLevel;
+  dataSources: IRiskDataSource[];
+  createdAt?: Date | string;
+}
+
+export interface IAdviceAction {
+  text: string;
+  sourceChunk?: string;
+  sourceUrl?: string;
+}
+
+export interface IAdviceRecord {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  riskSnapshot: string; // RiskSnapshot ID
+  language: SupportedLanguage;
+  actions: IAdviceAction[];
+  whyThisAdvice: string;
+  confidence: RiskLevel;
+  escalatedToOfficer: boolean;
+  createdAt?: Date | string;
+}
+
+export interface IAdviceFeedback {
+  id?: string;
+  _id?: string;
+  adviceRecord: string; // AdviceRecord ID
+  farmer: string; // User ID
+  followed: AdviceFeedbackChoice;
+  note?: string;
+  createdAt?: Date | string;
+}
+
+export interface IBacktestAlert {
+  date: string;
+  riskType: RiskType;
+  level: RiskLevel;
+  ruleId: string;
+}
+
+export interface IBacktestRun {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  periodStart: string; // YYYY-MM-DD
+  periodEnd: string; // YYYY-MM-DD
+  alerts: IBacktestAlert[];
+  dataSource: string;
+  dataSourceUrl?: string;
+  ruleVersion: string;
+  retrospective: boolean;
+  daysEvaluated: number;
+  daysMissing: number;
+  createdAt?: Date | string;
+}
+
+export type RotationPriority = 'max_yield' | 'save_water' | 'improve_soil' | 'reduce_cost';
+export type IrrigationAccess = 'full' | 'limited' | 'rainfed';
+export type MachineryAccess = 'available' | 'not_available';
+export type RotationOutcome = 'held' | 'at_risk' | 'failed';
+export type ReliabilityLabel = 'high' | 'medium' | 'low';
+export type EvidenceLabel =
+  | 'NASA observation'
+  | 'NASA-derived model'
+  | 'research/extension source'
+  | 'farmer-provided'
+  | 'assumption';
+
+export interface IRotationSequenceItem {
+  cropName: string;
+  cropKey?: string;
+  variety?: string;
+  startMonth: number; // 1-12
+  endMonth: number; // 1-12
+  waterNeedSource?: string;
+}
+
+export interface IRotationPlan {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  name: string;
+  sequence: IRotationSequenceItem[];
+  priority?: RotationPriority;
+  constraints?: {
+    irrigationAccess?: IrrigationAccess;
+    machinery?: MachineryAccess;
+  };
+  origin: 'farmer' | 'suggested';
+  knowledgeChunk?: string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface IRotationEvidenceCard {
+  id: string;
+  label: EvidenceLabel;
+  title: string;
+  detail: string;
+  sourceName?: string;
+  sourceUrl?: string;
+  retrievedAt?: Date | string;
+  localVerificationRisk?: string;
+}
+
+export interface IRotationNdviObservation {
+  date: string;
+  ndvi: number;
+}
+
+export type RotationScorecardAxisId =
+  | 'water_resilience'
+  | 'yield_stability'
+  | 'soil_fertility'
+  | 'cost_labor';
+export type RotationScorecardAxisStatus =
+  | 'derived'
+  | 'source_backed'
+  | 'insufficient'
+  | 'assumption';
+
+export interface IRotationScorecardAxis {
+  id: RotationScorecardAxisId;
+  status: RotationScorecardAxisStatus;
+  value: number | null;
+  displayEn: string;
+  displayBn: string;
+  detailEn: string;
+  detailBn: string;
+  sourceName?: string;
+  sourceUrl?: string;
+}
+
+export interface IRotationScorecard {
+  axes: IRotationScorecardAxis[];
+}
+
+export interface IRotationScenarioInput {
+  rainfallChangePercent: number;
+  temperatureChangeC: number;
+}
+
+export interface IRotationScenarioResult {
+  hypothetical: true;
+  labelEn: string;
+  labelBn: string;
+  scenario: IRotationScenarioInput;
+  evaluation: IRotationEvaluation;
+}
+
+export interface IRotationStressYear {
+  year: number;
+  outcome: RotationOutcome;
+  evaluated: boolean;
+  alertCount: number;
+  alerts: IBacktestAlert[];
+  reason?: string;
+}
+
+export interface IRotationCropStress {
+  cropKey: string;
+  cropName: string;
+  yearsEvaluated: number;
+  yearsHeld: number;
+  yearsAtRisk: number;
+  yearsFailed: number;
+  heldRatio: number;
+  years: IRotationStressYear[];
+}
+
+export interface IRotationWaterBudget {
+  cropKey: string;
+  cropName: string;
+  startMonth: number;
+  endMonth: number;
+  growingMonths: number[];
+  kcInitial: number;
+  kcMid: number;
+  kcEnd: number;
+  rainfallMm: number;
+  etoMm: number;
+  waterNeedMm: number;
+  gapMm: number;
+  coverageRatio: number;
+  monthlyBreakdown: Array<{
+    month: number;
+    kc: number;
+    etoMm: number;
+    rainfallMm: number;
+  }>;
+  sourceName: string;
+  sourceUrl: string;
+}
+
+export interface IRotationEvaluation {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  rotationPlan: string; // RotationPlan ID
+  evaluatedAt: Date | string;
+  reliability: ReliabilityLabel;
+  reliabilityScore: number;
+  confidence: ReliabilityLabel;
+  confidenceReason: string;
+  yearsEvaluated: number;
+  yearsHeld: number;
+  yearsAtRisk: number;
+  yearsFailed: number;
+  cropStress: IRotationCropStress[];
+  waterBudget: IRotationWaterBudget[];
+  waterCoverage: number;
+  gapPeriods: Array<{
+    cropKey: string;
+    cropName: string;
+    months: number[];
+    gapMm: number;
+  }>;
+  ndvi?: {
+    available: boolean;
+    composites: number;
+    meanNdvi: number | null;
+    trend: number | null;
+    startDate?: string;
+    endDate?: string;
+    observations?: IRotationNdviObservation[];
+  };
+  scorecard?: IRotationScorecard;
+  evidenceCards: IRotationEvidenceCard[];
+  dataGaps: string[];
+  sensitivityNote: {
+    code: string;
+    params: Record<string, number | string>;
+    textEn: string;
+    textBn: string;
+  };
+  dataSources: IRiskDataSource[];
+  ruleVersion: string;
+  retrospective: boolean;
+  createdAt?: Date | string;
+}
+
+export interface IRotationSuggestion {
+  id: string;
+  name: string;
+  nameBn?: string;
+  sequence: IRotationSequenceItem[];
+  baseline: boolean;
+  cropsPerYear: number;
+  waterDemandScore: number;
+  soilBenefit: number;
+  irrigationDependence: number;
+  rationaleEn: string;
+  rationaleBn: string;
+  evidence: IRotationEvidenceCard[];
+  dataGaps: string[];
+}
+
+export interface IRotationSuggestResponse {
+  baseline: IRotationSuggestion;
+  alternatives: IRotationSuggestion[];
+  needsVerification: Array<{ cropKey: string; cropName: string; reason: string }>;
+  rankingBasis: RotationPriority;
+  constraints: {
+    irrigationAccess?: IrrigationAccess;
+    machinery?: MachineryAccess;
+  };
+  noteEn: string;
+  noteBn: string;
+}
+
+export type FertilizerCompatibilityStatus =
+  | 'compatible'
+  | 'caution'
+  | 'incompatible'
+  | 'unknown';
+export type FertilizerFieldCondition = 'dry' | 'standing_water' | 'rain_expected';
+export type FertilizerApplicationMethod = 'broadcast' | 'banded' | 'starter';
+export type FertilizerCategory =
+  | 'nitrogen'
+  | 'phosphorus'
+  | 'potassium'
+  | 'calcium'
+  | 'sulfur'
+  | 'micronutrient';
+
+export interface IFertilizerProduct {
+  id: string;
+  name: string;
+  nameBn: string;
+  formula: string;
+  category: FertilizerCategory;
+  selectable: boolean;
+  availabilityNote?: string;
+}
+
+export interface IFertilizerSource {
+  id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  retrievedAt: string;
+  status: VerificationStatus;
+}
+
+export interface IFertilizerRule {
+  id: string;
+  kind: 'pair' | 'application' | 'crop';
+  productIds?: string[];
+  productGroups?: [string[], string[]];
+  fieldCondition?: FertilizerFieldCondition;
+  cropKeys?: string[];
+  status: Exclude<FertilizerCompatibilityStatus, 'unknown'>;
+  titleEn: string;
+  titleBn: string;
+  explanationEn: string;
+  explanationBn: string;
+  quote?: string;
+  sourceId: string;
+}
+
+export interface IFertilizerPairResult {
+  productIds: [string, string];
+  productNames: [string, string];
+  productNamesBn: [string, string];
+  status: FertilizerCompatibilityStatus;
+  ruleId?: string;
+  titleEn?: string;
+  titleBn?: string;
+  explanationEn: string;
+  explanationBn: string;
+  quote?: string;
+  source?: IFertilizerSource;
+  localVerificationRisk?: string;
+}
+
+export interface IFertilizerApplicationCaution {
+  productId: string;
+  productName: string;
+  productNameBn: string;
+  status: Exclude<FertilizerCompatibilityStatus, 'unknown'>;
+  ruleId: string;
+  titleEn: string;
+  titleBn: string;
+  explanationEn: string;
+  explanationBn: string;
+  quote?: string;
+  source: IFertilizerSource;
+  localVerificationRisk?: string;
+}
+
+export interface IFertilizerCropGuidance {
+  cropKey: string;
+  cropName: string;
+  cropNameBn: string;
+  status: Exclude<FertilizerCompatibilityStatus, 'unknown'>;
+  ruleId: string;
+  titleEn: string;
+  titleBn: string;
+  explanationEn: string;
+  explanationBn: string;
+  quote?: string;
+  source: IFertilizerSource;
+  localVerificationRisk?: string;
+}
+
+export interface IFertilizerCompatibilityResult {
+  status: FertilizerCompatibilityStatus;
+  pairs: IFertilizerPairResult[];
+  applicationCautions: IFertilizerApplicationCaution[];
+  cropGuidance: IFertilizerCropGuidance[];
+  unknownPairs: number;
+  sources: IFertilizerSource[];
+  disclaimer: { en: string; bn: string };
+  ruleVersion: string;
+  evaluatedAt: string;
+  input: {
+    productIds: string[];
+    fieldCondition?: FertilizerFieldCondition;
+    applicationMethod?: FertilizerApplicationMethod;
+  };
+}
+
+export interface IFertilizerProductsResponse {
+  products: IFertilizerProduct[];
+  cropGuidance: IFertilizerCropGuidance[];
+  disclaimer: { en: string; bn: string };
+  ruleVersion: string;
+}
+
+export type LccEstablishment = 'transplanted' | 'direct_seeded';
+export type LccStatus = 'below_critical' | 'within_critical' | 'above_critical' | 'not_applicable';
+
+export interface ILccReadingInput {
+  averageReading: number;
+  establishment: LccEstablishment;
+  growthStage: string;
+}
+
+export interface ILccReadingResult {
+  status: LccStatus;
+  averageReading: number;
+  criticalRange: { min: number; max: number };
+  titleEn: string;
+  titleBn: string;
+  guidanceEn: string;
+  guidanceBn: string;
+  sourceName: string;
+  sourceUrl: string;
+  retrievedAt: string;
+  disclaimerEn: string;
+  disclaimerBn: string;
+  notDoseRecommendation: true;
+}
+
+export interface IAuditLog {
+  id?: string;
+  _id?: string;
+  actor: string; // User ID or 'system'
+  action: string;
+  entity: string;
+  entityId?: string;
+  meta?: Record<string, unknown>;
+  at: Date | string;
+}
+
+export interface IUpazila {
+  name: string;
+  nameBn: string;
+}
+
+export interface IDistrict {
+  division: string;
+  district: string;
+  districtBn: string;
+  coordinates: {
+    latitude: number;
+    longitude: number;
+  };
+  upazilas: IUpazila[];
+}
+
+export interface ApiResponse<T> {
+  success: boolean;
+  data?: T;
+  message?: string;
+  error?: {
+    code: string;
+    message: string;
+    details?: Array<{ field?: string; message: string }>;
+    requestId?: string;
+  };
+  pagination?: {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+    hasMore: boolean;
+  };
+}

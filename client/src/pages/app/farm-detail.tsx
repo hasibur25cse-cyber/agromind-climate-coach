@@ -1,0 +1,417 @@
+import { useEffect, useState, type ChangeEvent } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  ArrowLeft,
+  CalendarDays,
+  FlaskConical,
+  History,
+  MapPin,
+  Pencil,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Sprout,
+  Trash2,
+  TrendingUp,
+  Droplets,
+  Ruler,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+} from '@/components/ui/dialog';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ErrorState, PageSkeleton } from '@/components/common/States';
+import { useDeleteFarm, useFarm, useUpdateFarm } from '@/api/hooks';
+import type { SoilTest } from '@/api/types';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { useToast } from '@/providers/ToastProvider';
+import { formatDate, formatNumber } from '@/lib/utils';
+import { RiskTab } from './tabs/RiskTab';
+import { AdviceTab } from './tabs/AdviceTab';
+import { BacktestTab } from './tabs/BacktestTab';
+import { ImpactTab } from './tabs/ImpactTab';
+import { RotationTab } from './tabs/RotationTab';
+import { FertilizerTab } from './tabs/FertilizerTab';
+
+const validTabs = ['risk', 'advice', 'backtest', 'impact', 'rotation', 'fertilizer'] as const;
+type FarmTab = (typeof validTabs)[number];
+
+function SoilTestDialog({
+  farmId,
+  current,
+  open,
+  onOpenChange,
+}: {
+  farmId: string;
+  current?: SoilTest | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const updateFarm = useUpdateFarm(farmId);
+  const [values, setValues] = useState({
+    ph: current?.ph?.toString() ?? '',
+    organicMatterPercent: current?.organicMatterPercent?.toString() ?? '',
+    nitrogenPpm: current?.nitrogenPpm?.toString() ?? '',
+    phosphorusPpm: current?.phosphorusPpm?.toString() ?? '',
+    potassiumPpm: current?.potassiumPpm?.toString() ?? '',
+    testedAt: current?.testedAt ? current.testedAt.slice(0, 10) : '',
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    setValues({
+      ph: current?.ph?.toString() ?? '',
+      organicMatterPercent: current?.organicMatterPercent?.toString() ?? '',
+      nitrogenPpm: current?.nitrogenPpm?.toString() ?? '',
+      phosphorusPpm: current?.phosphorusPpm?.toString() ?? '',
+      potassiumPpm: current?.potassiumPpm?.toString() ?? '',
+      testedAt: current?.testedAt ? current.testedAt.slice(0, 10) : '',
+    });
+  }, [current, open]);
+
+  const set = (key: keyof typeof values) => (event: ChangeEvent<HTMLInputElement>) =>
+    setValues((previous) => ({ ...previous, [key]: event.target.value }));
+
+  const save = async () => {
+    const soilTest: SoilTest = {
+      ...(values.ph ? { ph: Number(values.ph) } : {}),
+      ...(values.organicMatterPercent ? { organicMatterPercent: Number(values.organicMatterPercent) } : {}),
+      ...(values.nitrogenPpm ? { nitrogenPpm: Number(values.nitrogenPpm) } : {}),
+      ...(values.phosphorusPpm ? { phosphorusPpm: Number(values.phosphorusPpm) } : {}),
+      ...(values.potassiumPpm ? { potassiumPpm: Number(values.potassiumPpm) } : {}),
+      ...(values.testedAt ? { testedAt: values.testedAt } : {}),
+    };
+
+    try {
+      await updateFarm.mutateAsync({ soilTest });
+      toast({ description: t('farm.soilTestSaved'), variant: 'success' });
+      onOpenChange(false);
+    } catch {
+      toast({ description: t('errors.server'), variant: 'error' });
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('wizard.soilTestTitle')}</DialogTitle>
+          <DialogDescription>{t('wizard.soilTestHint')}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="edit-soil-ph">{t('wizard.soilTest.ph')}</Label>
+            <Input id="edit-soil-ph" type="number" min="0" max="14" step="0.1" value={values.ph} onChange={set('ph')} />
+          </div>
+          <div>
+            <Label htmlFor="edit-soil-om">{t('wizard.soilTest.organicMatter')}</Label>
+            <Input id="edit-soil-om" type="number" min="0" step="0.01" value={values.organicMatterPercent} onChange={set('organicMatterPercent')} />
+          </div>
+          <div>
+            <Label htmlFor="edit-soil-n">{t('wizard.soilTest.nitrogen')}</Label>
+            <Input id="edit-soil-n" type="number" min="0" step="0.1" value={values.nitrogenPpm} onChange={set('nitrogenPpm')} />
+          </div>
+          <div>
+            <Label htmlFor="edit-soil-p">{t('wizard.soilTest.phosphorus')}</Label>
+            <Input id="edit-soil-p" type="number" min="0" step="0.1" value={values.phosphorusPpm} onChange={set('phosphorusPpm')} />
+          </div>
+          <div>
+            <Label htmlFor="edit-soil-k">{t('wizard.soilTest.potassium')}</Label>
+            <Input id="edit-soil-k" type="number" min="0" step="0.1" value={values.potassiumPpm} onChange={set('potassiumPpm')} />
+          </div>
+          <div>
+            <Label htmlFor="edit-soil-tested-at">{t('wizard.soilTest.testedAt')}</Label>
+            <Input id="edit-soil-tested-at" type="date" value={values.testedAt} onChange={set('testedAt')} />
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">{t('wizard.soilTestSourceHint')}</p>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">{t('common.cancel')}</Button>
+          </DialogClose>
+          <Button onClick={save} loading={updateFarm.isPending} loadingLabel={t('common.saving')}>
+            {t('common.save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export default function FarmDetailPage() {
+  const { t, i18n } = useTranslation();
+  const { farmId } = useParams<{ farmId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [soilTestOpen, setSoilTestOpen] = useState(false);
+
+  const farmQuery = useFarm(farmId);
+  const deleteFarm = useDeleteFarm();
+  const farm = farmQuery.data;
+  const requestedTab = searchParams.get('tab');
+  const tab: FarmTab = validTabs.includes(requestedTab as FarmTab) ? (requestedTab as FarmTab) : 'risk';
+
+  usePageTitle(farm?.name ?? t('farm.title'));
+
+  const onTabChange = (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', value);
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleDelete = async () => {
+    if (!farm) return;
+    try {
+      await deleteFarm.mutateAsync(farm.id);
+      toast({ description: t('farm.deleteSuccess'), variant: 'success' });
+      navigate('/app', { replace: true });
+    } catch {
+      toast({ description: t('errors.server'), variant: 'error' });
+    }
+  };
+
+  if (farmQuery.isPending) return <PageSkeleton />;
+
+  if (farmQuery.error || !farm) {
+    return (
+      <>
+        <Button asChild variant="ghost" size="sm" className="mb-4">
+          <Link to="/app">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {t('common.backToDashboard')}
+          </Link>
+        </Button>
+        <ErrorState
+          error={farmQuery.error}
+          title={t('farm.notFoundTitle')}
+          description={t('farm.notFoundBody')}
+          onRetry={farmQuery.error ? () => farmQuery.refetch() : undefined}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <div className="mb-5">
+        <Button asChild variant="ghost" size="sm" className="-ms-2 mb-3">
+          <Link to="/app">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            {t('common.backToDashboard')}
+          </Link>
+        </Button>
+
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-3xl tracking-[-0.025em] sm:text-4xl">{farm.name}</h1>
+              <Badge variant="outline" className="gap-1 bg-card/80">
+                <MapPin className="h-3 w-3" aria-hidden="true" />
+                {farm.upazila}, {farm.district}
+              </Badge>
+            </div>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <Sprout className="h-4 w-4" aria-hidden="true" />
+                {farm.crop.name}
+                {farm.crop.variety ? ` (${farm.crop.variety})` : ''}
+              </span>
+              {farm.crop.stage ? (
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays className="h-4 w-4" aria-hidden="true" />
+                  {t(`cropStage.${farm.crop.stage}`)}
+                </span>
+              ) : null}
+              {farm.crop.plantingDate ? (
+                <span>
+                  {t('common.plantingDate')}: {formatDate(farm.crop.plantingDate, i18n.language)}
+                </span>
+              ) : null}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setSoilTestOpen(true)}>
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('farm.editFarm')}
+            </Button>
+            <SoilTestDialog
+              farmId={farm.id}
+              current={farm.soilTest}
+              open={soilTestOpen}
+              onOpenChange={setSoilTestOpen}
+            />
+            <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+              <DialogTrigger asChild>
+                <Button variant="danger" size="sm">
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('farm.deleteFarm')}
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>{t('farm.deleteConfirmTitle')}</DialogTitle>
+                  <DialogDescription>{t('farm.deleteConfirmBody')}</DialogDescription>
+                </DialogHeader>
+                <div className="rounded-lg bg-muted/60 p-3">
+                  <p className="text-sm font-semibold">{farm.name}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {farm.upazila}, {farm.district} · {farm.crop.name}
+                  </p>
+                </div>
+                <DialogFooter>
+                  <DialogClose asChild>
+                    <Button variant="outline">{t('common.cancel')}</Button>
+                  </DialogClose>
+                  <Button
+                    variant="danger"
+                    onClick={handleDelete}
+                    loading={deleteFarm.isPending}
+                    loadingLabel={t('common.saving')}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    {t('farm.deleteConfirmAction')}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+      </div>
+
+      <div className="mb-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+        {[
+          {
+            icon: Ruler,
+            label: t('common.size'),
+            value:
+              farm.sizeInDecimal !== null && farm.sizeInDecimal !== undefined
+                ? `${formatNumber(farm.sizeInDecimal, i18n.language)} ${t('units.decimal')}`
+                : t('common.notAvailable'),
+          },
+          { icon: Sprout, label: t('common.soil'), value: farm.soilType ?? t('common.notAvailable') },
+          { icon: Droplets, label: t('common.water'), value: farm.waterSource ?? t('common.notAvailable') },
+          { icon: CalendarDays, label: t('common.createdAt'), value: formatDate(farm.createdAt, i18n.language) },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <Card key={item.label} className="premium-card-hover border-border/70">
+              <CardContent className="flex items-center gap-3 p-3.5">
+                <span className="icon-tile h-9 w-9 bg-primary-soft/80 text-primary ring-1 ring-primary/10">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</p>
+                  <p className="mt-0.5 truncate text-sm font-semibold" title={item.value}>
+                    {item.value}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {farm.soilTest ? (
+        <div className="mb-5 rounded-2xl border border-border/80 bg-gradient-to-r from-sand/50 to-card px-4 py-3.5 text-sm shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-2 font-semibold">
+              <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
+              {t('wizard.soilTestTitle')}
+            </span>
+            {farm.soilTest.testedAt ? (
+              <span className="text-xs text-muted-foreground">
+                {formatDate(farm.soilTest.testedAt, i18n.language)}
+              </span>
+            ) : null}
+          </div>
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {farm.soilTest.ph !== undefined ? <span>{t('wizard.soilTest.ph')}: {farm.soilTest.ph}</span> : null}
+            {farm.soilTest.organicMatterPercent !== undefined ? (
+              <span>{t('wizard.soilTest.organicMatter')}: {farm.soilTest.organicMatterPercent}</span>
+            ) : null}
+            {farm.soilTest.nitrogenPpm !== undefined ? (
+              <span>{t('wizard.soilTest.nitrogen')}: {farm.soilTest.nitrogenPpm}</span>
+            ) : null}
+            {farm.soilTest.phosphorusPpm !== undefined ? (
+              <span>{t('wizard.soilTest.phosphorus')}: {farm.soilTest.phosphorusPpm}</span>
+            ) : null}
+            {farm.soilTest.potassiumPpm !== undefined ? (
+              <span>{t('wizard.soilTest.potassium')}: {farm.soilTest.potassiumPpm}</span>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      {farm.notes ? (
+        <div className="mb-5 rounded-2xl border border-border/80 bg-card/70 px-4 py-3.5 text-sm shadow-xs">
+          <span className="font-semibold">{t('common.notes')}: </span>
+          <span className="text-muted-foreground">{farm.notes}</span>
+        </div>
+      ) : null}
+
+      <Tabs value={tab} onValueChange={onTabChange}>
+        <TabsList aria-label={t('farm.tabsLabel')}>
+          <TabsTrigger value="risk">
+            <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+            {t('farm.tabRisk')}
+          </TabsTrigger>
+          <TabsTrigger value="advice">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            {t('farm.tabAdvice')}
+          </TabsTrigger>
+          <TabsTrigger value="backtest">
+            <History className="h-4 w-4" aria-hidden="true" />
+            {t('farm.tabBacktest')}
+          </TabsTrigger>
+          <TabsTrigger value="impact">
+            <TrendingUp className="h-4 w-4" aria-hidden="true" />
+            {t('farm.tabImpact')}
+          </TabsTrigger>
+          <TabsTrigger value="rotation">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            {t('farm.tabRotation')}
+          </TabsTrigger>
+          <TabsTrigger value="fertilizer">
+            <FlaskConical className="h-4 w-4" aria-hidden="true" />
+            {t('farm.tabFertilizer')}
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="risk">
+          <RiskTab farm={farm} />
+        </TabsContent>
+        <TabsContent value="advice">
+          <AdviceTab farm={farm} />
+        </TabsContent>
+        <TabsContent value="backtest">
+          <BacktestTab farm={farm} />
+        </TabsContent>
+        <TabsContent value="impact">
+          <ImpactTab farm={farm} />
+        </TabsContent>
+        <TabsContent value="rotation">
+          <RotationTab farm={farm} />
+        </TabsContent>
+        <TabsContent value="fertilizer">
+          <FertilizerTab farm={farm} />
+        </TabsContent>
+      </Tabs>
+    </>
+  );
+}

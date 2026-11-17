@@ -1,0 +1,394 @@
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type UseQueryOptions,
+} from '@tanstack/react-query';
+import { api } from './endpoints';
+import type {
+  AdminAuditEntry,
+  AdminStats,
+  AdminSystemHealth,
+  AdminUser,
+  AdviceRecord,
+  AreaRiskOverview,
+  CreateFarmInput,
+  DistrictList,
+  Farm,
+  FarmRisk,
+  FarmWeather,
+  FertilizerCompatibilityInput,
+  FertilizerProductsResponse,
+  ImpactLedger,
+  KnowledgeList,
+  KnowledgeRecord,
+  OfficerFarmer,
+  Paginated,
+  RiskSnapshot,
+  RotationEvaluation,
+  RotationPlan,
+  RotationScenarioInput,
+  SuggestRotationInput,
+  SupportedLanguage,
+  CreateRotationPlanInput,
+  LccReadingInput,
+} from './types';
+import { shouldRetry } from '@/lib/api';
+
+export const queryKeys = {
+  me: ['me'] as const,
+  farms: (page = 1, district?: string) => ['farms', page, district ?? 'all'] as const,
+  farm: (id: string) => ['farm', id] as const,
+  risk: (id: string) => ['risk', id] as const,
+  weather: (id: string, start?: string, end?: string) =>
+    ['weather', id, start ?? 'default', end ?? 'default'] as const,
+  advice: (id: string) => ['advice', id] as const,
+  impact: (id: string) => ['impact', id] as const,
+  rotationPlans: (id: string) => ['rotation', 'plans', id] as const,
+  rotationPlan: (id: string, planId: string) => ['rotation', 'plan', id, planId] as const,
+  rotationEvaluation: (id: string, planId: string) =>
+    ['rotation', 'evaluation', id, planId] as const,
+  fertilizerProducts: (id: string) => ['fertilizer', 'products', id] as const,
+  districts: ['geo', 'districts'] as const,
+  officerFarmers: (page = 1, district?: string) => ['officer', 'farmers', page, district ?? ''] as const,
+  areaRisk: (district?: string, upazila?: string) => ['officer', 'area-risk', district ?? '', upazila ?? ''] as const,
+  farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
+  knowledge: ['admin', 'knowledge'] as const,
+  users: (page = 1, role?: string) => ['admin', 'users', page, role ?? 'all'] as const,
+  adminStats: ['admin', 'stats'] as const,
+  adminHealth: ['admin', 'system-health'] as const,
+  adminAuditLog: (page = 1, action?: string) =>
+    ['admin', 'audit-log', page, action ?? 'all'] as const,
+};
+
+const queryDefaults = {
+  retry: shouldRetry,
+  refetchOnWindowFocus: false,
+  staleTime: 60_000,
+};
+
+export function useMe(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.me,
+    queryFn: api.auth.me,
+    enabled,
+    retry: false,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useFarms(page = 1, limit = 50, district?: string) {
+  return useQuery<Paginated<Farm>>({
+    queryKey: queryKeys.farms(page, district),
+    queryFn: () => api.farms.list({ page, limit, district }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useFarm(id: string | undefined) {
+  return useQuery<Farm>({
+    queryKey: queryKeys.farm(id ?? ''),
+    queryFn: () => api.farms.get(id!),
+    enabled: Boolean(id),
+    ...queryDefaults,
+  });
+}
+
+export function useRisk(farmId: string | undefined, options?: Partial<UseQueryOptions<RiskSnapshot>>) {
+  return useQuery<RiskSnapshot>({
+    queryKey: queryKeys.risk(farmId ?? ''),
+    queryFn: () => api.farms.risk(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+    ...options,
+  });
+}
+
+export function useWeather(farmId: string | undefined, start?: string, end?: string) {
+  return useQuery<FarmWeather>({
+    queryKey: queryKeys.weather(farmId ?? '', start, end),
+    queryFn: () => api.farms.weather(farmId!, { start, end }),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useAdvice(farmId: string | undefined) {
+  return useQuery<AdviceRecord[]>({
+    queryKey: queryKeys.advice(farmId ?? ''),
+    queryFn: () => api.farms.advice(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useDistricts() {
+  return useQuery<DistrictList>({
+    queryKey: queryKeys.districts,
+    queryFn: api.geo.districts,
+    staleTime: 24 * 60 * 60_000,
+    retry: shouldRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useOfficerFarmers(page = 1, limit = 50, district?: string) {
+  return useQuery<Paginated<OfficerFarmer>>({
+    queryKey: queryKeys.officerFarmers(page, district),
+    queryFn: () => api.officer.farmers({ page, limit, district }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAreaRisk(district?: string, upazila?: string) {
+  return useQuery<AreaRiskOverview>({
+    queryKey: queryKeys.areaRisk(district, upazila),
+    queryFn: () => api.officer.areaRisk({ district, upazila }),
+    ...queryDefaults,
+  });
+}
+
+export function useFarmRisks(district?: string, upazila?: string) {
+  return useQuery<FarmRisk[]>({
+    queryKey: queryKeys.farmRisks(district, upazila),
+    queryFn: () => api.officer.farmRisks({ district, upazila }),
+    ...queryDefaults,
+  });
+}
+
+export function useKnowledge() {
+  return useQuery<KnowledgeList | KnowledgeRecord[]>({
+    queryKey: queryKeys.knowledge,
+    queryFn: api.admin.knowledge,
+    ...queryDefaults,
+  });
+}
+
+export function useAdminUsers(page = 1, limit = 50, role?: string) {
+  return useQuery<Paginated<AdminUser>>({
+    queryKey: queryKeys.users(page, role),
+    queryFn: () => api.admin.users({ page, limit, role }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminStats() {
+  return useQuery<AdminStats>({
+    queryKey: queryKeys.adminStats,
+    queryFn: api.admin.stats,
+    ...queryDefaults,
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminSystemHealth() {
+  return useQuery<AdminSystemHealth>({
+    queryKey: queryKeys.adminHealth,
+    queryFn: api.admin.systemHealth,
+    ...queryDefaults,
+    staleTime: 30_000,
+  });
+}
+
+export function useAdminAuditLog(page = 1, limit = 20, action?: string) {
+  return useQuery<Paginated<AdminAuditEntry>>({
+    queryKey: queryKeys.adminAuditLog(page, action),
+    queryFn: () => api.admin.auditLog({ page, limit, action }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useCreateFarm() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateFarmInput) => api.farms.create(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['farms'] });
+    },
+  });
+}
+
+export function useUpdateFarm(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<CreateFarmInput>) => api.farms.update(farmId, input),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.farm(farmId), data);
+      queryClient.invalidateQueries({ queryKey: ['farms'] });
+    },
+  });
+}
+
+export function useGenerateAdvice(farmId: string, language: SupportedLanguage) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.farms.generateAdvice(farmId, language),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.advice(farmId), (previous: AdviceRecord[] | undefined) => [
+        data,
+        ...(previous ?? []),
+      ]);
+    },
+  });
+}
+
+export function useAdviceFeedback(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      adviceId,
+      followed,
+      note,
+    }: {
+      adviceId: string;
+      followed: 'yes' | 'no' | 'partly';
+      note?: string;
+    }) => api.farms.feedback(adviceId, { followed, note }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.advice(farmId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.impact(farmId) });
+    },
+  });
+}
+
+export function useBacktest(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { periodStart: string; periodEnd: string }) => api.farms.backtest(farmId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.impact(farmId) });
+    },
+  });
+}
+
+export function useImpact(farmId: string | undefined) {
+  return useQuery<ImpactLedger>({
+    queryKey: queryKeys.impact(farmId ?? ''),
+    queryFn: () => api.farms.impact(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useDeleteFarm() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api.farms.remove(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['farms'] });
+    },
+  });
+}
+
+export function useRefreshRisk(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.farms.refreshRisk(farmId),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.risk(farmId), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.impact(farmId) });
+    },
+  });
+}
+
+export function useRotationPlans(farmId: string | undefined) {
+  return useQuery<RotationPlan[]>({
+    queryKey: queryKeys.rotationPlans(farmId ?? ''),
+    queryFn: () => api.farms.rotationPlans(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useRotationPlan(farmId: string | undefined, planId: string | undefined) {
+  return useQuery<{ plan: RotationPlan; evaluation: RotationEvaluation | null }>({
+    queryKey: queryKeys.rotationPlan(farmId ?? '', planId ?? ''),
+    queryFn: () => api.farms.rotationPlan(farmId!, planId!),
+    enabled: Boolean(farmId && planId),
+    ...queryDefaults,
+  });
+}
+
+export function useRotationEvaluation(
+  farmId: string | undefined,
+  planId: string | undefined,
+  enabled = true,
+) {
+  return useQuery<RotationEvaluation>({
+    queryKey: queryKeys.rotationEvaluation(farmId ?? '', planId ?? ''),
+    queryFn: () => api.farms.rotationEvaluation(farmId!, planId!),
+    enabled: Boolean(farmId && planId && enabled),
+    ...queryDefaults,
+    retry: false,
+  });
+}
+
+export function useSuggestRotation(farmId: string) {
+  return useMutation({
+    mutationFn: (input: SuggestRotationInput = {}) => api.farms.suggestRotation(farmId, input),
+  });
+}
+
+export function useCreateRotationPlan(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateRotationPlanInput) => api.farms.createRotationPlan(farmId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.rotationPlans(farmId) });
+    },
+  });
+}
+
+export function useEvaluateRotation(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (planId: string) => api.farms.evaluateRotation(farmId, planId),
+    onSuccess: (data, planId) => {
+      queryClient.setQueryData(queryKeys.rotationEvaluation(farmId, planId), data);
+      queryClient.invalidateQueries({ queryKey: queryKeys.rotationPlans(farmId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.rotationPlan(farmId, planId) });
+    },
+  });
+}
+
+export function useRotationScenario(farmId: string) {
+  return useMutation({
+    mutationFn: ({ planId, input }: { planId: string; input: RotationScenarioInput }) =>
+      api.farms.rotationScenario(farmId, planId, input),
+  });
+}
+
+export function useRotationExport(farmId: string) {
+  return useMutation({
+    mutationFn: (planId: string) => api.farms.rotationExport(farmId, planId),
+  });
+}
+
+export function useFertilizerProducts(farmId: string | undefined) {
+  return useQuery<FertilizerProductsResponse>({
+    queryKey: queryKeys.fertilizerProducts(farmId ?? ''),
+    queryFn: () => api.farms.fertilizerProducts(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+    staleTime: 24 * 60 * 60_000,
+  });
+}
+
+export function useCheckLcc(farmId: string) {
+  return useMutation({
+    mutationFn: (input: LccReadingInput) => api.farms.checkLcc(farmId, input),
+  });
+}
+
+export function useCheckFertilizerCompatibility(farmId: string) {
+  return useMutation({
+    mutationFn: (input: FertilizerCompatibilityInput) =>
+      api.farms.checkFertilizerCompatibility(farmId, input),
+  });
+}

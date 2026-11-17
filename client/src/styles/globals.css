@@ -1,0 +1,402 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: 'Hind Siliguri Fallback';
+  src: local('Nirmala UI');
+  size-adjust: 88%;
+}
+
+@layer base {
+  :root {
+    --background: 44 40% 97%;
+    --foreground: 158 30% 11%;
+    --card: 44 52% 99.5%;
+    --card-foreground: 158 30% 11%;
+    --popover: 44 52% 99.5%;
+    --popover-foreground: 158 30% 11%;
+    --primary: 156 58% 18%;
+    --primary-foreground: 44 52% 98%;
+    --primary-soft: 151 36% 91%;
+    --secondary: 40 30% 89%;
+    --secondary-foreground: 156 42% 16%;
+    --muted: 40 24% 92%;
+    --muted-foreground: 156 12% 33%;
+    --accent: 196 78% 30%;
+    --accent-foreground: 0 0% 100%;
+    --accent-soft: 196 58% 92%;
+    --destructive: 5 68% 38%;
+    --destructive-foreground: 0 0% 100%;
+    --destructive-soft: 6 70% 94%;
+    --warning: 32 92% 32%;
+    --warning-foreground: 40 48% 99%;
+    --warning-soft: 38 92% 91%;
+    --success: 154 55% 25%;
+    --success-foreground: 44 52% 98%;
+    --success-soft: 150 42% 90%;
+    --border: 40 20% 82%;
+    --input: 40 18% 76%;
+    --ring: 156 58% 25%;
+    --radius: 1.125rem;
+    --shadow-color: 158 30% 16%;
+    --sand: 40 44% 92%;
+    --sand-deep: 38 24% 81%;
+    --clay: 18 48% 38%;
+    --clay-soft: 22 58% 93%;
+    --sky: 196 78% 30%;
+    --sky-soft: 196 58% 92%;
+    --paper: 44 55% 98.5%;
+    --line-strong: 40 18% 74%;
+
+    --risk-low: 154 55% 25%;
+    --risk-low-soft: 150 42% 90%;
+    --risk-moderate: 32 92% 30%;
+    --risk-moderate-soft: 38 92% 90%;
+    --risk-high: 5 66% 38%;
+    --risk-high-soft: 6 70% 93%;
+    --risk-unknown: 210 10% 34%;
+    --risk-unknown-soft: 210 16% 90%;
+
+    --nav-height: 4.25rem;
+    --sidebar-width: 16.5rem;
+  }
+
+  .dark {
+    --background: 158 20% 7%;
+    --foreground: 44 30% 94%;
+    --card: 158 18% 10%;
+    --card-foreground: 44 30% 94%;
+    --popover: 158 18% 11%;
+    --popover-foreground: 44 30% 94%;
+    --primary: 150 48% 64%;
+    --primary-foreground: 158 36% 8%;
+    --primary-soft: 154 26% 17%;
+    --secondary: 156 14% 17%;
+    --secondary-foreground: 44 30% 94%;
+    --muted: 156 14% 16%;
+    --muted-foreground: 44 14% 72%;
+    --accent: 196 74% 64%;
+    --accent-foreground: 158 36% 8%;
+    --accent-soft: 196 32% 18%;
+    --destructive: 6 72% 64%;
+    --destructive-foreground: 6 44% 8%;
+    --destructive-soft: 6 32% 17%;
+    --warning: 36 88% 62%;
+    --warning-foreground: 36 62% 8%;
+    --warning-soft: 36 32% 17%;
+    --success: 150 48% 62%;
+    --success-foreground: 158 36% 8%;
+    --success-soft: 154 26% 16%;
+    --border: 156 12% 22%;
+    --input: 156 12% 27%;
+    --ring: 150 48% 62%;
+    --shadow-color: 0 0% 0%;
+    --sand: 158 16% 13%;
+    --sand-deep: 156 14% 21%;
+    --clay: 22 62% 68%;
+    --clay-soft: 22 28% 18%;
+    --sky: 196 74% 64%;
+    --sky-soft: 196 32% 18%;
+    --paper: 158 18% 11%;
+    --line-strong: 156 12% 30%;
+
+    --risk-low: 150 48% 64%;
+    --risk-low-soft: 150 30% 15%;
+    --risk-moderate: 38 88% 64%;
+    --risk-moderate-soft: 35 32% 15%;
+    --risk-high: 6 76% 68%;
+    --risk-high-soft: 6 34% 16%;
+    --risk-unknown: 210 14% 68%;
+    --risk-unknown-soft: 210 16% 17%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
+
+  html[lang='bn'] body,
+  html[lang='bn'] {
+    font-family: 'Hind Siliguri', 'Noto Sans Bengali', system-ui, sans-serif;
+  }
+
+  html[lang='en'] body {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    min-width: 320px;
+    min-height: 100vh;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    background-image:
+      radial-gradient(ellipse 85% 60% at 8% -12%, hsl(43 72% 88% / 0.55), transparent 62%),
+      radial-gradient(ellipse 70% 55% at 96% -4%, hsl(196 62% 89% / 0.38), transparent 58%),
+      radial-gradient(hsl(var(--shadow-color) / 0.028) 1px, transparent 1px),
+      radial-gradient(hsl(var(--shadow-color) / 0.02) 1px, transparent 1px);
+    background-size: auto, auto, 24px 24px, 24px 24px;
+    background-position: 0 0, 0 0, 0 0, 12px 12px;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    @apply font-semibold text-balance;
+    line-height: 1.28;
+    letter-spacing: -0.018em;
+  }
+
+  html[lang='bn'] h1,
+  html[lang='bn'] h2,
+  html[lang='bn'] h3,
+  html[lang='bn'] h4 {
+    letter-spacing: 0;
+    line-height: 1.42;
+  }
+
+  p {
+    @apply text-pretty;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.24);
+  }
+
+  :focus-visible {
+    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  .cv-auto {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 900px;
+  }
+
+  .leaflet-container {
+    font-family: inherit;
+    background: hsl(var(--muted));
+  }
+
+  .leaflet-control-attribution {
+    font-size: 10px !important;
+  }
+
+  .leaflet-popup-content-wrapper,
+  .leaflet-popup-tip {
+    background: hsl(var(--popover));
+    color: hsl(var(--popover-foreground));
+    border-radius: 0.75rem;
+  }
+
+  .leaflet-bar a {
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    border-color: hsl(var(--border));
+  }
+
+  .risk-marker {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 9999px 9999px 9999px 2px;
+    transform: rotate(-45deg);
+    border: 2px solid hsl(var(--card));
+    box-shadow: 0 4px 10px hsl(var(--shadow-color) / 0.3);
+  }
+
+  .risk-marker > span {
+    transform: rotate(45deg);
+    display: grid;
+    place-items: center;
+    color: white;
+  }
+
+  .leaflet-marker-icon.cluster-marker {
+    background: transparent;
+    border: none;
+  }
+
+  .cluster-marker-inner {
+    display: grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 9999px;
+    border: 2px solid hsl(var(--card));
+    background: hsl(var(--primary));
+    color: hsl(var(--primary-foreground));
+    font-weight: 700;
+    font-size: 0.8125rem;
+    box-shadow: 0 6px 16px hsl(var(--shadow-color) / 0.3);
+  }
+}
+
+@layer components {
+  .paper-texture {
+    position: relative;
+  }
+
+  .paper-texture::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+    border-radius: inherit;
+    z-index: 0;
+  }
+
+  .glass {
+    background: hsl(var(--background) / 0.82);
+    backdrop-filter: blur(14px) saturate(1.15);
+    -webkit-backdrop-filter: blur(14px) saturate(1.15);
+  }
+
+  .skip-link {
+    @apply fixed left-4 top-4 z-[100] -translate-y-24 rounded-lg bg-primary px-4 py-2 text-primary-foreground shadow-lg transition-transform focus:translate-y-0;
+  }
+
+  .prose-agro {
+    @apply max-w-prose space-y-4 text-base leading-8 text-muted-foreground;
+  }
+
+  .prose-agro h2 {
+    @apply mt-10 text-2xl text-foreground;
+  }
+
+  .prose-agro h3 {
+    @apply mt-8 text-xl text-foreground;
+  }
+
+  .prose-agro ul {
+    @apply list-disc space-y-2 ps-6;
+  }
+
+  .prose-agro a {
+    @apply text-accent underline underline-offset-4 hover:text-accent/80;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .hero-grid {
+    background-image:
+      linear-gradient(hsl(var(--primary) / 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--primary) / 0.07) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse at 50% 40%, black 20%, transparent 75%);
+  }
+
+  .eyebrow {
+    @apply text-xs font-bold uppercase text-accent;
+    letter-spacing: 0.2em;
+  }
+
+  .display-title {
+    font-family: 'Hind Siliguri', 'Hind Siliguri Fallback', 'Noto Sans Bengali', system-ui, sans-serif;
+    letter-spacing: -0.032em;
+    line-height: 1.06;
+    text-wrap: balance;
+  }
+
+  html[lang='en'] .display-title {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  }
+
+  html[lang='bn'] .display-title {
+    letter-spacing: 0;
+    line-height: 1.3;
+  }
+
+  .premium-card {
+    background-image: linear-gradient(180deg, hsl(var(--card)) 0%, hsl(var(--paper)) 100%);
+    border-color: hsl(var(--border) / 0.85);
+    box-shadow:
+      0 1px 1px hsl(var(--shadow-color) / 0.04),
+      0 10px 26px -18px hsl(var(--shadow-color) / 0.28);
+  }
+
+  .premium-card-hover {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms ease,
+      border-color 260ms ease;
+  }
+
+  .premium-card-hover:hover {
+    transform: translateY(-2px);
+    border-color: hsl(var(--primary) / 0.28);
+    box-shadow:
+      0 1px 1px hsl(var(--shadow-color) / 0.04),
+      0 22px 44px -26px hsl(var(--shadow-color) / 0.36);
+  }
+
+  .icon-tile {
+    @apply relative grid shrink-0 place-items-center rounded-xl;
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.5), 0 1px 2px hsl(var(--shadow-color) / 0.08);
+  }
+
+  .dark .icon-tile {
+    box-shadow: inset 0 1px 0 hsl(0 0% 100% / 0.06), 0 1px 2px hsl(0 0% 0% / 0.3);
+  }
+
+  .metric-value {
+    @apply font-bold tabular-nums tracking-tight;
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  .section-rule {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, hsl(var(--border) / 0.9) 18%, hsl(var(--border) / 0.9) 82%, transparent);
+  }
+
+  .hero-aurora {
+    background:
+      radial-gradient(ellipse 48% 58% at 24% 30%, hsl(var(--primary) / 0.14), transparent 70%),
+      radial-gradient(ellipse 46% 52% at 82% 18%, hsl(var(--accent) / 0.12), transparent 72%),
+      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(38 92% 62% / 0.14), transparent 74%);
+  }
+
+  .dark .hero-aurora {
+    background:
+      radial-gradient(ellipse 48% 58% at 24% 30%, hsl(var(--primary) / 0.16), transparent 70%),
+      radial-gradient(ellipse 46% 52% at 82% 18%, hsl(var(--accent) / 0.14), transparent 72%),
+      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(38 76% 52% / 0.1), transparent 74%);
+  }
+
+  .number-tile {
+    @apply grid place-items-center rounded-xl border text-sm font-bold tabular-nums;
+    border-color: hsl(var(--primary) / 0.18);
+    background: linear-gradient(180deg, hsl(var(--primary-soft)), hsl(var(--card)));
+    color: hsl(var(--primary));
+  }
+}

@@ -1,0 +1,206 @@
+[
+  {
+    "page": "landing",
+    "runs": 3,
+    "performance": [
+      62,
+      64,
+      64
+    ],
+    "accessibility": [
+      100,
+      100,
+      100
+    ],
+    "bestPractices": [
+      100,
+      100,
+      100
+    ],
+    "seo": [
+      100,
+      100,
+      100
+    ],
+    "median": {
+      "performance": 64,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "fcp": 4869.9964,
+      "lcp": 5043.9964,
+      "tbt": 280,
+      "cls": 0.018355740017361108
+    }
+  },
+  {
+    "page": "dashboard",
+    "runs": 3,
+    "performance": [
+      67,
+      69,
+      69
+    ],
+    "accessibility": [
+      100,
+      100,
+      100
+    ],
+    "bestPractices": [
+      100,
+      100,
+      100
+    ],
+    "seo": [
+      100,
+      100,
+      100
+    ],
+    "median": {
+      "performance": 69,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "fcp": 4370.4438,
+      "lcp": 5072.434399999999,
+      "tbt": 103.99999999999909,
+      "cls": 0.06602695253160265
+    }
+  },
+  {
+    "page": "advice",
+    "runs": 3,
+    "performance": [
+      68,
+      69,
+      69
+    ],
+    "accessibility": [
+      100,
+      100,
+      100
+    ],
+    "bestPractices": [
+      100,
+      100,
+      100
+    ],
+    "seo": [
+      63,
+      63,
+      63
+    ],
+    "median": {
+      "performance": 69,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 63,
+      "fcp": 4299.3609,
+      "lcp": 5454.003600000001,
+      "tbt": 99,
+      "cls": 0.0001057794358995226
+    }
+  },
+  {
+    "page": "rotation",
+    "runs": 3,
+    "performance": [
+      65,
+      69,
+      68
+    ],
+    "accessibility": [
+      100,
+      100,
+      100
+    ],
+    "bestPractices": [
+      100,
+      100,
+      100
+    ],
+    "seo": [
+      63,
+      63,
+      63
+    ],
+    "median": {
+      "performance": 68,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 63,
+      "fcp": 4292.9927,
+      "lcp": 5494.978100000001,
+      "tbt": 143,
+      "cls": 0.0001057794358995226
+    }
+  },
+  {
+    "page": "fertilizer",
+    "runs": 3,
+    "performance": [
+      69,
+      67,
+      68
+    ],
+    "accessibility": [
+      100,
+      100,
+      100
+    ],
+    "bestPractices": [
+      100,
+      100,
+      100
+    ],
+    "seo": [
+      63,
+      63,
+      63
+    ],
+    "median": {
+      "performance": 68,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 63,
+      "fcp": 4297.6764,
+      "lcp": 5467.235200000001,
+      "tbt": 128,
+      "cls": 0.0001057794358995226
+    }
+  },
+  {
+    "page": "admin",
+    "runs": 3,
+    "performance": [
+      71,
+      71,
+      68
+    ],
+    "accessibility": [
+      100,
+      100,
+      100
+    ],
+    "bestPractices": [
+      100,
+      100,
+      100
+    ],
+    "seo": [
+      100,
+      100,
+      100
+    ],
+    "median": {
+      "performance": 71,
+      "accessibility": 100,
+      "bestPractices": 100,
+      "seo": 100,
+      "fcp": 4259.4786,
+      "lcp": 5072.839800000001,
+      "tbt": 62,
+      "cls": 0.0012303653293185763
+    }
+  }
+]

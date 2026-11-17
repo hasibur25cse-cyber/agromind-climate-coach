@@ -1,0 +1,178 @@
+import express, { Express, NextFunction, Request, Response } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+import { pinoHttp } from 'pino-http';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ServerResponse } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { env } from './config/env.js';
+import { logger } from './config/logger.js';
+import { requestIdMiddleware } from './middleware/requestId.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { apiRateLimiter } from './middleware/rateLimiter.js';
+import { healthRoutes } from './routes/health.routes.js';
+import { authRoutes } from './routes/auth.routes.js';
+import { farmRoutes } from './routes/farm.routes.js';
+import { riskRoutes } from './routes/risk.routes.js';
+import { adviceRoutes } from './routes/advice.routes.js';
+import { backtestRoutes } from './routes/backtest.routes.js';
+import { rotationRoutes } from './routes/rotation.routes.js';
+import { fertilizerRoutes } from './routes/fertilizer.routes.js';
+import { impactRoutes } from './routes/impact.routes.js';
+import { officerRoutes } from './routes/officer.routes.js';
+import { adminRoutes } from './routes/admin.routes.js';
+import { geoRoutes } from './routes/geo.routes.js';
+import { meRoutes } from './routes/me.routes.js';
+
+interface CreateAppOptions {
+  serveClient?: boolean;
+  clientDistPath?: string;
+}
+
+const moduleDir = path.dirname(fileURLToPath(import.meta.url));
+
+function resolveClientDist(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), 'client', 'dist'),
+    path.resolve(process.cwd(), '..', 'client', 'dist'),
+    path.resolve(moduleDir, '..', '..', 'client', 'dist'),
+    path.resolve(moduleDir, '..', '..', '..', 'client', 'dist'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(path.join(candidate, 'index.html'))) ?? null;
+}
+
+function setStaticHeaders(res: ServerResponse, filePath: string): void {
+  const base = path.basename(filePath);
+  if (
+    base === 'index.html' ||
+    base === 'sw.js' ||
+    base === 'manifest.webmanifest' ||
+    base === 'theme-init.js'
+  ) {
+    res.setHeader('Cache-Control', 'no-cache');
+  } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
+  const app = express();
+  const serveClient = options.serveClient ?? env.NODE_ENV === 'production';
+  const clientDist = serveClient ? (options.clientDistPath ?? resolveClientDist()) : null;
+
+  const configuredOrigins = env.CLIENT_URL.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const allowedOrigins = new Set(
+    env.NODE_ENV === 'production'
+      ? configuredOrigins
+      : [...configuredOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  );
+  const httpsOrigins = configuredOrigins.every((origin) => origin.startsWith('https://'));
+
+  // Security headers & CORS
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          // OpenStreetMap tiles are loaded directly by Leaflet in the browser.
+          'img-src': ["'self'", 'data:', 'https://*.tile.openstreetmap.org'],
+          // Keep local HTTP production previews working; enable when CLIENT_URL is HTTPS.
+          'upgrade-insecure-requests': httpsOrigins ? [] : null,
+        },
+      },
+    }),
+  );
+  app.use(
+    cors({
+      origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+    }),
+  );
+
+  // Request identification & structured request logging (no headers or cookies logged)
+  app.use(requestIdMiddleware);
+  app.use(
+    pinoHttp({
+      logger,
+      genReqId: (req) => (req as Request).id ?? 'unknown',
+      customProps: (req) => ({ requestId: (req as Request).id }),
+      autoLogging: {
+        ignore: (req) => req.url === '/api/health' || req.url?.startsWith('/api/health?') === true,
+      },
+      serializers: {
+        req: (req) => ({ method: req.method, url: req.url, remoteAddress: req.remoteAddress }),
+        res: (res) => ({ statusCode: res.statusCode }),
+      },
+    }),
+  );
+
+  // Request parsing
+  app.use(cookieParser());
+  app.use(express.json({ limit: '1mb' }));
+  app.use(express.urlencoded({ extended: true, limit: '1mb' }));
+
+  // Global rate limiter on API endpoints
+  app.use('/api', apiRateLimiter);
+
+  // Health and System Diagnostics
+  app.use('/api/health', healthRoutes);
+
+  // Domain API Routes
+  app.use('/api/auth', authRoutes);
+  app.use('/api/farms', farmRoutes);
+  app.use('/api/farms', riskRoutes);
+app.use('/api/farms', backtestRoutes);
+  app.use('/api/farms', rotationRoutes);
+  app.use('/api/farms', fertilizerRoutes);
+  app.use('/api/farms', impactRoutes);
+  app.use('/api', adviceRoutes);
+  app.use('/api/officer', officerRoutes);
+  app.use('/api/admin', adminRoutes);
+  app.use('/api/geo', geoRoutes);
+  app.use('/api/me', meRoutes);
+
+  // In production, serve the built SPA from the same origin. Development keeps
+  // the Vite dev server and proxy in charge of the client.
+  if (serveClient) {
+    if (!clientDist) {
+      logger.warn('Client build not found; production SPA serving is disabled.');
+    } else {
+      app.use(express.static(clientDist, { index: false, setHeaders: setStaticHeaders }));
+      app.get('*', (req: Request, res: Response, next: NextFunction) => {
+        if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+        if (req.path.startsWith('/assets/') || path.extname(req.path)) return next();
+        res.sendFile(
+          path.join(clientDist, 'index.html'),
+          { cacheControl: false, headers: { 'Cache-Control': 'no-cache' } },
+          (error) => {
+            if (error) next(error);
+          },
+        );
+      });
+    }
+  }
+
+  // 404 Not Found Handler
+  app.use((req: Request, res: Response) => {
+    res.status(404).json({
+      success: false,
+      error: {
+        code: 'NOT_FOUND',
+        message: `Endpoint ${req.method} ${req.originalUrl} not found`,
+        requestId: req.id,
+      },
+    });
+  });
+
+  // Centralized Error Handling
+  app.use(errorHandler);
+
+  return app;
+}
+
+export const app = createApp();

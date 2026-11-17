@@ -1,0 +1,626 @@
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  AlertTriangle,
+  Beaker,
+  CheckCircle2,
+  FlaskConical,
+  Info,
+  ShieldAlert,
+  Sprout,
+  XCircle,
+} from 'lucide-react';
+import type {
+  Farm,
+  FertilizerApplicationMethod,
+  FertilizerCompatibilityResult,
+  FertilizerCompatibilityStatus,
+  FertilizerCropGuidance,
+  FertilizerFieldCondition,
+  FertilizerProduct,
+  LccEstablishment,
+  LccReadingResult,
+} from '@/api/types';
+import {
+  useCheckFertilizerCompatibility,
+  useCheckLcc,
+  useFertilizerProducts,
+} from '@/api/hooks';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
+import { Input, Select } from '@/components/ui/input';
+import { ErrorState, StatsSkeleton } from '@/components/common/States';
+import { formatDateTime } from '@/lib/utils';
+import { getApiErrorMessage } from '@/lib/errors';
+import { useToast } from '@/providers/ToastProvider';
+
+const FIELD_CONDITIONS: FertilizerFieldCondition[] = ['dry', 'standing_water', 'rain_expected'];
+const APPLICATION_METHODS: FertilizerApplicationMethod[] = ['broadcast', 'banded', 'starter'];
+const MAX_PRODUCTS = 4;
+
+function statusVariant(status: FertilizerCompatibilityStatus): 'success' | 'warning' | 'danger' | 'riskUnknown' {
+  if (status === 'compatible') return 'success';
+  if (status === 'caution') return 'warning';
+  if (status === 'incompatible') return 'danger';
+  return 'riskUnknown';
+}
+
+function statusIcon(status: FertilizerCompatibilityStatus) {
+  if (status === 'compatible') return CheckCircle2;
+  if (status === 'caution') return AlertTriangle;
+  if (status === 'incompatible') return XCircle;
+  return Info;
+}
+
+function productName(product: FertilizerProduct, language: string): string {
+  return language === 'bn' ? product.nameBn : product.name;
+}
+
+function CropGuidanceCard({
+  guidance,
+  language,
+  t,
+}: {
+  guidance: FertilizerCropGuidance[];
+  language: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}) {
+  if (guidance.length === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Sprout className="h-4 w-4 text-accent" aria-hidden="true" />
+          {t('fertilizer.cropGuidanceTitle')}
+        </CardTitle>
+        <CardDescription>{t('fertilizer.cropGuidanceHint')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {guidance.map((item) => (
+          <div key={item.ruleId} className="rounded-xl border border-border/70 bg-card/55 p-3.5 shadow-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={statusVariant(item.status)}>
+                {t(`fertilizer.status.${item.status}`)}
+              </Badge>
+              <p className="text-sm font-bold">
+                {language === 'bn' ? item.cropNameBn : item.cropName}
+              </p>
+            </div>
+            <p className="mt-2 text-sm font-semibold">
+              {language === 'bn' ? item.titleBn : item.titleEn}
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              {language === 'bn' ? item.explanationBn : item.explanationEn}
+            </p>
+            {item.quote ? (
+              <blockquote className="mt-2 rounded-e-lg border-s-2 border-primary/25 bg-muted/25 py-1.5 pe-2 ps-3 text-xs italic text-muted-foreground">
+                “{item.quote}”
+              </blockquote>
+            ) : null}
+            <a
+              href={item.source.url}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-block text-xs font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {item.source.publisher}
+            </a>
+            {item.localVerificationRisk ? (
+              <p className="mt-2 rounded-lg border border-warning/10 bg-warning-soft/50 p-2 text-2xs leading-5 text-muted-foreground">
+                {item.localVerificationRisk}
+              </p>
+            ) : null}
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ResultPanel({
+  result,
+  language,
+  t,
+}: {
+  result: FertilizerCompatibilityResult;
+  language: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}) {
+  const StatusIcon = statusIcon(result.status);
+
+  return (
+    <div className="space-y-4" aria-live="polite">
+      <Card className="overflow-hidden border-primary/20">
+        <div className="h-1 w-full bg-gradient-to-r from-primary/60 via-accent/40 to-warning/40" aria-hidden="true" />
+        <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="icon-tile h-11 w-11 bg-primary-soft text-primary ring-1 ring-primary/15">
+              <StatusIcon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-2xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">
+                {t('fertilizer.resultTitle')}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <Badge variant={statusVariant(result.status)}>
+                  {t(`fertilizer.status.${result.status}`)}
+                </Badge>
+                <p className="text-sm font-semibold">
+                  {t(`fertilizer.statusSummary.${result.status}`)}
+                </p>
+              </div>
+            </div>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t('fertilizer.evaluatedAt', {
+              date: formatDateTime(result.evaluatedAt, language),
+            })}
+          </p>
+        </CardContent>
+      </Card>
+
+      {result.unknownPairs > 0 ? (
+        <Alert variant="warning" title={t('fertilizer.unknownPairsTitle')}>
+          {t('fertilizer.unknownPairsBody', { count: result.unknownPairs })}
+        </Alert>
+      ) : null}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Beaker className="h-4 w-4 text-primary" aria-hidden="true" />
+            {t('fertilizer.pairsTitle')}
+          </CardTitle>
+          <CardDescription>{t('fertilizer.pairsHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {result.pairs.map((pair) => (
+            <div
+              key={pair.productIds.join('-')}
+              className="rounded-xl border border-border/70 bg-card/55 p-3.5 shadow-xs"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={statusVariant(pair.status)}>
+                  {t(`fertilizer.status.${pair.status}`)}
+                </Badge>
+                <p className="text-sm font-bold">
+                  {language === 'bn' ? pair.productNamesBn.join(' + ') : pair.productNames.join(' + ')}
+                </p>
+              </div>
+              <p className="mt-2 text-sm font-semibold">
+                {pair.status === 'unknown'
+                  ? t('fertilizer.unknownPairTitle')
+                  : language === 'bn'
+                    ? pair.titleBn
+                    : pair.titleEn}
+              </p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                {language === 'bn' ? pair.explanationBn : pair.explanationEn}
+              </p>
+              {pair.quote ? (
+                <blockquote className="mt-2 rounded-e-lg border-s-2 border-primary/25 bg-muted/25 py-1.5 pe-2 ps-3 text-xs italic text-muted-foreground">
+                  “{pair.quote}”
+                </blockquote>
+              ) : null}
+              {pair.source ? (
+                <a
+                  href={pair.source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-block text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  {pair.source.publisher}
+                </a>
+              ) : null}
+              {pair.localVerificationRisk ? (
+                <p className="mt-2 rounded-lg border border-warning/10 bg-warning-soft/50 p-2 text-2xs leading-5 text-muted-foreground">
+                  {pair.localVerificationRisk}
+                </p>
+              ) : null}
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Sprout className="h-4 w-4 text-accent" aria-hidden="true" />
+            {t('fertilizer.applicationTitle')}
+          </CardTitle>
+          <CardDescription>{t('fertilizer.applicationHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {result.applicationCautions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t('fertilizer.noApplicationCautions')}
+            </p>
+          ) : (
+            result.applicationCautions.map((caution) => (
+              <div
+                key={caution.ruleId}
+                className="rounded-xl border border-border/70 bg-card/55 p-3.5 shadow-xs"
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={statusVariant(caution.status)}>
+                    {t(`fertilizer.status.${caution.status}`)}
+                  </Badge>
+                  <p className="text-sm font-bold">
+                    {language === 'bn' ? caution.productNameBn : caution.productName}
+                  </p>
+                </div>
+                <p className="mt-2 text-sm font-semibold">
+                  {language === 'bn' ? caution.titleBn : caution.titleEn}
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  {language === 'bn' ? caution.explanationBn : caution.explanationEn}
+                </p>
+                {caution.quote ? (
+                  <blockquote className="mt-2 rounded-e-lg border-s-2 border-primary/25 bg-muted/25 py-1.5 pe-2 ps-3 text-xs italic text-muted-foreground">
+                    “{caution.quote}”
+                  </blockquote>
+                ) : null}
+                <a
+                  href={caution.source.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 inline-block text-xs font-semibold text-primary underline-offset-4 hover:underline"
+                >
+                  {caution.source.publisher}
+                </a>
+                {caution.localVerificationRisk ? (
+                  <p className="mt-2 rounded-lg border border-warning/10 bg-warning-soft/50 p-2 text-2xs leading-5 text-muted-foreground">
+                    {caution.localVerificationRisk}
+                  </p>
+                ) : null}
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t('fertilizer.sourcesTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1.5">
+          {result.sources.map((source) => (
+            <div key={source.id} className="text-xs text-muted-foreground">
+              <a
+                href={source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                {source.title}
+              </a>
+              <span className="ms-2">{source.publisher}</span>
+            </div>
+          ))}
+        </CardContent>
+      </Card>
+
+      <Alert variant="info" title={t('fertilizer.disclaimerTitle')}>
+        {language === 'bn' ? result.disclaimer.bn : result.disclaimer.en}
+      </Alert>
+    </div>
+  );
+}
+
+function LccSection({
+  farmId,
+  language,
+  t,
+}: {
+  farmId: string;
+  language: string;
+  t: (key: string, options?: Record<string, unknown>) => string;
+}) {
+  const lccMutation = useCheckLcc(farmId);
+  const [averageReading, setAverageReading] = useState('');
+  const [establishment, setEstablishment] = useState<LccEstablishment>('transplanted');
+  const [growthStage, setGrowthStage] = useState('tillering');
+  const [result, setResult] = useState<LccReadingResult | null>(null);
+
+  const run = async () => {
+    const parsed = Number(averageReading);
+    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 5) return;
+    try {
+      setResult(await lccMutation.mutateAsync({ averageReading: parsed, establishment, growthStage }));
+    } catch {
+      setResult(null);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Beaker className="h-4 w-4 text-success" aria-hidden="true" />
+          {t('fertilizer.lcc.title')}
+        </CardTitle>
+        <CardDescription>{t('fertilizer.lcc.hint')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Alert variant="info">{t('fertilizer.lcc.cardRequired')}</Alert>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <Label htmlFor="lcc-reading">{t('fertilizer.lcc.reading')}</Label>
+            <Input
+              id="lcc-reading"
+              type="number"
+              min={1}
+              max={5}
+              step={0.5}
+              value={averageReading}
+              onChange={(event) => setAverageReading(event.target.value)}
+              placeholder="1–5"
+            />
+          </div>
+          <div>
+            <Label htmlFor="lcc-establishment">{t('fertilizer.lcc.establishment')}</Label>
+            <Select
+              id="lcc-establishment"
+              value={establishment}
+              onChange={(event) => setEstablishment(event.target.value as LccEstablishment)}
+            >
+              <option value="transplanted">{t('fertilizer.lcc.transplanted')}</option>
+              <option value="direct_seeded">{t('fertilizer.lcc.directSeeded')}</option>
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="lcc-stage">{t('fertilizer.lcc.growthStage')}</Label>
+            <Select
+              id="lcc-stage"
+              value={growthStage}
+              onChange={(event) => setGrowthStage(event.target.value)}
+            >
+              <option value="tillering">{t('fertilizer.lcc.tillering')}</option>
+              <option value="panicle_initiation">{t('fertilizer.lcc.panicleInitiation')}</option>
+              <option value="flowering">{t('fertilizer.lcc.flowering')}</option>
+            </Select>
+          </div>
+        </div>
+
+        <Button
+          onClick={run}
+          loading={lccMutation.isPending}
+          disabled={!averageReading}
+          variant="outline"
+        >
+          {t('fertilizer.lcc.interpret')}
+        </Button>
+
+        {result ? (
+          <div className="space-y-2 rounded-xl border border-border/70 bg-card/55 p-3.5 shadow-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={result.status === 'within_critical' ? 'warning' : 'secondary'}>
+                {t(`fertilizer.lcc.status.${result.status}`)}
+              </Badge>
+              <p className="text-sm font-bold">{language === 'bn' ? result.titleBn : result.titleEn}</p>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              {language === 'bn' ? result.guidanceBn : result.guidanceEn}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {t('fertilizer.lcc.range', { min: result.criticalRange.min, max: result.criticalRange.max })}
+            </p>
+            <a
+              href={result.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block text-xs font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {result.sourceName}
+            </a>
+            <p className="text-2xs leading-4 text-muted-foreground">
+              {language === 'bn' ? result.disclaimerBn : result.disclaimerEn}
+            </p>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function FertilizerTab({ farm }: { farm: Farm }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language === 'bn' ? 'bn' : 'en';
+  const { toast } = useToast();
+  const productsQuery = useFertilizerProducts(farm.id);
+  const checkMutation = useCheckFertilizerCompatibility(farm.id);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [fieldCondition, setFieldCondition] = useState<FertilizerFieldCondition | ''>('');
+  const [applicationMethod, setApplicationMethod] = useState<FertilizerApplicationMethod | ''>('');
+  const [result, setResult] = useState<FertilizerCompatibilityResult | null>(null);
+
+  const products = useMemo(() => productsQuery.data?.products ?? [], [productsQuery.data]);
+  const cropGuidance = productsQuery.data?.cropGuidance ?? [];
+
+  const toggleProduct = (productId: string) => {
+    setResult(null);
+    setSelectedIds((previous) => {
+      if (previous.includes(productId)) return previous.filter((id) => id !== productId);
+      if (previous.length >= MAX_PRODUCTS) {
+        toast({ description: t('fertilizer.maxReached', { count: MAX_PRODUCTS }), variant: 'warning' });
+        return previous;
+      }
+      return [...previous, productId];
+    });
+  };
+
+  const handleCheck = async () => {
+    if (selectedIds.length < 2) {
+      toast({ description: t('fertilizer.selectAtLeastTwo'), variant: 'warning' });
+      return;
+    }
+
+    try {
+      const data = await checkMutation.mutateAsync({
+        productIds: selectedIds,
+        fieldCondition: fieldCondition || undefined,
+        applicationMethod: applicationMethod || undefined,
+      });
+      setResult(data);
+    } catch (error) {
+      toast({ description: getApiErrorMessage(error, t), variant: 'error' });
+    }
+  };
+
+  if (productsQuery.isPending) return <StatsSkeleton cards={3} />;
+
+  if (productsQuery.error) {
+    return (
+      <ErrorState
+        error={productsQuery.error}
+        title={t('fertilizer.loadErrorTitle')}
+        description={t('fertilizer.loadErrorBody')}
+        onRetry={() => productsQuery.refetch()}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <Alert variant="warning" title={t('fertilizer.bannerTitle')}>
+        <p className="font-semibold text-foreground">{t('fertilizer.bannerBn')}</p>
+        <p className="mt-1">{t('fertilizer.bannerEn')}</p>
+      </Alert>
+
+      <div className="rounded-2xl border border-border/70 bg-gradient-to-br from-card to-sand/35 p-5 shadow-xs">
+        <h2 className="flex items-center gap-2.5 text-2xl">
+          <span className="icon-tile h-9 w-9 bg-primary-soft text-primary ring-1 ring-primary/10">
+            <FlaskConical className="h-4 w-4" aria-hidden="true" />
+          </span>
+          {t('fertilizer.title')}
+        </h2>
+        <p className="mt-2 text-sm leading-7 text-muted-foreground">{t('fertilizer.subtitle')}</p>
+      </div>
+
+      <CropGuidanceCard guidance={cropGuidance} language={language} t={t} />
+
+      <LccSection farmId={farm.id} language={language} t={t} />
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <ShieldAlert className="h-4 w-4 text-primary" aria-hidden="true" />
+            {t('fertilizer.productsTitle')}
+          </CardTitle>
+          <CardDescription>{t('fertilizer.productsHint')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <fieldset>
+            <legend className="sr-only">{t('fertilizer.productsTitle')}</legend>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {products.map((product) => {
+                const checked = selectedIds.includes(product.id);
+                return (
+                  <label
+                    key={product.id}
+                    className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 shadow-xs transition-all ${
+                      checked
+                        ? 'border-primary/40 bg-primary-soft/50 ring-1 ring-primary/15'
+                        : 'border-border/70 bg-card hover:border-primary/25 hover:bg-card/80'
+                    }`}
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onChange={() => toggleProduct(product.id)}
+                      aria-label={productName(product, language)}
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold">
+                        {productName(product, language)}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {product.formula}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>{t('fertilizer.selectedCount', { count: selectedIds.length })}</span>
+            <span>{t('fertilizer.maxProducts', { count: MAX_PRODUCTS })}</span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="fertilizer-field-condition">{t('fertilizer.fieldCondition')}</Label>
+              <Select
+                id="fertilizer-field-condition"
+                value={fieldCondition}
+                onChange={(event) => {
+                  setResult(null);
+                  setFieldCondition(event.target.value as FertilizerFieldCondition | '');
+                }}
+              >
+                <option value="">{t('fertilizer.notSpecified')}</option>
+                {FIELD_CONDITIONS.map((condition) => (
+                  <option key={condition} value={condition}>
+                    {t(`fertilizer.condition.${condition}`)}
+                  </option>
+                ))}
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('fertilizer.fieldConditionHint')}
+              </p>
+            </div>
+            <div>
+              <Label htmlFor="fertilizer-application-method">{t('fertilizer.applicationMethod')}</Label>
+              <Select
+                id="fertilizer-application-method"
+                value={applicationMethod}
+                onChange={(event) => {
+                  setResult(null);
+                  setApplicationMethod(event.target.value as FertilizerApplicationMethod | '');
+                }}
+              >
+                <option value="">{t('fertilizer.notSpecified')}</option>
+                {APPLICATION_METHODS.map((method) => (
+                  <option key={method} value={method}>
+                    {t(`fertilizer.method.${method}`)}
+                  </option>
+                ))}
+              </Select>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('fertilizer.applicationMethodHint')}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={handleCheck}
+              loading={checkMutation.isPending}
+              loadingLabel={t('common.loading')}
+            >
+              <FlaskConical className="h-4 w-4" aria-hidden="true" />
+              {t('fertilizer.checkAction')}
+            </Button>
+            <p className="text-xs text-muted-foreground">{t('fertilizer.checkHint')}</p>
+          </div>
+        </CardContent>
+      </Card>
+
+      {result ? (
+        <ResultPanel result={result} language={language} t={t} />
+      ) : (
+        <Alert variant="info" title={t('fertilizer.noResultTitle')}>
+          {t('fertilizer.noResultBody')}
+        </Alert>
+      )}
+    </div>
+  );
+}

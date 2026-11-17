@@ -1,0 +1,112 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { WifiOff } from 'lucide-react';
+import { PublicLayout } from '@/components/layout/PublicLayout';
+import { AppShell } from '@/components/layout/AppShell';
+import { RequireAuth, AuthLoading } from '@/guards/RequireAuth';
+import { RequireRole } from '@/guards/RequireRole';
+import { useAuth } from '@/providers/AuthProvider';
+import LandingPage from '@/pages/landing';
+
+
+const AboutAiPage = lazy(() => import('@/pages/about-ai'));
+const LoginPage = lazy(() => import('@/pages/login'));
+const RegisterPage = lazy(() => import('@/pages/register'));
+const DashboardPage = lazy(() => import('@/pages/app/dashboard'));
+const NewFarmPage = lazy(() => import('@/pages/app/farm-new'));
+const FarmDetailPage = lazy(() => import('@/pages/app/farm-detail'));
+const SettingsPage = lazy(() => import('@/pages/app/settings'));
+const OfficerDashboardPage = lazy(() => import('@/pages/officer/dashboard'));
+const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard'));
+const AdminKnowledgePage = lazy(() => import('@/pages/admin/knowledge'));
+const AdminUsersPage = lazy(() => import('@/pages/admin/users'));
+const DesignPage = lazy(() => import('@/pages/design'));
+const NotFoundPage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.NotFoundPage })));
+const ForbiddenPage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.ForbiddenPage })));
+const OfflinePage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.OfflinePage })));
+
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname]);
+  return null;
+}
+
+function OfflineBanner() {
+  const { t } = useTranslation();
+  const [online, setOnline] = useState(() => navigator.onLine);
+
+  useEffect(() => {
+    const handleOnline = () => setOnline(true);
+    const handleOffline = () => setOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  if (online) return null;
+
+  return (
+    <div
+      className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 bg-warning px-4 py-2.5 text-center text-xs font-semibold text-warning-foreground shadow-lg lg:bottom-0"
+      role="status"
+    >
+      <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+      {t('errors.offlineTitle')} — {t('errors.offlineBody')}
+    </div>
+  );
+}
+
+function AppRoutes() {
+  const { isAuthenticated, user } = useAuth();
+  const home = user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app';
+  return (
+    <Suspense fallback={<AuthLoading />}>
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route index element={<LandingPage />} />
+          <Route path="about-ai" element={<AboutAiPage />} />
+          <Route path="403" element={<ForbiddenPage />} />
+          <Route path="offline" element={<OfflinePage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+
+        <Route path="login" element={isAuthenticated ? <Navigate to={home} replace /> : <LoginPage />} />
+        <Route path="register" element={isAuthenticated ? <Navigate to={home} replace /> : <RegisterPage />} />
+        <Route path="design" element={<DesignPage />} />
+
+        <Route element={<RequireAuth />}>
+          <Route element={<AppShell />}>
+            <Route path="app" element={<DashboardPage />} />
+            <Route path="app/farms/new" element={<NewFarmPage />} />
+            <Route path="app/farms/:farmId" element={<FarmDetailPage />} />
+            <Route path="app/settings" element={<SettingsPage />} />
+            <Route element={<RequireRole roles={['officer', 'admin']} />}>
+              <Route path="officer" element={<OfficerDashboardPage />} />
+            </Route>
+            <Route element={<RequireRole roles={['admin']} />}>
+              <Route path="admin" element={<AdminDashboardPage />} />
+              <Route path="admin/knowledge" element={<AdminKnowledgePage />} />
+              <Route path="admin/users" element={<AdminUsersPage />} />
+            </Route>
+          </Route>
+        </Route>
+      </Routes>
+    </Suspense>
+  );
+}
+
+export default function App() {
+  return (
+    <>
+      <ScrollToTop />
+      <AppRoutes />
+      <OfflineBanner />
+    </>
+  );
+}

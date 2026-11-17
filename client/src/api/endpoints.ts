@@ -1,0 +1,207 @@
+import { apiRequest } from '@/lib/api';
+import type {
+  AdminAuditEntry,
+  AdminStats,
+  AdminSystemHealth,
+  AdminUser,
+  AdviceFeedback,
+  AdviceRecord,
+  AreaRiskOverview,
+  AuthPayload,
+  BacktestRun,
+  CreateFarmInput,
+  CreateRotationPlanInput,
+  DataExport,
+  DeleteAccountResult,
+  DistrictList,
+  Farm,
+  FarmRisk,
+  FarmWeather,
+  FertilizerCompatibilityInput,
+  FertilizerCompatibilityResult,
+  FertilizerProductsResponse,
+  LccReadingInput,
+  LccReadingResult,
+  Health,
+  ImpactLedger,
+  KnowledgeList,
+  KnowledgeRecord,
+  LoginInput,
+  OfficerFarmer,
+  Paginated,
+  RegisterInput,
+  RiskSnapshot,
+  RotationEvaluation,
+  RotationPlan,
+  RotationScenarioInput,
+  RotationScenarioResult,
+  RotationSuggestResponse,
+  SuggestRotationInput,
+  SupportedLanguage,
+  User,
+} from './types';
+
+export const api = {
+  auth: {
+    me: () => apiRequest<{ user: User }>('/auth/me').then((r) => r.user),
+    login: (input: LoginInput) => apiRequest<AuthPayload>('/auth/login', { method: 'POST', body: input }),
+    register: (input: RegisterInput) =>
+      apiRequest<AuthPayload>('/auth/register', { method: 'POST', body: input }),
+    logout: () => apiRequest<undefined>('/auth/logout', { method: 'POST' }),
+  },
+  farms: {
+    list: (params: { page?: number; limit?: number; district?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.district) search.set('district', params.district);
+      const qs = search.toString();
+      return apiRequest<Paginated<Farm>>(`/farms${qs ? `?${qs}` : ''}`, { unwrap: false });
+    },
+    get: (id: string) => apiRequest<Farm>(`/farms/${id}`),
+    create: (input: CreateFarmInput) => apiRequest<Farm>('/farms', { method: 'POST', body: input }),
+    update: (id: string, input: Partial<CreateFarmInput>) =>
+      apiRequest<Farm>(`/farms/${id}`, { method: 'PATCH', body: input }),
+    remove: (id: string) => apiRequest<undefined>(`/farms/${id}`, { method: 'DELETE' }),
+    risk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk`),
+    weather: (id: string, params: { start?: string; end?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.start) search.set('start', params.start);
+      if (params.end) search.set('end', params.end);
+      const qs = search.toString();
+      return apiRequest<FarmWeather>(`/farms/${id}/weather${qs ? `?${qs}` : ''}`);
+    },
+    refreshRisk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk/refresh`, { method: 'POST' }),
+    advice: (id: string) => apiRequest<AdviceRecord[]>(`/farms/${id}/advice`),
+    generateAdvice: (id: string, language: SupportedLanguage) =>
+      apiRequest<AdviceRecord>(`/farms/${id}/advice`, { method: 'POST', body: { language } }),
+    feedback: (adviceId: string, input: { followed: 'yes' | 'no' | 'partly'; note?: string }) =>
+      apiRequest<AdviceFeedback>(`/advice/${adviceId}/feedback`, { method: 'POST', body: input }),
+    backtest: (
+      id: string,
+      input: { periodStart: string; periodEnd: string },
+    ) => apiRequest<BacktestRun>(`/farms/${id}/backtest`, { method: 'POST', body: input }),
+    getBacktest: (id: string, runId: string) =>
+      apiRequest<BacktestRun>(`/farms/${id}/backtest/${runId}`),
+    impact: (id: string) => apiRequest<ImpactLedger>(`/farms/${id}/impact`),
+    suggestRotation: (id: string, input: SuggestRotationInput = {}) =>
+      apiRequest<RotationSuggestResponse>(`/farms/${id}/rotation/suggest`, {
+        method: 'POST',
+        body: input,
+      }),
+    rotationPlans: (id: string) => apiRequest<RotationPlan[]>(`/farms/${id}/rotation`),
+    rotationPlan: (id: string, planId: string) =>
+      apiRequest<{ plan: RotationPlan; evaluation: RotationEvaluation | null }>(
+        `/farms/${id}/rotation/${planId}`,
+      ),
+    createRotationPlan: (id: string, input: CreateRotationPlanInput) =>
+      apiRequest<RotationPlan>(`/farms/${id}/rotation`, { method: 'POST', body: input }),
+    evaluateRotation: (id: string, planId: string) =>
+      apiRequest<RotationEvaluation>(`/farms/${id}/rotation/${planId}/evaluate`, {
+        method: 'POST',
+        timeoutMs: 180_000,
+      }),
+    rotationScenario: (id: string, planId: string, input: RotationScenarioInput) =>
+      apiRequest<RotationScenarioResult>(`/farms/${id}/rotation/${planId}/scenario`, {
+        method: 'POST',
+        body: input,
+        timeoutMs: 180_000,
+      }),
+    rotationEvaluation: (id: string, planId: string) =>
+      apiRequest<RotationEvaluation>(`/farms/${id}/rotation/${planId}/evaluation`),
+    rotationEvaluations: (id: string, planId: string) =>
+      apiRequest<RotationEvaluation[]>(`/farms/${id}/rotation/${planId}/evaluations`),
+    rotationExport: (id: string, planId: string) =>
+      apiRequest<Record<string, unknown>>(`/farms/${id}/rotation/${planId}/export`, {
+        unwrap: false,
+        timeoutMs: 60_000,
+      }),
+    fertilizerProducts: (id: string) =>
+      apiRequest<FertilizerProductsResponse>(`/farms/${id}/fertilizer/products`),
+    checkFertilizerCompatibility: (id: string, input: FertilizerCompatibilityInput) =>
+      apiRequest<FertilizerCompatibilityResult>(`/farms/${id}/fertilizer/compatibility`, {
+        method: 'POST',
+        body: input,
+      }),
+    checkLcc: (id: string, input: LccReadingInput) =>
+      apiRequest<LccReadingResult>(`/farms/${id}/fertilizer/lcc`, {
+        method: 'POST',
+        body: input,
+      }),
+  },
+  officer: {
+    farmers: (params: { page?: number; limit?: number; district?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.district) search.set('district', params.district);
+      const qs = search.toString();
+      return apiRequest<Paginated<OfficerFarmer>>(`/officer/farmers${qs ? `?${qs}` : ''}`, {
+        unwrap: false,
+      });
+    },
+    areaRisk: (params: { district?: string; upazila?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.district) search.set('district', params.district);
+      if (params.upazila) search.set('upazila', params.upazila);
+      const qs = search.toString();
+      return apiRequest<AreaRiskOverview>(`/officer/area-risk${qs ? `?${qs}` : ''}`);
+    },
+    farmRisks: (params: { district?: string; upazila?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.district) search.set('district', params.district);
+      if (params.upazila) search.set('upazila', params.upazila);
+      const qs = search.toString();
+      return apiRequest<FarmRisk[]>(`/officer/farm-risks${qs ? `?${qs}` : ''}`);
+    },
+  },
+  admin: {
+    stats: () => apiRequest<AdminStats>('/admin/stats'),
+    systemHealth: () => apiRequest<AdminSystemHealth>('/admin/system-health'),
+    auditLog: (params: { page?: number; limit?: number; action?: string; entity?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.action) search.set('action', params.action);
+      if (params.entity) search.set('entity', params.entity);
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminAuditEntry>>(`/admin/audit-log${qs ? `?${qs}` : ''}`, {
+        unwrap: false,
+      });
+    },
+    knowledge: () => apiRequest<KnowledgeList | KnowledgeRecord[]>('/admin/knowledge'),
+    createKnowledge: (input: Record<string, unknown>) =>
+      apiRequest<KnowledgeRecord>('/admin/knowledge', { method: 'POST', body: input }),
+    updateKnowledge: (id: string, input: Record<string, unknown>) =>
+      apiRequest<KnowledgeRecord>(`/admin/knowledge/${id}`, { method: 'PATCH', body: input }),
+    deleteKnowledge: (id: string) =>
+      apiRequest<undefined>(`/admin/knowledge/${id}`, { method: 'DELETE' }),
+    users: (params: { page?: number; limit?: number; role?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.role) search.set('role', params.role);
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminUser>>(`/admin/users${qs ? `?${qs}` : ''}`, { unwrap: false });
+    },
+    approveOfficer: (id: string) =>
+      apiRequest<{ user: AdminUser }>(`/admin/users/${id}/approve-officer`, { method: 'PATCH' }),
+  },
+  geo: {
+    districts: () =>
+      apiRequest<{ source: string; retrievedAt: string; data: DistrictList['districts'] }>(
+        '/geo/districts',
+        { unwrap: false },
+      ).then((res) => ({
+        source: res.source,
+        retrievedAt: res.retrievedAt,
+        districts: res.data,
+      })),
+  },
+  me: {
+    exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),
+    deleteAccount: () =>
+      apiRequest<DeleteAccountResult>('/me', { method: 'DELETE', unwrap: false }),
+  },
+  health: () => apiRequest<Health>('/health', { unwrap: false }),
+};

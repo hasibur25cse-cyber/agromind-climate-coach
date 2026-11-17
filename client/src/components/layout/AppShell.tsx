@@ -1,0 +1,276 @@
+import { useMemo } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  BookOpenCheck,
+  LayoutDashboard,
+  LogOut,
+  MapPinned,
+  PlusCircle,
+  Settings,
+  ShieldCheck,
+  Sprout,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
+import { Logo, LogoMark } from '@/components/common/Logo';
+import { Button } from '@/components/ui/button';
+import { LanguageSwitcher, ThemeToggle } from './Controls';
+import { SkipLink } from './PublicLayout';
+import { useAuth } from '@/providers/AuthProvider';
+import { useToast } from '@/providers/ToastProvider';
+import { cn, initials } from '@/lib/utils';
+import type { UserRole } from '@/api/types';
+
+interface NavItem {
+  to: string;
+  labelKey: string;
+  icon: LucideIcon;
+  roles: UserRole[];
+  match?: (pathname: string) => boolean;
+  end?: boolean;
+}
+
+const navItems: NavItem[] = [
+  {
+    to: '/app',
+    labelKey: 'nav.dashboard',
+    icon: LayoutDashboard,
+    roles: ['farmer', 'officer', 'admin'],
+    end: true,
+  },
+  {
+    to: '/app/farms/new',
+    labelKey: 'nav.newFarm',
+    icon: PlusCircle,
+    roles: ['farmer', 'admin'],
+  },
+  {
+    to: '/officer',
+    labelKey: 'nav.officer',
+    icon: MapPinned,
+    roles: ['officer', 'admin'],
+  },
+  {
+    to: '/admin',
+    labelKey: 'nav.admin',
+    icon: ShieldCheck,
+    roles: ['admin'],
+    end: true,
+  },
+  {
+    to: '/admin/knowledge',
+    labelKey: 'nav.knowledge',
+    icon: BookOpenCheck,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/users',
+    labelKey: 'nav.users',
+    icon: Users,
+    roles: ['admin'],
+  },
+  {
+    to: '/app/settings',
+    labelKey: 'nav.settings',
+    icon: Settings,
+    roles: ['farmer', 'officer', 'admin'],
+  },
+];
+
+function useVisibleNav() {
+  const { user } = useAuth();
+  return useMemo(
+    () => navItems.filter((item) => (user ? item.roles.includes(user.role) : false)),
+    [user],
+  );
+}
+
+function isItemActive(item: NavItem, pathname: string): boolean {
+  if (item.end) return pathname === item.to;
+  return pathname === item.to || pathname.startsWith(`${item.to}/`);
+}
+
+function Sidebar() {
+  const { t } = useTranslation();
+  const { user, logout } = useAuth();
+  const { toast } = useToast();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const items = useVisibleNav();
+
+  const handleLogout = async () => {
+    await logout();
+    toast({ description: t('toast.logoutSuccess'), variant: 'success' });
+    navigate('/login', { replace: true });
+  };
+
+  return (
+    <aside className="fixed inset-y-0 start-0 z-30 hidden w-[var(--sidebar-width)] flex-col border-e border-border/80 bg-gradient-to-b from-card via-card to-paper shadow-[8px_0_32px_-28px_hsl(var(--shadow-color)/0.35)] lg:flex">
+      <div className="flex h-[4.75rem] items-center border-b border-border/70 px-5">
+        <Logo to={user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app'} />
+      </div>
+      <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label={t('nav.menu')}>
+        {items.map((item) => {
+          const active = isItemActive(item, location.pathname);
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={cn(
+                'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                active
+                  ? 'bg-primary-soft/85 text-primary shadow-xs ring-1 ring-primary/10'
+                  : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
+              )}
+              aria-current={active ? 'page' : undefined}
+            >
+              {active ? (
+                <span className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-primary" aria-hidden="true" />
+              ) : null}
+              <Icon className={cn('h-[1.15rem] w-[1.15rem] shrink-0', active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} aria-hidden="true" />
+              {t(item.labelKey)}
+              {active ? <span className="ms-auto h-1.5 w-1.5 rounded-full bg-primary/70" aria-hidden="true" /> : null}
+            </NavLink>
+          );
+        })}
+      </nav>
+      <div className="border-t border-border p-3">
+        <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-gradient-to-br from-muted/70 to-card p-3 shadow-xs">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/85 text-xs font-bold text-primary-foreground shadow-sm">
+            {user ? initials(user.name) : <Sprout className="h-4 w-4" aria-hidden="true" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold">{user?.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{user ? t(`roles.${user.role}`) : ''}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-destructive-soft hover:text-destructive"
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          {t('common.logout')}
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function MobileTabBar() {
+  const { t } = useTranslation();
+  const location = useLocation();
+  const items = useVisibleNav()
+    .filter((item) => ['/app', '/app/farms/new', '/officer', '/admin', '/app/settings'].includes(item.to))
+    .slice(0, 4);
+
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+      aria-label={t('nav.mobileNav')}
+    >
+      <ul className="mx-auto flex max-w-lg items-stretch justify-around">
+        {items.map((item) => {
+          const active = isItemActive(item, location.pathname);
+          const Icon = item.icon;
+          return (
+            <li key={item.to} className="flex-1">
+              <Link
+                to={item.to}
+                className={cn(
+                  'flex min-h-[4.25rem] flex-col items-center justify-center gap-1 px-2 pb-1 pt-2.5 text-[0.68rem] font-semibold transition',
+                  active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+                )}
+                aria-current={active ? 'page' : undefined}
+              >
+                <span
+                  className={cn(
+                    'grid h-8 w-12 place-items-center rounded-full transition-all',
+                    active && 'bg-primary-soft shadow-xs ring-1 ring-primary/10',
+                  )}
+                >
+                  <Icon className="h-[1.2rem] w-[1.2rem]" aria-hidden="true" />
+                </span>
+                <span className="max-w-full truncate">{t(item.labelKey)}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+export function AppShell() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const location = useLocation();
+  const items = useVisibleNav();
+  const active = items.find((item) => isItemActive(item, location.pathname));
+
+  return (
+    <div className="min-h-screen bg-background">
+      <SkipLink />
+      <Sidebar />
+      <div className="lg:ps-[var(--sidebar-width)]">
+        <header className="sticky top-0 z-20 border-b border-border/70 glass">
+          <div className="flex h-[4.75rem] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <Link
+                to={user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app'}
+                className="lg:hidden"
+                aria-label={t('brand.full')}
+              >
+                <LogoMark className="h-9 w-9" />
+              </Link>
+              <div className="hidden min-w-0 sm:block">
+                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                  {t('brand.short')}
+                </p>
+                <h1 className="truncate text-lg leading-tight">{active ? t(active.labelKey) : t('nav.dashboard')}</h1>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <LanguageSwitcher />
+              <ThemeToggle />
+              <Link
+                to="/app/settings"
+                className="hidden items-center gap-2 rounded-full border border-border/80 bg-card/70 py-1 pe-3 ps-1 text-start shadow-xs transition hover:border-primary/30 hover:bg-card sm:flex"
+                aria-label={t('nav.accountMenu')}
+              >
+                <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-2xs font-bold text-primary-foreground">
+                  {user ? initials(user.name) : ''}
+                </span>
+                <span className="hidden max-w-28 truncate text-xs font-semibold md:block">{user?.name}</span>
+              </Link>
+            </div>
+          </div>
+        </header>
+        <main id="main-content" className="px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+          <div key={location.pathname} className="mx-auto w-full max-w-[84rem]">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+      <MobileTabBar />
+    </div>
+  );
+}
+
+export function AppShellFooterAction({
+  children,
+  variant = 'outline',
+  onClick,
+}: {
+  children: React.ReactNode;
+  variant?: 'outline' | 'default' | 'danger';
+  onClick?: () => void;
+}) {
+  return (
+    <Button variant={variant} size="sm" onClick={onClick}>
+      {children}
+    </Button>
+  );
+}

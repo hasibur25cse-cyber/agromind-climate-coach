@@ -1,0 +1,131 @@
+{
+  "version": "1.0.0",
+  "publishedAt": "2026-10-22",
+  "cropKeywords": ["rice", "paddy", "boro", "aman", "aus", "ধান"],
+  "rules": [
+    {
+      "id": "rice-heat-flowering-33-7c",
+      "riskType": "heat",
+      "verified": true,
+      "stages": ["flowering"],
+      "metric": "tmax",
+      "windowDays": 1,
+      "unit": "°C",
+      "levels": [
+        { "level": "high", "operator": ">=", "threshold": 33.7, "score": 85 }
+      ],
+      "explanation": {
+        "low": "সর্বোচ্চ তাপমাত্রা {{value}}°C; ফুল আসার সময়ের যাচাইকৃত সীমা {{threshold}}°C অতিক্রম করেনি।",
+        "moderate": "সর্বোচ্চ তাপমাত্রা {{value}}°C; যাচাইকৃত সীমা {{threshold}}°C ছাড়িয়েছে।",
+        "high": "সর্বোচ্চ তাপমাত্রা {{value}}°C, যা ফুল আসার সময়ের যাচাইকৃত সীমা {{threshold}}°C ছাড়িয়েছে। এই সময়ে ধানের পরাগায়নে ক্ষতির ঝুঁকি বেশি।"
+      },
+      "description": "Rice heat stress at flowering. The 33.7°C anthesis threshold is from a controlled rice study.",
+      "limitation": "The threshold comes from a controlled experiment, not a Bangladesh field trial. It is applied to the latest NASA POWER daily maximum, not to canopy temperature.",
+      "sources": [
+        {
+          "name": "Jagadish et al. (2007), Journal of Experimental Botany",
+          "publisher": "Journal of Experimental Botany",
+          "url": "https://doi.org/10.1093/jxb/erm003",
+          "retrievedAt": "2026-10-22"
+        }
+      ]
+    },
+    {
+      "id": "rice-heavy-rain-bmd",
+      "riskType": "heavy_rain",
+      "cropScope": "any",
+      "verified": true,
+      "stages": ["sowing", "vegetative", "flowering", "ripening", "harvest"],
+      "metric": "precipitation",
+      "windowDays": 1,
+      "unit": "mm",
+      "levels": [
+        { "level": "moderate", "operator": ">=", "threshold": 23, "score": 55 },
+        { "level": "high", "operator": ">=", "threshold": 44, "score": 85 }
+      ],
+      "explanation": {
+        "low": "দৈনিক বৃষ্টি {{value}} মি.মি.; যাচাইকৃত মাঝারি ভারী বৃষ্টির সীমা {{threshold}} মি.মি. অতিক্রম করেনি।",
+        "moderate": "দৈনিক বৃষ্টি {{value}} মি.মি., যা মাঝারিভাবে ভারী বৃষ্টির যাচাইকৃত সীমা (২৩ মি.মি.) ছাড়িয়েছে।",
+        "high": "দৈনিক বৃষ্টি {{value}} মি.মি., যা ভারী বৃষ্টির যাচাইকৃত সীমা (৪৪ মি.মি.) ছাড়িয়েছে। জমিতে পানি জমার ঝুঁকি বেশি।"
+      },
+      "description": "Bangladesh Meteorological Department daily rainfall intensity classes. Moderate-to-heavy starts at 23 mm/day; heavy starts at 44 mm/day.",
+      "limitation": "The rule uses a daily rainfall class. It does not model field drainage, soil infiltration, or standing water depth.",
+      "sources": [
+        {
+          "name": "Bangladesh Meteorological Department - Rainfall and Temperature Classification",
+          "publisher": "Bangladesh Meteorological Department",
+          "url": "https://mdass.bmd.gov.bd/file/2017/08/16/pdf/45043.pdf",
+          "retrievedAt": "2026-10-22"
+        }
+      ]
+    },
+    {
+      "id": "rice-cold-wave-bmd-3day",
+      "riskType": "cold_wave",
+      "cropScope": "any",
+      "verified": true,
+      "stages": ["sowing", "vegetative", "flowering", "ripening", "harvest"],
+      "metric": "tmin",
+      "windowDays": 3,
+      "unit": "°C",
+      "levels": [
+        { "level": "moderate", "operator": "<=", "threshold": 10, "score": 55 },
+        { "level": "high", "operator": "<=", "threshold": 6, "score": 85 }
+      ],
+      "explanation": {
+        "low": "তিন দিনের সর্বনিম্ন তাপমাত্রা {{value}}°C; যাচাইকৃত ঠান্ডা প্রবাহের সীমা {{threshold}}°C অতিক্রম করেনি।",
+        "moderate": "তিন দিনের সর্বনিম্ন তাপমাত্রা {{value}}°C, যা ঠান্ডা প্রবাহের যাচাইকৃত সীমা (১০°C) ছুঁয়েছে বা তার নিচে নেমেছে।",
+        "high": "তিন দিনের সর্বনিম্ন তাপমাত্রা {{value}}°C, যা তীব্র ঠান্ডা প্রবাহের যাচাইকৃত সীমা (৬°C) ছুঁয়েছে বা তার নিচে নেমেছে।"
+      },
+      "description": "Cold wave threshold from BMD: minimum temperature below 10°C, with 6°C marking the severe class. The three-day persistence follows the Met.no cold-spell definition.",
+      "limitation": "BMD cold waves are declared over a wide area. The rule applies the threshold to the NASA POWER grid cell as a farm-level proxy.",
+      "sources": [
+        {
+          "name": "Bangladesh Meteorological Department - Cold Wave Classification",
+          "publisher": "Bangladesh Meteorological Department",
+          "url": "https://mdass.bmd.gov.bd/file/2017/08/16/pdf/45043.pdf",
+          "retrievedAt": "2026-10-22"
+        },
+        {
+          "name": "Met.no report 20-2025 - Cold spells in Bangladesh",
+          "publisher": "Norwegian Meteorological Institute",
+          "url": "https://www.met.no/publikasjoner/met-report/_/attachment/inline/32b59972-2f98-4ada-b60e-208f1eda94f4:7c8fc90c3a1345a0630432f52e61e0f9931abb7d/Met-report-20-2025.pdf",
+          "retrievedAt": "2026-10-22"
+        }
+      ]
+    },
+    {
+      "id": "rice-dry-spell-wmo-15day",
+      "riskType": "drought",
+      "cropScope": "any",
+      "verified": true,
+      "stages": ["sowing", "vegetative", "flowering", "ripening", "harvest"],
+      "metric": "dryDays",
+      "windowDays": 1,
+      "unit": "days",
+      "levels": [
+        { "level": "moderate", "operator": ">=", "threshold": 15, "score": 55 }
+      ],
+      "explanation": {
+        "low": "টানা শুকনো দিন {{value}} দিন; যাচাইকৃত ১৫ দিনের শুষ্ক মেয়াদের সীমায় পৌঁছায়নি।",
+        "moderate": "টানা {{value}} দিন বৃষ্টি ১ মি.মি.-এর কম হয়েছে, যা যাচাইকৃত ১৫ দিনের শুষ্ক মেয়াদের সীমা ছাড়িয়েছে।"
+      },
+      "description": "WMO dry-spell definition: at least 15 consecutive days with less than 1 mm rainfall per day. IRRI identifies flowering as the most drought-sensitive rice stage.",
+      "limitation": "This is a meteorological dry-spell proxy, not a soil-moisture or agricultural drought measurement. Irrigation and soil water storage are not modelled.",
+      "sources": [
+        {
+          "name": "WMO dry-spell definition (summarised by the Trinidad and Tobago Met Service)",
+          "publisher": "World Meteorological Organization / TTMS",
+          "url": "https://www.metoffice.gov.tt/climate/drought-policy",
+          "retrievedAt": "2026-10-22"
+        },
+        {
+          "name": "IRRI Rice Doctor - Drought",
+          "publisher": "International Rice Research Institute",
+          "url": "http://www.knowledgebank.irri.org/decision-tools/rice-doctor/rice-doctor-fact-sheets/item/drought",
+          "retrievedAt": "2026-10-22"
+        }
+      ]
+    }
+  ]
+}
