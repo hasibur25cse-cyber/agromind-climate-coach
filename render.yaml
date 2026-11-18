@@ -1,0 +1,31 @@
+# Render Blueprint for the AgroMind API (split deployment: Render backend + Vercel frontend).
+# PORT is assigned by Render automatically; the server reads process.env.PORT.
+services:
+  - type: web
+    name: agromind-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build --workspace=server
+    startCommand: node server/dist/src/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: NASA_POWER_BASE_URL
+        value: https://power.larc.nasa.gov/api
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: gemini-1.5-flash
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

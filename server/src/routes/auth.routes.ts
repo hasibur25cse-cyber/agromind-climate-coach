@@ -13,6 +13,11 @@ import { UserRole, SupportedLanguage } from '@agromind/shared';
 
 const router = Router();
 
+const isProduction = env.NODE_ENV === 'production';
+// Cross-origin deployments (Vercel frontend + Render API) require
+// SameSite=None together with Secure; local development keeps Lax cookies.
+const cookieSameSite: 'none' | 'lax' = isProduction ? 'none' : 'lax';
+
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
   email: z.string().email('Valid email address is required').toLowerCase(),
@@ -42,8 +47,8 @@ function signToken(payload: JwtPayload): string {
 function setTokenCookie(res: Response, token: string): void {
   res.cookie('token', token, {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProduction,
+    sameSite: cookieSameSite,
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 }
@@ -163,8 +168,8 @@ router.post(
 router.post('/logout', authenticate, (_req: Request, res: Response): void => {
   res.clearCookie('token', {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    secure: isProduction,
+    sameSite: cookieSameSite,
   });
   res.status(200).json({
     success: true,

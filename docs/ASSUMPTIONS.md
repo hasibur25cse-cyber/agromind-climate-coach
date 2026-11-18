@@ -72,7 +72,7 @@ This document details the engineering, agronomic, data provenance, and architect
      - `admin`: Manages knowledge sources and chunks, approves officers, audits users and system logs, seeds system parameters.
 2. **Authentication & Token Lifecycle:**
    - JSON Web Tokens (JWT) are issued upon valid credentials.
-   - JWTs are stored in `httpOnly`, `sameSite: "lax"`, `secure` (in production) cookies named `token`.
+   - JWTs are stored in `httpOnly` cookies named `token`: `sameSite: "none"` + `secure: true` in production (required for the split Vercel + Render deployment), and `sameSite: "lax"` + `secure: false` in development. Logout clears the cookie with the same attributes.
    - Authorization headers (`Bearer <token>`) are also accepted to support automated CLI scripts and API clients.
    - Passwords are salted and hashed using `bcrypt` with a minimum cost factor of 12.
 3. **Consent & Data Sovereignty:**
@@ -100,8 +100,8 @@ This document details the engineering, agronomic, data provenance, and architect
 
 ## 4. Frontend Delivery & Verification Assumptions
 
-1. **API base URL and same-origin deployment:**
-   - Production builds use `VITE_API_BASE_URL=/api`, assuming the SPA and API are served from the same origin (reverse proxy or platform rewrite).
+1. **API base URL and deployment topologies:**
+   - Same-origin builds use `VITE_API_BASE_URL=/api` (reverse proxy or platform rewrite). Split deployment (Vercel frontend + Render backend) uses the absolute Render URL, e.g. `https://your-service.onrender.com/api`, and requires production cookies to be `SameSite=None; Secure` plus CORS credentials with the exact `CLIENT_URL`. See `docs/DEPLOYMENT.md`.
    - Local development uses `client/.env.development` (`http://localhost:5000/api`); `vite dev` and `vite preview` proxy `/api` to the local server so cookies and CORS behave like production.
 2. **Honest unavailable states:**
    - Advice is implemented against verified knowledge chunks and the stored risk snapshot. It returns `409 NO_ACTIVE_RISK` when no moderate/high risk is active and `409 NO_VERIFIED_KNOWLEDGE` when no verified source matches, rather than inventing guidance.
