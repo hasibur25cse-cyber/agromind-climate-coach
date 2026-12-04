@@ -4,9 +4,9 @@ The advisory engine only uses rows marked `status: "verified"` whose parent sour
 
 ## Seeded inventory
 
-- Seed date: `2026-10-24` (rotation sources/chunks added later in the same seed file)
-- Sources: **17 verified** (the original 10 advisory sources plus 7 rotation/water-need sources)
-- Chunks: **41 total** — **39 verified** and **2 needs_verification** (mustard water-need and mustard rotation option)
+- Seed date: `2026-10-24` (rotation and BARC dose sources/chunks added later in the same seed file)
+- Sources: **18 verified** (the original 10 advisory sources, 7 rotation/water-need sources, and the BARC FRG 2024 source)
+- Chunks: **48 total** — **46 verified** and **2 needs_verification** (mustard water-need and mustard rotation option)
 - Advisory chunks are written in Bangla, `crop: "rice"`, tagged `seed:v1`; rotation water-need chunks are English and use explicit crop keys.
 - Seed command: `npm run seed:knowledge --workspace server`
 - The script is idempotent: sources are matched by URL and chunks by `(source, text)`.
@@ -40,6 +40,8 @@ Licenses are stored on each source row (`CC BY-NC-SA 3.0`, `CC BY-NC-SA 3.0 IGO`
 | `sja-crop-sequences` | SJA | Crop sequences and productivity in the southern region of Bangladesh | https://www.banglajol.info/index.php/SJA/article/download/24187/16510 |
 | `baj-lentil-mungbean` | BAJ | Productivity and soil fertility of lentil-mungbean-T. Aus-T. Aman cropping pattern | https://doi.org/10.3329/baj.v21i1.39367 |
 | `irri-four-crop` | IRRI Rice Today | Modification of nutrient requirements for a four-crop based cropping system | https://ricetoday.irri.org/modification-of-nutrient-requirements-for-a-four-crop-based-cropping-system-to-increase-system-productivity-maintain-soil-fertility-and-achieve-sustainable-intensification/ |
+
+| `barc-frg-2024` | BARC | Fertilizer Recommendation Guide 2024 | https://apps.barc.gov.bd/fertilizer_recommendation/FRG%20English%2030.10.2024.pdf |
 
 The rotation module also uses NASA POWER and MODIS MOD13Q1 NDVI at runtime; those are external observations, not seeded knowledge chunks. See `docs/ROTATION_INTELLIGENCE.md`.
 
@@ -80,3 +82,16 @@ These were checked and deliberately **not** seeded:
 2. Keep `status` at `needs_verification` until a human reviews the text against the source.
 3. Verify it, then run the seed command. Admins can also create and verify rows through `/api/admin/knowledge`.
 4. Never add pesticide doses, variety names or numeric claims that are not stated on the cited page. The LLM prompt forbids adding them, and draft validation rejects uncited actions.
+
+## Retrieval-constrained Q&A
+
+`POST /api/advisor/ask` uses `server/src/services/qaRetrieval.ts`, not the rice-only risk-advice retrieval filter.
+
+- Only `KnowledgeChunk.status === "verified"` rows whose populated source is also `verified` and has a URL are eligible.
+- The question is tokenized with Unicode letter/number splitting, lowercased, de-duplicated, and filtered through English and Bangla stopwords.
+- Terms are scored against chunk text, topic, tags and crop. A matching `cropKey` contributes extra weight via the verified crop catalog and aliases.
+- The top 5 scored chunks are used. Zero-score chunks are excluded.
+- With no matching chunk, the answer is an explicit refusal (`grounded: false`, `dataGaps: ["NO_VERIFIED_SOURCES"]`), never a guessed agronomy answer.
+- Pesticide, insecticide, fungicide, herbicide and chemical-dose questions are escalated before any answer is generated; no dose is provided.
+- When an LLM is configured, it receives only the retrieved excerpts and must return source indexes. If validation fails, the service falls back to the verified excerpts. When no LLM is configured, the excerpt fallback is used directly.
+- The response cites the source title, publisher, URL, retrieval date and exact chunk text for every source used.

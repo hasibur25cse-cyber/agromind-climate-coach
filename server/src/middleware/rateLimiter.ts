@@ -17,6 +17,21 @@ export const authRateLimiter = rateLimit({
   },
 });
 
+export const advisorRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isTest ? 1000 : 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => isTest,
+  message: {
+    success: false,
+    error: {
+      code: 'TOO_MANY_REQUESTS',
+      message: 'Too many question requests. Please try again after 15 minutes.',
+    },
+  },
+});
+
 export const apiRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: isTest ? 10000 : 200,

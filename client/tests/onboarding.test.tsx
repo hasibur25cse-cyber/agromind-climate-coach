@@ -30,6 +30,14 @@ vi.mock('@/api/hooks', () => ({
     error: null,
   }),
   useCreateFarm: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  useCropCatalog: () => ({
+    data: [
+      { key: 'rice', nameEn: 'Rice', nameBn: 'ধান' },
+      { key: 'wheat', nameEn: 'Wheat', nameBn: 'গম' },
+    ],
+    isPending: false,
+    error: null,
+  }),
 }));
 
 function renderWizard() {

@@ -15,14 +15,26 @@ import {
 } from '../risk/fertilizerEngine.js';
 import { FERTILIZER_DISCLAIMER, FERTILIZER_RULE_VERSION } from '../data/fertilizerRules.js';
 import { evaluateLccReading } from '../risk/lccEngine.js';
+import { evaluateFertilizerDose } from '../risk/fertilizerDose.js';
 
 const router = Router();
 
-const compatibilitySchema = z.object({
-  productIds: z.array(z.string().min(1)).min(2).max(4),
-  fieldCondition: z.enum(['dry', 'standing_water', 'rain_expected']).optional(),
-  applicationMethod: z.enum(['broadcast', 'banded', 'starter']).optional(),
+const dosageQuerySchema = z.object({
+  soilLevel: z.enum(['optimum', 'medium', 'low', 'very_low']).optional(),
+  season: z.enum(['boro', 'aus', 'aman']).optional(),
 });
+
+const compatibilitySchema = z
+  .object({
+    productIds: z.array(z.string().min(1)).min(1).max(4),
+    customProductNames: z.array(z.string().trim().min(1).max(80)).max(3).optional(),
+    fieldCondition: z.enum(['dry', 'standing_water', 'rain_expected']).optional(),
+    applicationMethod: z.enum(['broadcast', 'banded', 'starter']).optional(),
+  })
+  .refine(
+    (value) => value.productIds.length + (value.customProductNames?.length ?? 0) >= 2,
+    { message: 'Select at least two fertilizers', path: ['productIds'] },
+  );
 
 const lccSchema = z.object({
   averageReading: z.number().min(1).max(5),
@@ -83,6 +95,42 @@ router.get(
   },
 );
 
+router.get(
+  '/:id/fertilizer/dosage',
+  authenticate,
+  validateObjectId('id'),
+  validate({ query: dosageQuerySchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await getAccessibleFarm(req, req.params.id);
+      const query = req.query as z.infer<typeof dosageQuerySchema>;
+      const result = evaluateFertilizerDose({
+        cropName: farm.crop?.name ?? '',
+        soilLevel: query.soilLevel,
+        season: query.season,
+      });
+
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'fertilizer_dosage_lookup',
+        entity: 'farm',
+        entityId: farm.id,
+        meta: {
+          cropKey: result.cropKey,
+          soilLevel: query.soilLevel,
+          season: query.season,
+          available: result.available,
+          ruleVersion: result.ruleVersion,
+        },
+      });
+
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 router.post(
   '/:id/fertilizer/compatibility',
   authenticate,
@@ -95,6 +143,7 @@ router.post(
       const products = resolveProducts(body.productIds);
       const result = evaluateFertilizerCompatibility({
         products,
+        customProductNames: body.customProductNames,
         fieldCondition: body.fieldCondition,
         applicationMethod: body.applicationMethod,
         cropName: farm.crop?.name,
@@ -107,6 +156,7 @@ router.post(
         entityId: farm.id,
         meta: {
           productIds: body.productIds,
+          customProductNames: body.customProductNames,
           status: result.status,
           fieldCondition: body.fieldCondition,
           applicationMethod: body.applicationMethod,

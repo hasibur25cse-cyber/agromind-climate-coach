@@ -10,6 +10,7 @@ import { authRateLimiter } from '../middleware/rateLimiter.js';
 import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/AppError.js';
 import { UserRole, SupportedLanguage } from '@agromind/shared';
+import { resolveDistrict } from '../services/districtScope.js';
 
 const router = Router();
 
@@ -68,6 +69,7 @@ router.post(
       }
 
       const passwordHash = await bcrypt.hash(password, 12);
+      const canonicalDistrict = district ? (resolveDistrict(district)?.canonical ?? district) : undefined;
       const user = await User.create({
         name,
         email,
@@ -75,7 +77,7 @@ router.post(
         role,
         language,
         phone,
-        district,
+        district: canonicalDistrict,
         consent: {
           dataProcessing: consent.dataProcessing,
           acceptedAt: new Date(),

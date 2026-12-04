@@ -290,7 +290,38 @@ describe('Farm Management Endpoints (/api/farms)', () => {
 
       expect(res.status).toBe(200);
       expect(findSpy).toHaveBeenCalledWith({
-        $or: [{ assignedOfficer: approvedOfficerUser.id }, { district: 'Bogra' }],
+        $or: [
+          { assignedOfficer: approvedOfficerUser.id },
+          { district: { $regex: '^\\s*Bogra\\s*$', $options: 'i' } },
+        ],
+      });
+    });
+
+    it('matches the officer district when its stored spelling differs in case', async () => {
+      const lowerCaseOfficer = {
+        ...approvedOfficerUser,
+        id: '65f1a2b3c4d5e6f7a8b9c0e4',
+        district: 'khulna',
+      };
+      vi.spyOn(User, 'findById').mockResolvedValue(lowerCaseOfficer as any);
+      const findSpy = vi.spyOn(Farm, 'find').mockReturnValueOnce({
+        sort: vi.fn().mockReturnThis(),
+        skip: vi.fn().mockReturnThis(),
+        limit: vi.fn().mockResolvedValueOnce([]),
+      } as any);
+      vi.spyOn(Farm, 'countDocuments').mockResolvedValueOnce(0);
+
+      const res = await request(app)
+        .get('/api/farms?district=Khulna')
+        .set('Authorization', `Bearer ${approvedOfficerToken}`);
+
+      expect(res.status).toBe(200);
+      expect(findSpy).toHaveBeenCalledWith({
+        $or: [
+          { assignedOfficer: lowerCaseOfficer.id },
+          { district: { $regex: '^\\s*Khulna\\s*$', $options: 'i' } },
+          { district: 'খুলনা' },
+        ],
       });
     });
 

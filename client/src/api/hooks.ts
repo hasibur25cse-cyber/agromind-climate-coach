@@ -17,8 +17,15 @@ import type {
   Farm,
   FarmRisk,
   FarmWeather,
+  FarmerNote,
+  OfficerNote,
+  AdvisorAskInput,
+  CropCatalogEntry,
   FertilizerCompatibilityInput,
+  FertilizerDoseResponse,
+  FertilizerDoseSeason,
   FertilizerProductsResponse,
+  FertilizerSoilLevel,
   ImpactLedger,
   KnowledgeList,
   KnowledgeRecord,
@@ -43,12 +50,17 @@ export const queryKeys = {
   weather: (id: string, start?: string, end?: string) =>
     ['weather', id, start ?? 'default', end ?? 'default'] as const,
   advice: (id: string) => ['advice', id] as const,
+  officerNotes: (id: string) => ['notes', 'officer', id] as const,
+  farmerNotes: (id: string) => ['notes', 'farmer', id] as const,
   impact: (id: string) => ['impact', id] as const,
   rotationPlans: (id: string) => ['rotation', 'plans', id] as const,
   rotationPlan: (id: string, planId: string) => ['rotation', 'plan', id, planId] as const,
   rotationEvaluation: (id: string, planId: string) =>
     ['rotation', 'evaluation', id, planId] as const,
   fertilizerProducts: (id: string) => ['fertilizer', 'products', id] as const,
+  fertilizerDosage: (id: string, soilLevel?: FertilizerSoilLevel, season?: FertilizerDoseSeason) =>
+    ['fertilizer', 'dosage', id, soilLevel ?? 'none', season ?? 'none'] as const,
+  cropCatalog: ['geo', 'crops'] as const,
   districts: ['geo', 'districts'] as const,
   officerFarmers: (page = 1, district?: string) => ['officer', 'farmers', page, district ?? ''] as const,
   areaRisk: (district?: string, upazila?: string) => ['officer', 'area-risk', district ?? '', upazila ?? ''] as const,
@@ -380,6 +392,36 @@ export function useFertilizerProducts(farmId: string | undefined) {
   });
 }
 
+export function useFertilizerDosage(
+  farmId: string | undefined,
+  soilLevel?: FertilizerSoilLevel,
+  season?: FertilizerDoseSeason,
+) {
+  return useQuery<FertilizerDoseResponse>({
+    queryKey: queryKeys.fertilizerDosage(farmId ?? '', soilLevel, season),
+    queryFn: () => api.farms.fertilizerDosage(farmId!, { soilLevel, season }),
+    enabled: Boolean(farmId && soilLevel),
+    ...queryDefaults,
+    staleTime: 24 * 60 * 60_000,
+  });
+}
+
+export function useAskAdvisor() {
+  return useMutation({
+    mutationFn: (input: AdvisorAskInput) => api.advisor.ask(input),
+  });
+}
+
+export function useCropCatalog() {
+  return useQuery<CropCatalogEntry[]>({
+    queryKey: queryKeys.cropCatalog,
+    queryFn: api.geo.crops,
+    staleTime: 24 * 60 * 60_000,
+    retry: shouldRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useCheckLcc(farmId: string) {
   return useMutation({
     mutationFn: (input: LccReadingInput) => api.farms.checkLcc(farmId, input),
@@ -390,5 +432,64 @@ export function useCheckFertilizerCompatibility(farmId: string) {
   return useMutation({
     mutationFn: (input: FertilizerCompatibilityInput) =>
       api.farms.checkFertilizerCompatibility(farmId, input),
+  });
+}
+
+export function useOfficerNotes(farmId: string | undefined) {
+  return useQuery<OfficerNote[]>({
+    queryKey: queryKeys.officerNotes(farmId ?? ''),
+    queryFn: () => api.farms.officerNotes(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useAddOfficerNote(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => api.farms.addOfficerNote(farmId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.officerNotes(farmId) });
+    },
+  });
+}
+
+export function useFarmerNotes(farmId: string | undefined) {
+  return useQuery<FarmerNote[]>({
+    queryKey: queryKeys.farmerNotes(farmId ?? ''),
+    queryFn: () => api.farms.notes(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useAddFarmerNote(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => api.farms.addNote(farmId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.farmerNotes(farmId) });
+    },
+  });
+}
+
+export function useUpdateFarmerNote(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ noteId, body }: { noteId: string; body: string }) =>
+      api.farms.updateNote(farmId, noteId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.farmerNotes(farmId) });
+    },
+  });
+}
+
+export function useDeleteFarmerNote(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (noteId: string) => api.farms.deleteNote(farmId, noteId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.farmerNotes(farmId) });
+    },
   });
 }

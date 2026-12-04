@@ -556,6 +556,8 @@ Validation: dates use `YYYY-MM-DD`; `periodEnd` must be before today; period is 
 
 ## 7. Extension Officer Portal (`/api/officer`)
 
+District filters are normalized against the canonical district list (`Khulna`) and match English case/whitespace variants and the Bangla name (`খুলনা`). Officers are always limited to their own district; requesting a different district returns `403 FORBIDDEN`. Admins may request any district.
+
 ### 7.1 List Assigned Farmers & Farms
 - **Endpoint:** `GET /api/officer/farmers`
 - **Access:** Officer, Admin
@@ -743,6 +745,38 @@ Counts are derived only from stored records; unknown/absent risk snapshots are n
       ]
     }
   ]
+}
+```
+
+### 9.2 List Verified Crops
+- **Endpoint:** `GET /api/geo/crops`
+- **Access:** Public
+- **Behavior:** Returns only crops that are verified for rotation or fertilizer-dose use. `betel` is fertilizer-alias-only and is not part of the rotation catalog.
+- **Provenance / Source:** FAO-56 Table 12, `https://www.fao.org/3/x0490e/x0490e0b.htm`, retrieved 2026-11-10.
+- **Response `200 OK`:**
+```json
+{
+  "success": true,
+  "source": {
+    "name": "FAO-56 Table 12",
+    "url": "https://www.fao.org/3/x0490e/x0490e0b.htm",
+    "retrievedAt": "2026-11-10T00:00:00.000Z"
+  },
+  "data": {
+    "crops": [
+      {
+        "key": "<string:crop-key>",
+        "nameEn": "<string:crop-name>",
+        "nameBn": "<string:bangla-crop-name>",
+        "aliases": ["<string:alias>"],
+        "kcInitial": "<number:optional>",
+        "kcMid": "<number:optional>",
+        "kcEnd": "<number:optional>",
+        "rotationAvailable": "<boolean>",
+        "fertilizerDoseAvailable": "<boolean>"
+      }
+    ]
+  }
 }
 ```
 
@@ -1065,12 +1099,15 @@ See `docs/FERTILIZER_SAFETY.md` for verified sources, betel-leaf verification de
 - **Body:**
 ```json
 {
-  "productIds": ["urea", "ssp"],
+  "productIds": ["urea"],
+  "customProductNames": ["local mystery blend"],
   "fieldCondition": "rain_expected",
   "applicationMethod": "broadcast"
 }
 ```
-- `productIds` requires 2–4 unique selectable IDs.
+- `productIds` accepts 1-4 unique selectable IDs.
+- `customProductNames` accepts up to 3 free-text names. The combined count of `productIds` plus `customProductNames` must be at least 2.
+- Every free-text product is treated as `unknown`; it is never assumed compatible or safe.
 - `fieldCondition` is optional: `dry | standing_water | rain_expected`.
 - `applicationMethod` is optional: `broadcast | banded | starter`; it is returned as context and does not currently change a rule.
 - **Response `200 OK`:** `{ "success": true, "data": "<FertilizerCompatibilityResult>" }` with `status`, `pairs[]`, `applicationCautions[]`, `cropGuidance[]`, `unknownPairs`, `sources[]`, `disclaimer`, `ruleVersion`, `evaluatedAt`, and `input`.
@@ -1102,3 +1139,86 @@ See `docs/FERTILIZER_SAFETY.md` for verified sources, betel-leaf verification de
 - **Source:** `https://knowledgebank-brri.org/how-to-use-lcc.php` (retrieved 2026-11-15).
 - **Audit:** `fertilizer_lcc_check` with reading, establishment, stage, status, and `persisted: false`.
 - **Errors:** `400 VALIDATION_ERROR` for a reading outside 1–5; standard `401`, `403`, `404` access errors.
+
+### 13.4 Get FRG 2024 Fertilizer Dose
+- **Endpoint:** `GET /api/farms/:id/fertilizer/dosage`
+- **Access:** Authenticated with farm access
+- **Query:** `soilLevel` (`optimum | medium | low | very_low`, required), `season` (`boro | aus | aman`, optional; required for rice).
+- **Behavior:** Resolves the farm crop and returns the verified BARC FRG 2024 nutrient range for the selected soil-test level, plus arithmetic urea/TSP/MOP product equivalents. Values are kg per hectare only; no bigha conversion is performed.
+- **Source:** BARC Fertilizer Recommendation Guide 2024, `https://apps.barc.gov.bd/fertilizer_recommendation/FRG%20English%2030.10.2024.pdf`, retrieved 2026-11-10.
+- **Response `200 OK`:** `{ "success": true, "data": "<FertilizerDoseResponse>" }` with `available`, `cropKey`, `season`, `soilLevel`, `yieldGoalEn/Bn`, `nutrientTargets`, `productEquivalents[]`, `stages[]`, `source`, bilingual `disclaimer`, and `ruleVersion`.
+- **Unavailable:** `available: false` with `reason` when the crop has no verified FRG table (`CROP_DOSE_NOT_AVAILABLE`), the soil level is missing, or a rice season is unresolved.
+- **No bigha output:** the endpoint never converts kg/ha to bigha.
+- **Audit:** `fertilizer_dosage_lookup` with crop, season, soil level, and `persisted: false`.
+- **Errors:** `400 VALIDATION_ERROR` for invalid query values; standard `401`, `403`, `404` access errors.
+
+---
+
+## 14. Retrieval-Constrained Agriculture Q&A (`/api/advisor`)
+
+Answers are limited to verified knowledge chunks. Pesticide, insecticide, fungicide, herbicide, and chemical-dose questions are escalated to local agriculture officer advice and never receive a dose.
+
+### 14.1 Ask an Agriculture Question
+- **Endpoint:** `POST /api/advisor/ask`
+- **Access:** Authenticated
+- **Rate limit:** 20 requests per 15 minutes per authenticated user.
+- **Body:**
+```json
+{
+  "question": "<string:3-500-characters>",
+  "language": "bn",
+  "cropKey": "<string:optional-crop-key>"
+}
+```
+- `language` defaults to `bn`; allowed values are `bn | en`.
+- **Response `200 OK`:** `{ "success": true, "data": "<AdvisorAskResult>" }` with `answer`, `language`, `grounded`, `escalated`, optional `escalationReason`, `sources[]`, `dataGaps[]`, and bilingual `disclaimer`.
+- **No verified match:** `grounded: false`, `sources: []`, and `dataGaps` includes `NO_VERIFIED_SOURCES`; the answer asks the farmer to consult a local agriculture officer.
+- **Chemical dose:** `escalated: true`, `escalationReason: "CHEMICAL_DOSE_ESCALATED"`, and `dataGaps` includes `CHEMICAL_DOSE_NOT_PROVIDED`.
+- **Audit:** `advisor_question` with language, crop key, question length, grounded/escalated status, source chunk IDs, and data gaps.
+- **Errors:** `400 VALIDATION_ERROR`; `401 UNAUTHORIZED`; `429` when rate-limited.
+
+---
+
+## 15. Farm Notes (`/api/farms/:id/officer-notes` & `/api/farms/:id/notes`)
+
+Two private note streams are attached to a farm: officer advice visible to the farmer, and farmer-only private notes. Neither endpoint calls an LLM. Officer writes are audit-logged. Bodies are trimmed and limited to 2,000 characters.
+
+### 15.1 List Officer Notes
+- **Endpoint:** `GET /api/farms/:id/officer-notes`
+- **Access:** Farm owner, an approved officer assigned to the farm or to the same district (case/whitespace/Bangla-aware), or an admin.
+- **Response `200 OK`:** `{ "success": true, "data": "<OfficerNote[]>" }` sorted oldest first. Each item has `id`, `farm`, `author`, `authorName`, `authorDistrict`, `body`, and `createdAt`.
+- **Errors:** `401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`.
+
+### 15.2 Create Officer Note
+- **Endpoint:** `POST /api/farms/:id/officer-notes`
+- **Access:** Approved officer assigned to the farm or sharing its district. Farmers and admins cannot write.
+- **Body:** `{ "body": "<string:1-2000-characters>" }`
+- **Response `201 Created`:** `{ "success": true, "data": "<OfficerNote>" }`
+- **Audit:** `officer_note_create` on entity `farm` with `noteId`, `authorDistrict`, and `bodyLength` (never the note text).
+- **Errors:** `400 VALIDATION_ERROR`; `401 UNAUTHORIZED`; `403 FORBIDDEN` or `403 OFFICER_NOT_APPROVED`; `404 NOT_FOUND`.
+
+### 15.3 List Farmer Notes
+- **Endpoint:** `GET /api/farms/:id/notes`
+- **Access:** Farm owner only.
+- **Response `200 OK`:** `{ "success": true, "data": "<FarmerNote[]>" }` sorted newest first. Each item has `id`, `farm`, `author`, `body`, `createdAt`, and `updatedAt`.
+- **Errors:** `401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`.
+
+### 15.4 Create Farmer Note
+- **Endpoint:** `POST /api/farms/:id/notes`
+- **Access:** Farm owner only.
+- **Body:** `{ "body": "<string:1-2000-characters>" }`
+- **Response `201 Created`:** `{ "success": true, "data": "<FarmerNote>" }`
+- **Errors:** `400 VALIDATION_ERROR`; `401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`.
+
+### 15.5 Update Farmer Note
+- **Endpoint:** `PATCH /api/farms/:id/notes/:noteId`
+- **Access:** Farm owner and note author only.
+- **Body:** `{ "body": "<string:1-2000-characters>" }`
+- **Response `200 OK`:** `{ "success": true, "data": "<FarmerNote>" }` with an updated `updatedAt`.
+- **Errors:** `400 VALIDATION_ERROR` / `400 INVALID_ID`; `401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`.
+
+### 15.6 Delete Farmer Note
+- **Endpoint:** `DELETE /api/farms/:id/notes/:noteId`
+- **Access:** Farm owner and note author only.
+- **Response `200 OK`:** `{ "success": true, "message": "Note deleted" }`
+- **Errors:** `400 INVALID_ID`; `401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`.

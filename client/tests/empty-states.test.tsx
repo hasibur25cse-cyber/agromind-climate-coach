@@ -38,6 +38,18 @@ vi.mock('@/api/hooks', () => ({
   useAdvice: (...args: unknown[]) => mockUseAdvice(...args),
   useGenerateAdvice: (...args: unknown[]) => mockUseGenerateAdvice(...args),
   useAdviceFeedback: (...args: unknown[]) => mockUseAdviceFeedback(...args),
+  useAskAdvisor: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useMe: () => ({
+    data: { id: 'user-1', role: 'farmer' },
+    isPending: false,
+    error: null,
+  }),
+  useOfficerNotes: () => ({ data: [], isPending: false, error: null, refetch: vi.fn() }),
+  useAddOfficerNote: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  useFarmerNotes: () => ({ data: [], isPending: false, error: null, refetch: vi.fn() }),
+  useAddFarmerNote: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  useUpdateFarmerNote: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  useDeleteFarmerNote: () => ({ mutate: vi.fn(), isPending: false, error: null }),
 }));
 
 function renderAdviceTab(farm: Farm = mockFarm) {

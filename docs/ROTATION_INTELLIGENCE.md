@@ -11,6 +11,8 @@ The module is a **support tool**. It does not replace the farmer's own judgement
 The module supports:
 
 - verified rice-based rotation options and a rice-rice baseline;
+- a 12-crop catalog with FAO-56 Kc values (rice, wheat, maize, lentil, mungbean, potato, groundnut, soybean, sunflower, tomato, onion, cabbage);
+- free-text crop entry resolved against catalog aliases, with unknown names refused;
 - farmer-defined rotation plans of up to six crops;
 - a monthly FAO-56 water budget using real NASA POWER climate history;
 - a multi-year historical stress test using the existing verified risk rules;
@@ -42,11 +44,20 @@ Only single crop coefficients (Kc) from FAO-56 Chapter 6, Table 12 are used. The
 | `lentil` | Lentil | 0.40 | 1.10 | 0.30 | verified |
 | `mungbean` | Green gram / mungbean | 0.40 | 1.05 | 0.60 | verified |
 | `potato` | Potato | 0.50 | 1.15 | 0.75 | verified |
+| `maize` | Maize | 0.30 | 1.20 | 0.60 | verified |
+| `groundnut` | Groundnut | 0.40 | 1.15 | 0.60 | verified |
+| `soybean` | Soybean | 0.40 | 1.15 | 0.50 | verified |
+| `sunflower` | Sunflower | 0.35 | 1.15 | 0.35 | verified |
+| `tomato` | Tomato | 0.60 | 1.15 | 0.90 | verified |
+| `onion` | Onion | 0.70 | 1.05 | 0.75 | verified |
+| `cabbage` | Cabbage | 0.70 | 1.05 | 0.95 | verified |
 | `mustard` | Mustard | — | — | — | **needs verification** |
 
 Where Table 12 gives an end-season range, the conservative upper value is used: rice `0.90` from `0.60–0.90`, wheat `0.40` from `0.25–0.40`, and mungbean `0.60` from `0.35–0.60`. Rapeseed/canola is **not** treated as mustard.
 
 Mustard is intentionally not selectable. The API returns `422 WATER_NEED_NOT_VERIFIED` if a plan includes it, and the suggestion response lists it under `needsVerification` with reason `NO_MUSTARD_KC` or `MUSTARD_WATER_NEED_NOT_VERIFIED`.
+
+The rotation UI and API accept free-text crop names. Known names resolve through the central crop catalog (English and Bangla aliases); unknown names remain unresolved and receive `422 CROP_KEY_UNRESOLVED` rather than an invented Kc. Jute is not in the rotation catalog because no verified FAO-56 Kc was sourced. Betel is fertilizer-alias-only and is not rotation-selectable.
 
 ### 2.2 Rotation options
 

@@ -8,6 +8,7 @@ import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { AppError } from '../middleware/AppError.js';
 import { RISK_TYPES } from '../risk/engine.js';
+import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 
 const router = Router();
 
@@ -75,17 +76,21 @@ function highestLevel(levels: RiskLevel[]): RiskLevel {
 
 function officerScope(req: Request, requestedDistrict?: string): Record<string, unknown> {
   if (req.user!.role === 'admin') {
-    return requestedDistrict ? { district: requestedDistrict } : {};
+    const clauses = districtMatchClauses(requestedDistrict);
+    return clauses.length ? { $or: clauses } : {};
+  }
+
+  const ownDistrict = resolveDistrict(req.user!.district);
+  const requested = resolveDistrict(requestedDistrict);
+
+  if (requested && (!ownDistrict || !districtsMatch(requested.canonical, ownDistrict.canonical))) {
+    throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
   }
 
   const scope: Record<string, unknown>[] = [{ assignedOfficer: req.user!._id }];
-  if (req.user!.district) scope.unshift({ district: req.user!.district });
+  if (ownDistrict) scope.push(...districtMatchClauses(ownDistrict.canonical));
 
-  const filter: Record<string, unknown> = { $or: scope };
-  if (requestedDistrict && requestedDistrict !== req.user!.district) {
-    filter.district = requestedDistrict;
-  }
-  return filter;
+  return { $or: scope };
 }
 
 router.get(
@@ -98,15 +103,6 @@ router.get(
       const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
       const skip = (page - 1) * limit;
       const district = typeof req.query.district === 'string' ? req.query.district : undefined;
-
-      if (
-        req.user!.role === 'officer' &&
-        district &&
-        req.user!.district &&
-        district !== req.user!.district
-      ) {
-        throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
-      }
 
       const filter = officerScope(req, district);
 
@@ -213,19 +209,30 @@ router.get(
       const upazila =
         typeof req.query.upazila === 'string' && req.query.upazila ? req.query.upazila : undefined;
 
-      const district =
-        req.user!.role === 'admin' ? requestedDistrict ?? null : req.user!.district ?? requestedDistrict ?? null;
-
-      if (!district && req.user!.role === 'admin' && !upazila) {
-        throw new AppError(
-          'Admin area-risk requests require a district or upazila filter',
-          400,
-          'AREA_FILTER_REQUIRED',
-        );
+      let district: string | null;
+      if (req.user!.role === 'admin') {
+        district = resolveDistrict(requestedDistrict)?.canonical ?? null;
+        if (!district && !upazila) {
+          throw new AppError(
+            'Admin area-risk requests require a district or upazila filter',
+            400,
+            'AREA_FILTER_REQUIRED',
+          );
+        }
+      } else {
+        const ownDistrict = resolveDistrict(req.user!.district);
+        const requested = resolveDistrict(requestedDistrict);
+        if (requested && (!ownDistrict || !districtsMatch(requested.canonical, ownDistrict.canonical))) {
+          throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
+        }
+        district = ownDistrict?.canonical ?? null;
       }
 
       const filter: Record<string, unknown> = {};
-      if (district) filter.district = district;
+      if (district) {
+        const clauses = districtMatchClauses(district);
+        if (clauses.length) filter.$or = clauses;
+      }
       if (upazila) filter.upazila = upazila;
       if (req.user!.role === 'officer' && !district) {
         filter.assignedOfficer = req.user!._id;
@@ -284,15 +291,6 @@ router.get(
     try {
       const district = typeof req.query.district === 'string' ? req.query.district : undefined;
       const upazila = typeof req.query.upazila === 'string' ? req.query.upazila : undefined;
-
-      if (
-        req.user!.role === 'officer' &&
-        district &&
-        req.user!.district &&
-        district !== req.user!.district
-      ) {
-        throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
-      }
 
       const filter = officerScope(req, district);
       if (upazila) filter.upazila = upazila;

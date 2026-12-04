@@ -385,6 +385,40 @@ deleted through `DELETE /api/me` afterwards.
 
 ---
 
+## BUG-19 - Officer dashboards showed no farms when the stored district spelling differed
+
+- **Severity:** High
+- **Area:** Extension officer scoping (`/api/farms`, `/api/officer/*`) and farm detail access
+- **Files:** `server/src/routes/officer.routes.ts`, `server/src/routes/farm.routes.ts`,
+  `server/src/routes/auth.routes.ts`, `server/src/services/districtScope.ts`,
+  `client/src/pages/officer/dashboard.tsx`
+- **Symptom:** An approved officer assigned to Khulna saw an empty farmer list,
+  zero area-risk totals, and no farm risks. The officer dashboard district
+  dropdown also did not identify the officer's own district.
+- **Reproduction:** Register an officer with a district typed in a different case
+  or script (`khulna` or `খুলনা`), approve the account, create a farm whose
+  district is the canonical `Khulna`, then open `/officer`. The officer queries
+  compared `district` by exact string equality, so neither `khulna` nor `খুলনা`
+  matched `Khulna`. The dashboard additionally initialized its dropdown with the
+  raw registration value, which did not match any canonical option value.
+- **Impact:** Officers could not see the farms they were responsible for, which
+  undermines the extension-officer workflow and could hide climate risks from the
+  person expected to act on them.
+- **Fix:** Added `server/src/services/districtScope.ts` with case/whitespace/
+  Bangla-aware resolution and escaped anchored regex clauses. Registration now
+  stores a canonical district. `GET /api/farms`, `/api/officer/farmers`,
+  `/api/officer/area-risk`, `/api/officer/farm-risks`, and farm detail access
+  now use the shared normalization. Officers remain limited to their own
+  district; a genuinely different requested district returns
+  `403 FORBIDDEN`. The officer dashboard canonicalizes its initial selection and
+  only offers the officer's own district.
+- **Regression tests:** `server/tests/officerDistrict.test.ts` (real
+  `mongodb-memory-server` data: lowercase and Bangla officer districts see
+  canonical `Khulna` farms, while a different district is rejected) and an
+  added case-insensitive assertion in `server/tests/farm.test.ts`.
+
+---
+
 ## Checked and confirmed healthy
 
 These were investigated during the hunt and did **not** need a fix:

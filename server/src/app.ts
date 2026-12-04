@@ -20,11 +20,13 @@ import { adviceRoutes } from './routes/advice.routes.js';
 import { backtestRoutes } from './routes/backtest.routes.js';
 import { rotationRoutes } from './routes/rotation.routes.js';
 import { fertilizerRoutes } from './routes/fertilizer.routes.js';
+import { noteRoutes } from './routes/notes.routes.js';
 import { impactRoutes } from './routes/impact.routes.js';
 import { officerRoutes } from './routes/officer.routes.js';
 import { adminRoutes } from './routes/admin.routes.js';
 import { geoRoutes } from './routes/geo.routes.js';
 import { meRoutes } from './routes/me.routes.js';
+import { advisorRoutes } from './routes/advisor.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -129,12 +131,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
 app.use('/api/farms', backtestRoutes);
   app.use('/api/farms', rotationRoutes);
   app.use('/api/farms', fertilizerRoutes);
+app.use('/api/farms', noteRoutes);
   app.use('/api/farms', impactRoutes);
   app.use('/api', adviceRoutes);
   app.use('/api/officer', officerRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/geo', geoRoutes);
   app.use('/api/me', meRoutes);
+  app.use('/api/advisor', advisorRoutes);
 
   // In production, serve the built SPA from the same origin. Development keeps
   // the Vite dev server and proxy in charge of the client.

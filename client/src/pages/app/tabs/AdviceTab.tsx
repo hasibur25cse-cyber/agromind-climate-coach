@@ -13,14 +13,31 @@ import {
   ThumbsUp,
   CircleHelp,
   BookOpenCheck,
+  UserRound,
+  StickyNote,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
-import type { AdviceRecord, Farm, FeedbackChoice } from '@/api/types';
-import { useAdvice, useAdviceFeedback, useGenerateAdvice } from '@/api/hooks';
+import type { AdviceRecord, AdvisorAskResult, Farm, FeedbackChoice } from '@/api/types';
+import {
+  useAddFarmerNote,
+  useAddOfficerNote,
+  useAdvice,
+  useAdviceFeedback,
+  useAskAdvisor,
+  useDeleteFarmerNote,
+  useFarmerNotes,
+  useGenerateAdvice,
+  useMe,
+  useOfficerNotes,
+  useUpdateFarmerNote,
+} from '@/api/hooks';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/input';
 import { Alert } from '@/components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
@@ -66,6 +83,355 @@ function AdviceAction({
   );
 }
 
+function AskAdvisorCard({ language }: { language: 'bn' | 'en' }) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const ask = useAskAdvisor();
+  const [question, setQuestion] = useState('');
+  const [result, setResult] = useState<AdvisorAskResult | null>(null);
+
+  const submit = async () => {
+    const trimmed = question.trim();
+    if (trimmed.length < 3) return;
+    try {
+      setResult(await ask.mutateAsync({ question: trimmed, language }));
+    } catch (error) {
+      toast({ description: getApiErrorMessage(error, t), variant: 'error' });
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <BookOpenCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+          {t('advisorQa.title')}
+        </CardTitle>
+        <CardDescription>{t('advisorQa.subtitle')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <Textarea
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          placeholder={t('advisorQa.placeholder')}
+          maxLength={500}
+          rows={3}
+          aria-label={t('advisorQa.title')}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            onClick={submit}
+            loading={ask.isPending}
+            disabled={question.trim().length < 3}
+            loadingLabel={t('common.loading')}
+          >
+            {t('advisorQa.ask')}
+          </Button>
+          <span className="text-xs text-muted-foreground">{t('advisorQa.hint')}</span>
+        </div>
+
+        {result ? (
+          <div className="space-y-3 rounded-xl border border-border/70 bg-card/55 p-3.5">
+            {result.escalated ? <Alert variant="warning">{t('advisorQa.escalated')}</Alert> : null}
+            <p className="whitespace-pre-line text-sm leading-7">{result.answer}</p>
+            {result.sources.length > 0 ? (
+              <div className="space-y-2 border-t border-border/60 pt-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t('advisorQa.sources')}
+                </p>
+                {result.sources.map((source) => (
+                  <div key={source.chunkId} className="text-xs text-muted-foreground">
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-primary underline-offset-4 hover:underline"
+                    >
+                      {source.title}
+                    </a>
+                    {source.publisher ? ` — ${source.publisher}` : ''}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t('advisorQa.noSources')}</p>
+            )}
+            <p className="text-2xs leading-4 text-muted-foreground">
+              {language === 'bn' ? result.disclaimer.bn : result.disclaimer.en}
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t('advisorQa.noAnswerYet')}</p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function OfficerNotesSection({ farmId, canWrite }: { farmId: string; canWrite: boolean }) {
+  const { t, i18n } = useTranslation();
+  const notesQuery = useOfficerNotes(farmId);
+  const addNote = useAddOfficerNote(farmId);
+  const [body, setBody] = useState('');
+
+  const submit = async () => {
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    try {
+      await addNote.mutateAsync(trimmed);
+      setBody('');
+    } catch {
+      // Error is rendered from addNote.error below.
+    }
+  };
+
+  const notes = notesQuery.data ?? [];
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <UserRound className="h-4 w-4 text-primary" aria-hidden="true" />
+            {t('advice.officerNotes.title')}
+          </CardTitle>
+          <CardDescription>{t('advice.officerNotes.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {canWrite ? (
+            <>
+              <Textarea
+                value={body}
+                onChange={(event) => setBody(event.target.value)}
+                placeholder={t('advice.officerNotes.placeholder')}
+                maxLength={2000}
+                rows={3}
+                aria-label={t('advice.officerNotes.placeholder')}
+              />
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  onClick={submit}
+                  loading={addNote.isPending}
+                  disabled={!body.trim()}
+                  loadingLabel={t('advice.officerNotes.sending')}
+                >
+                  {t('advice.officerNotes.submit')}
+                </Button>
+                <span className="text-2xs text-muted-foreground">{t('advice.officerNotes.auditNote')}</span>
+              </div>
+              {addNote.error ? (
+                <Alert variant="warning" title={t('advice.officerNotes.error')}>
+                  {getApiErrorMessage(addNote.error, t)}
+                </Alert>
+              ) : null}
+            </>
+          ) : (
+            <Alert variant="info">{t('advice.officerNotes.readOnly')}</Alert>
+          )}
+        </CardContent>
+      </Card>
+
+      {notesQuery.isPending ? (
+        <div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy="true" />
+      ) : notesQuery.error ? (
+        <ErrorState
+          error={notesQuery.error}
+          title={t('advice.officerNotes.loadError')}
+          onRetry={() => notesQuery.refetch()}
+        />
+      ) : notes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('advice.officerNotes.empty')}</p>
+      ) : (
+        <div className="space-y-3">
+          {notes.map((note) => (
+            <Card key={note.id}>
+              <CardContent className="pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">
+                    {note.authorName}
+                    {note.authorDistrict ? (
+                      <span className="ms-2 text-xs font-normal text-muted-foreground">
+                        {note.authorDistrict}
+                      </span>
+                    ) : null}
+                  </p>
+                  <p className="text-2xs text-muted-foreground">
+                    {formatDateTime(note.createdAt, i18n.language)}
+                  </p>
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm leading-7">{note.body}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FarmerNotesSection({ farmId }: { farmId: string }) {
+  const { t, i18n } = useTranslation();
+  const notesQuery = useFarmerNotes(farmId);
+  const addNote = useAddFarmerNote(farmId);
+  const updateNote = useUpdateFarmerNote(farmId);
+  const deleteNote = useDeleteFarmerNote(farmId);
+  const [body, setBody] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editBody, setEditBody] = useState('');
+
+  const submit = async () => {
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    try {
+      await addNote.mutateAsync(trimmed);
+      setBody('');
+    } catch {
+      // Error is rendered from addNote.error below.
+    }
+  };
+
+  const saveEdit = async () => {
+    if (!editingId) return;
+    const trimmed = editBody.trim();
+    if (!trimmed) return;
+    try {
+      await updateNote.mutateAsync({ noteId: editingId, body: trimmed });
+      setEditingId(null);
+      setEditBody('');
+    } catch {
+      // Error is rendered from updateNote.error below.
+    }
+  };
+
+  const remove = (noteId: string) => {
+    if (!window.confirm(t('advice.notes.deleteConfirm'))) return;
+    deleteNote.mutate(noteId);
+  };
+
+  const notes = notesQuery.data ?? [];
+  const mutationError = addNote.error ?? updateNote.error ?? deleteNote.error;
+
+  return (
+    <div className="space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <StickyNote className="h-4 w-4 text-primary" aria-hidden="true" />
+            {t('advice.notes.title')}
+          </CardTitle>
+          <CardDescription>{t('advice.notes.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Textarea
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+            placeholder={t('advice.notes.placeholder')}
+            maxLength={2000}
+            rows={3}
+            aria-label={t('advice.notes.placeholder')}
+          />
+          <Button
+            onClick={submit}
+            loading={addNote.isPending}
+            disabled={!body.trim()}
+            loadingLabel={t('advice.notes.saving')}
+          >
+            {t('advice.notes.add')}
+          </Button>
+          {mutationError ? (
+            <Alert variant="warning" title={t('advice.notes.error')}>
+              {getApiErrorMessage(mutationError, t)}
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {notesQuery.isPending ? (
+        <div className="h-24 animate-pulse rounded-xl bg-muted" aria-busy="true" />
+      ) : notesQuery.error ? (
+        <ErrorState
+          error={notesQuery.error}
+          title={t('advice.notes.loadError')}
+          onRetry={() => notesQuery.refetch()}
+        />
+      ) : notes.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t('advice.notes.empty')}</p>
+      ) : (
+        <div className="space-y-3">
+          {notes.map((note) => (
+            <Card key={note.id}>
+              <CardContent className="space-y-2 pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-2xs text-muted-foreground">
+                    {formatDateTime(note.createdAt, i18n.language)}
+                    {note.updatedAt !== note.createdAt
+                      ? ` · ${t('advice.notes.edited', { date: formatDateTime(note.updatedAt, i18n.language) })}`
+                      : ''}
+                  </p>
+                  {editingId !== note.id ? (
+                    <div className="flex gap-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setEditingId(note.id);
+                          setEditBody(note.body);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('advice.notes.edit')}
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => remove(note.id)}>
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t('advice.notes.delete')}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+
+                {editingId === note.id ? (
+                  <div className="space-y-2">
+                    <Textarea
+                      value={editBody}
+                      onChange={(event) => setEditBody(event.target.value)}
+                      maxLength={2000}
+                      rows={3}
+                      aria-label={t('advice.notes.edit')}
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={saveEdit}
+                        loading={updateNote.isPending}
+                        loadingLabel={t('advice.notes.saving')}
+                        disabled={!editBody.trim()}
+                      >
+                        {t('advice.notes.save')}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditingId(null);
+                          setEditBody('');
+                        }}
+                      >
+                        {t('advice.notes.cancel')}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-line text-sm leading-7">{note.body}</p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AdviceTab({ farm }: { farm: Farm }) {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
@@ -73,6 +439,8 @@ export function AdviceTab({ farm }: { farm: Farm }) {
   const adviceQuery = useAdvice(farm.id);
   const generate = useGenerateAdvice(farm.id, language);
   const feedback = useAdviceFeedback(farm.id);
+  const meQuery = useMe();
+  const isOwner = meQuery.data?.id === farm.owner;
 
   const latest = adviceQuery.data?.[0];
   const [feedbackChoice, setFeedbackChoice] = useState<FeedbackChoice | null>(null);
@@ -206,7 +574,31 @@ export function AdviceTab({ farm }: { farm: Farm }) {
             {t('nav.aboutAi')}
           </Link>
         </div>
-        <div className="flex flex-wrap gap-2">
+      </div>
+
+      <Tabs defaultValue="automated" className="space-y-5">
+        <TabsList aria-label={t('advice.tabs.label')}>
+          <TabsTrigger value="officer">
+            <UserRound className="h-4 w-4" aria-hidden="true" />
+            {t('advice.tabs.officer')}
+          </TabsTrigger>
+          <TabsTrigger value="automated">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            {t('advice.tabs.automated')}
+          </TabsTrigger>
+          <TabsTrigger value="notes">
+            <StickyNote className="h-4 w-4" aria-hidden="true" />
+            {t('advice.tabs.notes')}
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="officer">
+          <OfficerNotesSection farmId={farm.id} canWrite={meQuery.data?.role === 'officer'} />
+        </TabsContent>
+
+        <TabsContent value="automated">
+          <div className="space-y-5">
+            <div className="flex flex-wrap gap-2">
           <div className="flex max-w-xs flex-col items-start gap-1">
             <Button
               variant="outline"
@@ -230,10 +622,11 @@ export function AdviceTab({ farm }: { farm: Farm }) {
             <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             {latest ? t('advice.regenerate') : t('advice.generate')}
           </Button>
-        </div>
-      </div>
+            </div>
 
       <p className="text-xs text-muted-foreground">{t('advice.languageNote')}</p>
+
+      <AskAdvisorCard language={language} />
 
       {generate.isPending ? (
         <div className="flex items-center gap-3 rounded-xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm" role="status">
@@ -434,6 +827,25 @@ export function AdviceTab({ farm }: { farm: Farm }) {
       {latest ? (
         <p className="text-2xs text-muted-foreground">{t('aboutAi.disclaimerShort')}</p>
       ) : null}
+          </div>
+        </TabsContent>
+
+        <TabsContent value="notes">
+          {isOwner ? (
+            <FarmerNotesSection farmId={farm.id} />
+          ) : (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <StickyNote className="h-4 w-4 text-primary" aria-hidden="true" />
+                  {t('advice.notes.title')}
+                </CardTitle>
+                <CardDescription>{t('advice.notes.private')}</CardDescription>
+              </CardHeader>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

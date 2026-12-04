@@ -7,8 +7,8 @@
 
 ## Current Status (2026-11-11)
 
-- **Implemented:** NASA POWER weather ingestion, four verified risk rules (`heat`, `heavy_rain`, `drought`, `cold_wave`), stage-aware retrieval over **41 seeded knowledge chunks** (39 verified, 2 needs_verification), grounded advice with `source_fallback`, Crop Rotation Intelligence (verified rotation options, FAO-56 water budgets, real 1981→yesterday NASA POWER history, optional MODIS NDVI with an observation chart, multi-year stress tests, four-axis scorecard, hypothetical rainfall/temperature scenarios that are never persisted, bilingual local-verification reminders, evidence cards, JSON export), Fertilizer Compatibility & Safety (verified pair/application rules, explicit `unknown` fallback, betel-leaf guidance from AIS/BAMIS, optional structured soil tests, a manual LCC interpretation tool that never returns a dose, audit-log visibility), back-test, impact ledger, farmer/officer/admin roles, a real admin dashboard (`/admin`) with platform health, stats, pending-officer approval, and an audit feed, data export and account deletion, PWA shell, the public `/about-ai` methodology page, self-hosted subsetted fonts, and immediate advice rendering with reserved layout space.
-- **Verified locally:** `npm run lint`, `npm test` (200 tests), and production builds pass; the production server serves the SPA with fallback and returns `/api/health` `200` with MongoDB connected; Chrome reports no PWA installability errors and the cached `/offline` shell works.
+- **Implemented:** NASA POWER weather ingestion, four verified risk rules (`heat`, `heavy_rain`, `drought`, `cold_wave`), stage-aware retrieval over **48 seeded knowledge chunks** (46 verified, 2 needs_verification), grounded advice with `source_fallback`, retrieval-constrained agriculture Q&A with citations and chemical-dose escalation, Crop Rotation Intelligence (12 verified crops with FAO-56 Kc, free-text crop entry, verified rotation options, FAO-56 water budgets, real 1981→yesterday NASA POWER history, optional MODIS NDVI with an observation chart, multi-year stress tests, four-axis scorecard, hypothetical rainfall/temperature scenarios that are never persisted, bilingual local-verification reminders, evidence cards, JSON export), Fertilizer Compatibility & Safety (15 selectable verified products, free-text unknown fallback, verified pair/application rules, betel-leaf guidance from AIS/BAMIS, optional structured soil tests, a manual LCC interpretation tool, a separate FRG 2024 fertiliser-dose panel with kg/ha nutrient ranges and urea/TSP/MOP arithmetic equivalents, audit-log visibility), an honest market-information panel linking DAM/BBS without invented prices or demand ratings, an Advice tab with three sub-tabs (officer advice with an audited officer-only composer, automated analysis, and farmer-only private notes), case/Bangla-aware officer district scoping, back-test, impact ledger, farmer/officer/admin roles, a real admin dashboard (`/admin`) with platform health, stats, pending-officer approval, and an audit feed, data export and account deletion, PWA shell, the public `/about-ai` methodology page, self-hosted subsetted fonts, and immediate advice rendering with reserved layout space.
+- **Verified locally:** `npm run lint`, `npm test` (218 tests), and production builds pass; the production server serves the SPA with fallback and returns `/api/health` `200` with MongoDB connected; Chrome reports no PWA installability errors and the cached `/offline` shell works.
 - **Mobile Lighthouse (single post-fix run, simulated Slow 4G):** landing **72** performance / 100 accessibility / 100 best practices / 100 SEO (CLS 0.031); dashboard **95** / 100 / 100 / 100 (CLS 0); advice **88** / 100 / 100 / **63** SEO (CLS 0); admin dashboard **60** / 94 / 100 / 100. Reports are in `docs/lighthouse-*-mobile.report.{json,html}`.
 - **Not deployed:** a git repository now exists locally, but there is no remote, hosting credential, or deployment CLI. No public URL exists; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Known gaps:** cyclone/wind is intentionally not implemented; landing mobile performance is 72 and admin mobile performance is 60 against a ≥80 target; 9 dependency advisories remain (6 moderate, 1 high, 2 critical) and all published fixes require breaking major upgrades. See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md).
@@ -123,7 +123,7 @@ npm test
 npm run build
 ```
 
-Current local result: 200 tests pass (172 server, 28 client) across 29 suites; production build is clean. Lighthouse mobile reports (simulated Slow 4G) are in `docs/lighthouse-*-mobile.report.{json,html}`, including the admin dashboard report. See [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for scope and limitations.
+Current local result: 218 tests pass (187 server, 31 client) across 33 suites; production build is clean. Lighthouse mobile reports (simulated Slow 4G) are in `docs/lighthouse-*-mobile.report.{json,html}`, including the admin dashboard report. See [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for scope and limitations.
 
 ## Documentation
 
@@ -133,6 +133,7 @@ Current local result: 200 tests pass (172 server, 28 client) across 29 suites; p
 - [Knowledge base](docs/KNOWLEDGE_BASE.md)
 - [Crop Rotation Intelligence](docs/ROTATION_INTELLIGENCE.md)
 - [Fertilizer Safety](docs/FERTILIZER_SAFETY.md)
+- [Market Information](docs/MARKET_INFO.md)
 - [Deployment](docs/DEPLOYMENT.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Submission package](docs/SUBMISSION.md)

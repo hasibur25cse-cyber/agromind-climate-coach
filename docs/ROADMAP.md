@@ -11,7 +11,7 @@
 
 - NASA POWER daily weather ingestion with 6-hour cache and stale labelling.
 - Four risk types: `heat`, `heavy_rain`, `drought`, `cold_wave`; versioned rules and citations.
-- Verified retrieval over 17 sources / 41 chunks (39 verified, 2 needs_verification), including a general-stage cold-wave passage and the rotation/water-need rows.
+- Verified retrieval over 18 sources / 48 chunks (46 verified, 2 needs_verification), including a general-stage cold-wave passage, rotation/water-need rows, and BARC FRG 2024 dose support.
 - Grounded advice with `source_fallback`, confidence downgrade, and explicit `409` states for `NO_ACTIVE_RISK` and `NO_VERIFIED_KNOWLEDGE`.
 - Crop Rotation Intelligence: verified rotation options, FAO-56 water budgets, real NASA POWER 1981→yesterday history, optional MODIS NDVI, multi-year stress tests, evidence/provenance cards, explicit data gaps, and JSON export. See `docs/ROTATION_INTELLIGENCE.md`.
 - Fertilizer Compatibility & Safety: verified pair/application rules, explicit `unknown` fallback, betel-leaf guidance from AIS/BAMIS, field-condition cautions, source quotes, local-verification risk labels, optional structured soil tests, a manual LCC interpretation tool, and audit visibility. See `docs/FERTILIZER_SAFETY.md`.
@@ -26,7 +26,7 @@
 - Advice actions render immediately with reserved space and a CSS opacity/transform fade; the TTS status line reserves its height.
 - Hardened CORS/env handling, request logging without headers/cookies, and `.env` ignore rules.
 - Production server smoke test: `/api/health` returns `200` and MongoDB connected; the same process serves `client/dist` with SPA fallback.
-- `npm run lint`, `npm test` (200 tests), and production builds pass locally.
+- `npm run lint`, `npm test` (207 tests), and production builds pass locally.
 
 ### Measured weak points
 
@@ -77,7 +77,7 @@ These are release blockers for a credible demo.
    - Re-run `npm audit` and document any residual advisory with a reachability rationale.
 
 4. **Verify the cold-wave fix in the deployed environment.**
-   - Confirm the seeded database contains 41 chunks (39 verified, 2 needs_verification) and the general cold-wave chunk.
+   - Confirm the seeded database contains 48 chunks (46 verified, 2 needs_verification), the BARC source, and the general cold-wave chunk.
    - Create a farm with `crop.stage` unset, simulate or select a valid cold-wave snapshot in a non-production test database, and confirm retrieval succeeds.
    - Do not fake a live risk in production; use the test database for this check.
 
@@ -110,7 +110,7 @@ These are release blockers for a credible demo.
 
 3. **Knowledge base and rotation growth.**
    - Add verified sources for additional crops and regions only after review.
-   - Keep the 17-source / 41-chunk counts accurate in the UI and docs (39 verified, 2 needs_verification).
+   - Keep the 18-source / 48-chunk counts accurate in the UI and docs (46 verified, 2 needs_verification).
    - Source a verified Bangladesh-specific mustard water-need coefficient before making mustard selectable.
    - Add district-specific rotation-fit sources before claiming geographic suitability.
    - Add a retrieval evaluation set with Bangla queries and measure citation correctness.

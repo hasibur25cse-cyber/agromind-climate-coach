@@ -89,7 +89,7 @@ describe('Fertilizer API', () => {
       .set('Authorization', `Bearer ${tokenFor(adminUser)}`);
 
     expect(res.status).toBe(200);
-    expect(res.body.data.products).toHaveLength(9);
+    expect(res.body.data.products).toHaveLength(15);
     expect(res.body.data.products.map((item: { id: string }) => item.id)).not.toContain(
       'ammonium_nitrate',
     );
@@ -215,5 +215,35 @@ describe('Fertilizer API', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.status).toBe('incompatible');
     expect(res.body.data.applicationCautions[0].ruleId).toBe('urea-standing-water');
+  });
+
+  it('returns the verified FRG 2024 dose and product equivalents', async () => {
+    const res = await request(app)
+      .get(`/api/farms/${farmId}/fertilizer/dosage`)
+      .query({ soilLevel: 'medium', season: 'boro' })
+      .set('Authorization', `Bearer ${tokenFor(adminUser)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.available).toBe(true);
+    expect(res.body.data.cropKey).toBe('rice');
+    expect(res.body.data.season).toBe('boro');
+    expect(res.body.data.productEquivalents).toHaveLength(3);
+    expect(res.body.data.source.id).toBe('barc-frg-2024');
+    expect(res.body.data.ruleVersion).toBe('1.0.0');
+    expect(AuditLog.create).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'fertilizer_dosage_lookup', entityId: farmId }),
+    );
+  });
+
+  it('keeps free-text fertilizer names unknown and never safe', async () => {
+    const res = await request(app)
+      .post(`/api/farms/${farmId}/fertilizer/compatibility`)
+      .set('Authorization', `Bearer ${tokenFor(adminUser)}`)
+      .send({ productIds: ['urea'], customProductNames: ['local mystery blend'] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('unknown');
+    expect(res.body.data.unknownPairs).toBeGreaterThan(0);
+    expect(res.body.data.input.customProductNames).toEqual(['local mystery blend']);
   });
 });

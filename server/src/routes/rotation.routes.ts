@@ -27,7 +27,23 @@ const monthSchema = z.number().int().min(1).max(12);
 
 const sequenceItemSchema = z.object({
   cropName: z.string().min(1).max(120),
-  cropKey: z.enum(['rice', 'wheat', 'lentil', 'mungbean', 'potato', 'mustard']).optional(),
+  cropKey: z
+    .enum([
+      'rice',
+      'wheat',
+      'maize',
+      'lentil',
+      'mungbean',
+      'potato',
+      'mustard',
+      'groundnut',
+      'soybean',
+      'sunflower',
+      'tomato',
+      'onion',
+      'cabbage',
+    ])
+    .optional(),
   variety: z.string().max(120).optional(),
   startMonth: monthSchema,
   endMonth: monthSchema,

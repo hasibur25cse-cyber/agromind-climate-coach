@@ -16,14 +16,17 @@ import type {
   FertilizerCompatibilityResult,
   FertilizerCompatibilityStatus,
   FertilizerCropGuidance,
+  FertilizerDoseSeason,
   FertilizerFieldCondition,
   FertilizerProduct,
+  FertilizerSoilLevel,
   LccEstablishment,
   LccReadingResult,
 } from '@/api/types';
 import {
   useCheckFertilizerCompatibility,
   useCheckLcc,
+  useFertilizerDosage,
   useFertilizerProducts,
 } from '@/api/hooks';
 import { Alert } from '@/components/ui/alert';
@@ -41,6 +44,16 @@ import { useToast } from '@/providers/ToastProvider';
 const FIELD_CONDITIONS: FertilizerFieldCondition[] = ['dry', 'standing_water', 'rain_expected'];
 const APPLICATION_METHODS: FertilizerApplicationMethod[] = ['broadcast', 'banded', 'starter'];
 const MAX_PRODUCTS = 4;
+const MAX_CUSTOM_PRODUCTS = 3;
+const SOIL_LEVELS: FertilizerSoilLevel[] = ['optimum', 'medium', 'low', 'very_low'];
+const SEASONS: FertilizerDoseSeason[] = ['boro', 'aus', 'aman'];
+
+function currentRiceSeason(): FertilizerDoseSeason {
+  const month = new Date().getMonth();
+  if (month <= 4) return 'boro';
+  if (month <= 7) return 'aus';
+  return 'aman';
+}
 
 function statusVariant(status: FertilizerCompatibilityStatus): 'success' | 'warning' | 'danger' | 'riskUnknown' {
   if (status === 'compatible') return 'success';
@@ -429,6 +442,162 @@ function LccSection({
   );
 }
 
+function DosageSection({ farmId, language, t }: {
+  farmId: string;
+  language: 'bn' | 'en';
+  t: (key: string, options?: Record<string, unknown>) => string;
+}) {
+  const [soilLevel, setSoilLevel] = useState<FertilizerSoilLevel | ''>('');
+  const [season, setSeason] = useState<FertilizerDoseSeason>(currentRiceSeason());
+  const dosageQuery = useFertilizerDosage(farmId, soilLevel || undefined, season);
+  const result = dosageQuery.data;
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Sprout className="h-4 w-4 text-success" aria-hidden="true" />
+          {t('fertilizer.dose.title')}
+        </CardTitle>
+        <CardDescription>{t('fertilizer.dose.hint')}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="dose-soil-level">{t('fertilizer.dose.soilLevel')}</Label>
+            <Select
+              id="dose-soil-level"
+              value={soilLevel}
+              onChange={(event) => setSoilLevel(event.target.value as FertilizerSoilLevel | '')}
+            >
+              <option value="">{t('fertilizer.dose.selectSoilLevel')}</option>
+              {SOIL_LEVELS.map((level) => (
+                <option key={level} value={level}>
+                  {t(`fertilizer.dose.soil.${level}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div>
+            <Label htmlFor="dose-season">{t('fertilizer.dose.season')}</Label>
+            <Select
+              id="dose-season"
+              value={season}
+              onChange={(event) => setSeason(event.target.value as FertilizerDoseSeason)}
+            >
+              {SEASONS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`fertilizer.dose.seasonName.${value}`)}
+                </option>
+              ))}
+            </Select>
+            <p className="mt-1 text-xs text-muted-foreground">{t('fertilizer.dose.seasonHint')}</p>
+          </div>
+        </div>
+
+        {!soilLevel ? (
+          <p className="text-xs text-muted-foreground">{t('fertilizer.dose.selectSoilHint')}</p>
+        ) : dosageQuery.isPending ? (
+          <StatsSkeleton cards={2} />
+        ) : dosageQuery.error ? (
+          <ErrorState
+            error={dosageQuery.error}
+            title={t('fertilizer.loadErrorTitle')}
+            onRetry={() => dosageQuery.refetch()}
+          />
+        ) : result && !result.available ? (
+          <Alert variant="info">
+            {result.reason === 'CROP_DOSE_NOT_AVAILABLE'
+              ? t('fertilizer.dose.notAvailable')
+              : t('fertilizer.dose.unavailable')}
+          </Alert>
+        ) : result ? (
+          <div className="space-y-3 rounded-xl border border-border/70 bg-card/55 p-3.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">{t(`fertilizer.dose.soil.${result.soilLevel}`)}</Badge>
+              {result.season ? (
+                <Badge variant="outline">{t(`fertilizer.dose.seasonName.${result.season}`)}</Badge>
+              ) : null}
+              <p className="text-sm font-bold">
+                {language === 'bn' ? result.cropNameBn : result.cropNameEn}
+              </p>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {language === 'bn' ? result.yieldGoalBn : result.yieldGoalEn}
+            </p>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[320px] text-sm">
+                <thead>
+                  <tr className="border-b border-border/70 text-left text-xs text-muted-foreground">
+                    <th className="py-1.5 pr-2">{t('fertilizer.dose.nutrient')}</th>
+                    <th className="py-1.5">{t('fertilizer.dose.kgPerHa')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(result.nutrientTargets?.nutrients ?? {}).map(([nutrient, range]) => (
+                    <tr key={nutrient} className="border-b border-border/40 last:border-0">
+                      <td className="py-1.5 pr-2 font-semibold">{nutrient}</td>
+                      <td className="py-1.5">
+                        {range.min === range.max ? range.min : `${range.min}–${range.max}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                {t('fertilizer.dose.productEquivalent')}
+              </p>
+              {result.productEquivalents?.map((item) => (
+                <p key={item.productId} className="text-xs">
+                  <span className="font-semibold">
+                    {language === 'bn' ? item.productNameBn : item.productName}
+                  </span>{' '}
+                  {item.minKgPerHa === item.maxKgPerHa
+                    ? `${item.minKgPerHa} kg/ha`
+                    : `${item.minKgPerHa}–${item.maxKgPerHa} kg/ha`}
+                </p>
+              ))}
+            </div>
+
+            {result.stages?.length ? (
+              <div className="space-y-1 border-t border-border/60 pt-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t('fertilizer.dose.stages')}
+                </p>
+                {result.stages.map((stage) => (
+                  <p key={stage.stageEn} className="text-xs leading-5">
+                    <span className="font-semibold">{language === 'bn' ? stage.stageBn : stage.stageEn}</span>
+                    {' — '}
+                    {language === 'bn' ? stage.timingBn : stage.timingEn}
+                  </p>
+                ))}
+              </div>
+            ) : null}
+
+            {result.source ? (
+              <a
+                href={result.source.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block text-xs font-semibold text-primary underline-offset-4 hover:underline"
+              >
+                {result.source.title}
+              </a>
+            ) : null}
+            <p className="text-2xs leading-4 text-muted-foreground">
+              {language === 'bn' ? result.disclaimer.bn : result.disclaimer.en}
+            </p>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function FertilizerTab({ farm }: { farm: Farm }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language === 'bn' ? 'bn' : 'en';
@@ -437,6 +606,8 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
   const checkMutation = useCheckFertilizerCompatibility(farm.id);
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [customProductNames, setCustomProductNames] = useState<string[]>([]);
+  const [customProductDraft, setCustomProductDraft] = useState('');
   const [fieldCondition, setFieldCondition] = useState<FertilizerFieldCondition | ''>('');
   const [applicationMethod, setApplicationMethod] = useState<FertilizerApplicationMethod | ''>('');
   const [result, setResult] = useState<FertilizerCompatibilityResult | null>(null);
@@ -456,8 +627,31 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
     });
   };
 
+  const addCustomProduct = () => {
+    const name = customProductDraft.trim();
+    if (!name) return;
+    if (customProductNames.length >= MAX_CUSTOM_PRODUCTS) {
+      toast({
+        description: t('fertilizer.custom.maxReached', { count: MAX_CUSTOM_PRODUCTS }),
+        variant: 'warning',
+      });
+      return;
+    }
+    if (customProductNames.some((item) => item.toLowerCase() === name.toLowerCase())) {
+      return;
+    }
+    setResult(null);
+    setCustomProductNames((previous) => [...previous, name]);
+    setCustomProductDraft('');
+  };
+
+  const removeCustomProduct = (name: string) => {
+    setResult(null);
+    setCustomProductNames((previous) => previous.filter((item) => item !== name));
+  };
+
   const handleCheck = async () => {
-    if (selectedIds.length < 2) {
+    if (selectedIds.length + customProductNames.length < 2) {
       toast({ description: t('fertilizer.selectAtLeastTwo'), variant: 'warning' });
       return;
     }
@@ -465,6 +659,7 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
     try {
       const data = await checkMutation.mutateAsync({
         productIds: selectedIds,
+        customProductNames,
         fieldCondition: fieldCondition || undefined,
         applicationMethod: applicationMethod || undefined,
       });
@@ -508,6 +703,8 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
 
       <LccSection farmId={farm.id} language={language} t={t} />
 
+      <DosageSection farmId={farm.id} language={language} t={t} />
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -550,8 +747,57 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
             </div>
           </fieldset>
 
+          <div className="space-y-2 rounded-xl border border-dashed border-border/80 p-3">
+            <Label htmlFor="custom-fertilizer">{t('fertilizer.custom.label')}</Label>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Input
+                id="custom-fertilizer"
+                value={customProductDraft}
+                onChange={(event) => setCustomProductDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    addCustomProduct();
+                  }
+                }}
+                maxLength={80}
+                placeholder={t('fertilizer.custom.placeholder')}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={addCustomProduct}
+                disabled={!customProductDraft.trim()}
+              >
+                {t('fertilizer.custom.add')}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">{t('fertilizer.custom.hint')}</p>
+            {customProductNames.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {customProductNames.map((name) => (
+                  <Badge key={name} variant="outline" className="gap-1.5">
+                    {name}
+                    <button
+                      type="button"
+                      onClick={() => removeCustomProduct(name)}
+                      className="rounded-full text-muted-foreground hover:text-foreground"
+                      aria-label={t('fertilizer.custom.remove', { name })}
+                    >
+                      <XCircle className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span>{t('fertilizer.selectedCount', { count: selectedIds.length })}</span>
+            <span>
+              {t('fertilizer.selectedCount', {
+                count: selectedIds.length + customProductNames.length,
+              })}
+            </span>
             <span>{t('fertilizer.maxProducts', { count: MAX_PRODUCTS })}</span>
           </div>
 

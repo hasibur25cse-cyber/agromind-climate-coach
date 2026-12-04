@@ -8,6 +8,7 @@ import type {
   RotationPriority,
 } from '@agromind/shared';
 import { KnowledgeChunk } from '../models/KnowledgeChunk.js';
+import { getCropCatalogEntry } from '../data/crops.js';
 import { inferCropKey, LOCAL_VERIFICATION_RISK, LOCAL_VERIFICATION_RISK_BN } from './rotationEngine.js';
 
 /**
@@ -15,14 +16,9 @@ import { inferCropKey, LOCAL_VERIFICATION_RISK, LOCAL_VERIFICATION_RISK_BN } fro
  * intentionally simple and are surfaced in every suggestion as an "assumption"
  * evidence card.
  */
-const CROP_WATER_DEMAND: Record<string, number> = {
-  rice: 1,
-  wheat: 0.55,
-  lentil: 0.35,
-  mungbean: 0.3,
-  potato: 0.6,
-  mustard: 0.45,
-};
+function cropWaterDemand(cropKey: string): number {
+  return getCropCatalogEntry(cropKey)?.rotationWaterDemand ?? 0.5;
+}
 
 const PULSE_CROPS = new Set(['lentil', 'mungbean']);
 
@@ -269,7 +265,7 @@ export async function suggestRotations(
       .filter((key): key is string => Boolean(key));
     const cropsPerYear = sequence.length;
     const waterDemandScore = round(
-      cropKeys.reduce((sum, key) => sum + (CROP_WATER_DEMAND[key] ?? 0.5), 0) /
+      cropKeys.reduce((sum, key) => sum + cropWaterDemand(key), 0) /
         Math.max(cropsPerYear, 1),
     );
     const pulses = cropKeys.filter((key) => PULSE_CROPS.has(key)).length;

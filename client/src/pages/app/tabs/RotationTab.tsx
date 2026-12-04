@@ -60,7 +60,20 @@ import { RemoteSensingNote } from '@/components/domain/RemoteSensingNote';
 import { formatDateTime, formatNumber } from '@/lib/utils';
 import { useToast } from '@/providers/ToastProvider';
 
-const CROP_KEYS = ['rice', 'wheat', 'lentil', 'mungbean', 'potato'] as const;
+const CROP_KEYS = [
+  'rice',
+  'wheat',
+  'maize',
+  'lentil',
+  'mungbean',
+  'potato',
+  'groundnut',
+  'soybean',
+  'sunflower',
+  'tomato',
+  'onion',
+  'cabbage',
+] as const;
 const PRIORITIES: RotationPriority[] = ['max_yield', 'save_water', 'improve_soil', 'reduce_cost'];
 const IRRIGATION_ACCESS: IrrigationAccess[] = ['full', 'limited', 'rainfed'];
 const MACHINERY: MachineryAccess[] = ['available', 'not_available'];
@@ -92,8 +105,18 @@ function monthLabel(month: number, language: string): string {
 }
 
 function cropLabel(t: (key: string, options?: Record<string, unknown>) => string, cropKey?: string): string {
-  if (!cropKey) return '—';
+  if (!cropKey) return '-';
   return t(`rotation.crop.${cropKey}`, { defaultValue: cropKey });
+}
+
+function matchCropKey(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  value: string,
+): string | undefined {
+  const normalized = value.trim().toLowerCase();
+  return CROP_KEYS.find(
+    (key) => key === normalized || cropLabel(t, key).trim().toLowerCase() === normalized,
+  );
 }
 
 function SequenceChips({
@@ -1070,26 +1093,22 @@ export function RotationTab({ farm }: { farm: Farm }) {
           <div className="space-y-2">
             {rows.map((row, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
-                <Select
+                <Input
                   aria-label={t('rotation.cropName')}
-                  value={row.cropKey ?? 'rice'}
+                  list="rotation-crop-options"
+                  value={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
                   onChange={(event) => {
-                    const cropKey = event.target.value;
+                    const cropName = event.target.value;
+                    const cropKey = matchCropKey(t, cropName);
                     setRows((previous) =>
                       previous.map((item, itemIndex) =>
-                        itemIndex === index
-                          ? { ...item, cropKey, cropName: cropLabel(t, cropKey) }
-                          : item,
+                        itemIndex === index ? { ...item, cropKey, cropName } : item,
                       ),
                     );
                   }}
-                >
-                  {CROP_KEYS.map((cropKey) => (
-                    <option key={cropKey} value={cropKey}>
-                      {cropLabel(t, cropKey)}
-                    </option>
-                  ))}
-                </Select>
+                  placeholder={t('rotation.cropNamePlaceholder')}
+                  maxLength={120}
+                />
                 <Select
                   aria-label={t('rotation.startMonth')}
                   value={row.startMonth}
@@ -1137,6 +1156,11 @@ export function RotationTab({ farm }: { farm: Farm }) {
                 </Button>
               </div>
             ))}
+            <datalist id="rotation-crop-options">
+              {CROP_KEYS.map((cropKey) => (
+                <option key={cropKey} value={cropLabel(t, cropKey)} />
+              ))}
+            </datalist>
           </div>
 
           <div className="flex flex-wrap gap-2">

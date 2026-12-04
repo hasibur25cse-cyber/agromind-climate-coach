@@ -187,7 +187,7 @@ npm run seed:knowledge --workspace server
 npm run seed:admin --workspace server
 ```
 
-`seed:knowledge` upserts 17 sources and 41 chunks (39 verified, 2 needs_verification) and prints the verified counts. `seed:admin` creates the configured administrator if it does not already exist; it does not overwrite an existing password.
+`seed:knowledge` upserts 18 sources and 48 chunks (46 verified, 2 needs_verification) and prints the verified counts. `seed:admin` creates the configured administrator if it does not already exist; it does not overwrite an existing password.
 
 ## 4. Serve the SPA
 

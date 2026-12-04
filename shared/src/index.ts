@@ -167,6 +167,27 @@ export interface IAdviceFeedback {
   createdAt?: Date | string;
 }
 
+export interface IOfficerNote {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  author: string; // Officer User ID
+  authorName?: string;
+  authorDistrict?: string | null;
+  body: string;
+  createdAt?: Date | string;
+}
+
+export interface IFarmerNote {
+  id?: string;
+  _id?: string;
+  farm: string; // Farm ID
+  author: string; // Farmer User ID
+  body: string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
 export interface IBacktestAlert {
   date: string;
   riskType: RiskType;
@@ -419,6 +440,19 @@ export type FertilizerCategory =
   | 'sulfur'
   | 'micronutrient';
 
+export interface IFertilizerNutrientComposition {
+  N?: number;
+  P?: number;
+  K?: number;
+  S?: number;
+  Ca?: number;
+  Mg?: number;
+  Zn?: number;
+  B?: number;
+  Mn?: number;
+  Mo?: number;
+}
+
 export interface IFertilizerProduct {
   id: string;
   name: string;
@@ -427,6 +461,8 @@ export interface IFertilizerProduct {
   category: FertilizerCategory;
   selectable: boolean;
   availabilityNote?: string;
+  composition?: IFertilizerNutrientComposition;
+  compositionSourceId?: string;
 }
 
 export interface IFertilizerSource {
@@ -511,6 +547,7 @@ export interface IFertilizerCompatibilityResult {
   evaluatedAt: string;
   input: {
     productIds: string[];
+    customProductNames?: string[];
     fieldCondition?: FertilizerFieldCondition;
     applicationMethod?: FertilizerApplicationMethod;
   };
@@ -546,6 +583,95 @@ export interface ILccReadingResult {
   disclaimerEn: string;
   disclaimerBn: string;
   notDoseRecommendation: true;
+}
+
+export type FertilizerSoilLevel = 'optimum' | 'medium' | 'low' | 'very_low';
+export type FertilizerDoseSeason = 'boro' | 'aus' | 'aman';
+export type FertilizerNutrientSymbol = 'N' | 'P' | 'K' | 'S' | 'Mg' | 'Zn' | 'B' | 'Mo';
+
+export interface IFertilizerNutrientRange {
+  min: number;
+  max: number;
+}
+
+export interface IFertilizerDoseRow {
+  soilLevel: FertilizerSoilLevel;
+  nutrients: Partial<Record<FertilizerNutrientSymbol, IFertilizerNutrientRange>>;
+}
+
+export interface IFertilizerDoseStage {
+  stageEn: string;
+  stageBn: string;
+  timingEn: string;
+  timingBn: string;
+  nutrients: FertilizerNutrientSymbol[];
+}
+
+export interface IFertilizerDoseTable {
+  cropKey: string;
+  cropNameEn: string;
+  cropNameBn: string;
+  season?: FertilizerDoseSeason;
+  yieldGoalEn: string;
+  yieldGoalBn: string;
+  soilLevels: IFertilizerDoseRow[];
+  stages: IFertilizerDoseStage[];
+  sourceId: string;
+  page: number;
+}
+
+export interface IFertilizerDoseProductEquivalent {
+  productId: 'urea' | 'tsp' | 'mop';
+  productName: string;
+  productNameBn: string;
+  nutrient: 'N' | 'P' | 'K';
+  fraction: number;
+  minKgPerHa: number;
+  maxKgPerHa: number;
+}
+
+export interface IFertilizerDoseResponse {
+  available: boolean;
+  reason?: 'CROP_DOSE_NOT_AVAILABLE' | 'SEASON_REQUIRED' | 'SOIL_LEVEL_REQUIRED' | 'CROP_KEY_UNRESOLVED';
+  cropKey?: string;
+  cropNameEn?: string;
+  cropNameBn?: string;
+  season?: FertilizerDoseSeason;
+  soilLevel?: FertilizerSoilLevel;
+  yieldGoalEn?: string;
+  yieldGoalBn?: string;
+  nutrientTargets?: IFertilizerDoseRow;
+  productEquivalents?: IFertilizerDoseProductEquivalent[];
+  stages?: IFertilizerDoseStage[];
+  source?: IFertilizerSource;
+  disclaimer: { en: string; bn: string };
+  ruleVersion: string;
+}
+
+export interface IAdvisorSource {
+  chunkId: string;
+  title: string;
+  publisher: string;
+  url: string;
+  retrievedAt: string;
+  quote: string;
+}
+
+export interface IAdvisorAskInput {
+  question: string;
+  language: SupportedLanguage;
+  cropKey?: string;
+}
+
+export interface IAdvisorAskResult {
+  answer: string;
+  language: SupportedLanguage;
+  grounded: boolean;
+  escalated: boolean;
+  escalationReason?: string;
+  sources: IAdvisorSource[];
+  dataGaps: string[];
+  disclaimer: { en: string; bn: string };
 }
 
 export interface IAuditLog {

@@ -20,6 +20,7 @@ import {
 
 export interface FertilizerCompatibilityInput {
   products: IFertilizerProduct[];
+  customProductNames?: string[];
   fieldCondition?: FertilizerFieldCondition;
   applicationMethod?: FertilizerApplicationMethod;
   cropName?: string;
@@ -254,6 +255,31 @@ export function evaluateFertilizerCompatibility(
     }
   }
 
+  const customProducts: IFertilizerProduct[] = (input.customProductNames ?? [])
+    .map((name) => name.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .map((name, index) => ({
+      id: `custom-${index + 1}`,
+      name,
+      nameBn: name,
+      formula: '',
+      category: 'micronutrient',
+      selectable: false,
+    }));
+
+  for (const custom of customProducts) {
+    for (const product of input.products) {
+      pairs.push(unknownPair(product, custom));
+    }
+  }
+
+  for (let firstIndex = 0; firstIndex < customProducts.length; firstIndex += 1) {
+    for (let secondIndex = firstIndex + 1; secondIndex < customProducts.length; secondIndex += 1) {
+      pairs.push(unknownPair(customProducts[firstIndex], customProducts[secondIndex]));
+    }
+  }
+
   const cautions = applicationCautions(input.products, input.fieldCondition);
   const cropGuidance = fertilizerCropGuidance(input.cropName);
   const unknownPairs = pairs.filter((pair) => pair.status === 'unknown').length;
@@ -270,6 +296,7 @@ export function evaluateFertilizerCompatibility(
     evaluatedAt: new Date().toISOString(),
     input: {
       productIds: input.products.map((product) => product.id),
+      customProductNames: customProducts.map((product) => product.name),
       fieldCondition: input.fieldCondition,
       applicationMethod: input.applicationMethod,
     },

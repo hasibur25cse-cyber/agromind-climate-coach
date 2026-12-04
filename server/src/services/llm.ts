@@ -105,6 +105,115 @@ function validateDraft(
   return { actions, whyThisAdvice: why };
 }
 
+export interface GroundedAnswerDraft {
+  answer: string;
+  sourceIndexes: number[];
+}
+
+export interface GroundedAnswerResult {
+  draft: GroundedAnswerDraft | null;
+  failureReason: string | null;
+}
+
+function buildAnswerPrompt(options: {
+  question: string;
+  language: 'bn' | 'en';
+  cropKey?: string;
+  chunks: RetrievedChunk[];
+  escalate: boolean;
+}): string {
+  const numberedChunks = options.chunks
+    .map((chunk, index) => `[${index}] (${chunk.publisher}) ${chunk.text}`)
+    .join('\n');
+
+  return `You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.
+Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}.
+Use ONLY the verified source excerpts below. Do not add pesticide names, fertilizer doses, product names, numbers, varieties, or claims that are not present in the excerpts.
+If the excerpts do not contain the answer, say clearly that no verified source was found and advise asking the local agriculture officer. Do not guess.
+${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Tell the farmer to ask the local agriculture officer and follow the product label.' : ''}
+Crop: ${options.cropKey ?? 'not specified'}
+Question: ${options.question}
+
+Verified source excerpts:
+${numberedChunks}
+
+Return strict JSON only, with this exact shape:
+{"answer":"...","sourceIndexes":[0]}`;
+}
+
+function validateAnswerDraft(
+  value: unknown,
+  chunks: RetrievedChunk[],
+): GroundedAnswerDraft | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const answer = typeof record.answer === 'string' ? record.answer.trim() : '';
+  if (!answer || answer.length > 1600) return null;
+
+  const sourceIndexes = Array.isArray(record.sourceIndexes)
+    ? [...new Set(record.sourceIndexes)].filter(
+        (index): index is number =>
+          typeof index === 'number' && Number.isInteger(index) && index >= 0 && index < chunks.length,
+      )
+    : [];
+
+  if (sourceIndexes.length === 0) return null;
+  return { answer, sourceIndexes };
+}
+
+export async function generateGroundedAnswer(options: {
+  question: string;
+  language: 'bn' | 'en';
+  cropKey?: string;
+  chunks: RetrievedChunk[];
+  escalate: boolean;
+}): Promise<GroundedAnswerResult> {
+  if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
+  if (options.chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };
+
+  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: buildAnswerPrompt(options) }] }],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 1200,
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: 0 },
+    },
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.LLM_API_KEY,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      logger.warn(
+        { status: response.status, model: env.LLM_MODEL },
+        'Q&A LLM request failed; source-only fallback will be used',
+      );
+      return { draft: null, failureReason: `http_${response.status}` };
+    }
+
+    const payload = (await response.json()) as GeminiResponse;
+    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return { draft: null, failureReason: 'empty_response' };
+
+    const draft = validateAnswerDraft(extractJson(text), options.chunks);
+    if (!draft) return { draft: null, failureReason: 'invalid_answer' };
+    return { draft, failureReason: null };
+  } catch (error) {
+    logger.warn({ err: error, model: env.LLM_MODEL }, 'Q&A LLM request errored; source-only fallback will be used');
+    return { draft: null, failureReason: 'request_error' };
+  }
+}
+
 export function isLlmConfigured(): boolean {
   return env.LLM_PROVIDER === 'gemini' && env.LLM_API_KEY.trim().length > 0;
 }

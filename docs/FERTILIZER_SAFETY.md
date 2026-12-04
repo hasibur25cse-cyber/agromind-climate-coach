@@ -1,18 +1,20 @@
 # Fertilizer Safety Module
 
 **Status:** implemented and locally verified
-**Last updated:** 2026-11-11
-**Rule version:** `1.1.0`
+**Last updated:** 2026-12-03
+**Compatibility rule version:** `1.1.0`
+**Dose rule version:** `1.0.0`
 
-This module is a **fertilizer compatibility and application-safety checker**, not a fertilizer recommendation engine. It never chooses a fertilizer, never calculates a dose, and never tells a farmer that an unverified mixture is safe.
+The compatibility endpoint is a **fertilizer compatibility and application-safety checker**, not a fertilizer recommendation engine. It never chooses a fertilizer, never calculates a dose, and never tells a farmer that an unverified mixture is safe. A separate, clearly labelled FRG 2024 dose endpoint now provides official nutrient ranges and arithmetic product equivalents for verified crops.
 
 ---
 
 ## 1. What the module does
 
-- Lists a fixed set of fertilizer products: urea, DAP, TSP, SSP, MOP, SOP, gypsum, lime/dolomite and zinc sulphate.
+- Lists a fixed set of 15 selectable fertilizer products: urea, DAP, MAP, TSP, SSP, MOP, SOP, gypsum, lime/dolomite, zinc sulphate, ammonium sulphate, magnesium sulphate, boric acid, zinc oxide, and manganese sulphate.
+- Supports up to 3 free-text fertilizer names. Every free-text product is treated as `unknown`, never `compatible` or safe.
 - Ammonium nitrate is retained in the data only for compatibility checks and is **not selectable**, because it is restricted or uncommon in the target context.
-- Checks every pair in a selection of 2-4 products.
+- Checks every pair in a selection of 2-4 products, or 1 product plus free-text names with a combined total of at least 2.
 - Returns `compatible`, `caution`, `incompatible`, or `unknown` for each pair and for the overall selection.
 - Adds field-condition application cautions (dry, standing water, heavy rain expected).
 - Adds crop-specific guidance when the farm crop matches a verified crop module (currently betel leaf).
@@ -107,7 +109,7 @@ Unmatched crops receive no crop guidance. They still receive all pair and applic
 `GET /api/farms/:id/fertilizer/products`
 
 - Authenticated with farm access (farmer owner, assigned/district officer, or admin).
-- Returns the 9 selectable products, crop guidance for the farm crop, the bilingual disclaimer, and `ruleVersion`.
+- Returns the 15 selectable products, crop guidance for the farm crop, the bilingual disclaimer, and `ruleVersion`.
 - Example response fields: `products[]`, `cropGuidance[]`, `disclaimer`, `ruleVersion`.
 
 ### 5.2 Check compatibility
@@ -177,16 +179,28 @@ Every fertilizer pair, application caution, and crop-guidance item now carries `
 - **Direct-seeded rice:** reported as `not_applicable`; the transplanted threshold is not applied. The farmer is told to obtain local calibration.
 - **Endpoint:** `POST /api/farms/:id/fertilizer/lcc`; audit action `fertilizer_lcc_check`, no persistence.
 
+### 7.4 FRG 2024 fertilizer dose (separate from compatibility)
+
+- **Source:** BARC Fertilizer Recommendation Guide 2024, `https://apps.barc.gov.bd/fertilizer_recommendation/FRG%20English%2030.10.2024.pdf`, retrieved 2026-11-10. The PDF exceeded the `webfetch` 5 MB limit, so it was downloaded and parsed locally with `pdfjs-dist@4.10.38`.
+- **Coverage:** rice (boro, aus, aman), wheat, maize, lentil, mungbean, mustard, potato, groundnut, soybean, and sunflower. Tomato, onion, and cabbage are rotation-available but do not yet have a verified FRG dose table.
+- **Inputs:** soil-test level (`optimum`, `medium`, `low`, `very_low`) and rice season. The response includes the official nutrient range, the stated yield goal, application stages, and arithmetic urea/TSP/MOP equivalents.
+- **Product equivalents:** Urea 46% N, TSP 20% elemental P, MOP 50% elemental K. These are arithmetic conversions, not a field-specific recommendation.
+- **Units:** kg per hectare only. The API and UI never convert to bigha.
+- **Safety:** results are disclaimed and always direct the farmer to confirm with a local agriculture officer and the product label. The compatibility endpoint remains dose-free.
+- **Endpoint:** `GET /api/farms/:id/fertilizer/dosage`; audit action `fertilizer_dosage_lookup`, no persistence.
+
 ---
 
 ## 8. Limitations
 
-- The product list is intentionally small and does not cover every marketed fertilizer, blend, or micronutrient product.
+- The product list covers 15 selectable products but not every marketed fertilizer, blend, or micronutrient product. Free-text names are intentionally treated as `unknown`.
 - Absence of a rule is reported as `unknown`. It is not evidence of safety.
 - `applicationMethod` is recorded but does not alter compatibility results.
-- Crop guidance currently covers betel leaf only. Other crops receive no crop-specific guidance.
+- Crop guidance in the compatibility endpoint currently covers betel leaf only. Other crops receive no crop-specific compatibility guidance.
 - Crop matching uses fixed aliases; unusual spellings or mixed-language crop names may not match.
-- The compatibility engine does not use soil test values, crop stage, water volume, temperature, or product formulation. A structured soil test can be stored, but it is not converted into a dose or a compatibility decision.
+- The compatibility engine does not use soil test values, crop stage, water volume, temperature, or product formulation. Dose ranges are handled separately and require a soil-test level.
+- FRG dose coverage is limited to the crops listed in section 7.4. Tomato, onion, cabbage, and other crops have no dose table yet.
+- Dose values were transcribed from the official PDF and need periodic re-verification; product equivalents are arithmetic only and do not account for field conditions or product purity beyond the stated FRG percentages.
 - The module does not replace the product label, local extension advice, or protective equipment.
 - The AIS and BAMIS pages are official but can change. Each source has a retrieval date; re-verify quotes before extending or reusing the rules.
 - The exact betel-specific "immature manure prohibition" and "urea during heavy rain" claims remain unverified (see section 3.3).
@@ -196,7 +210,7 @@ Every fertilizer pair, application caution, and crop-guidance item now carries `
 ## 9. Verification
 
 - `npm run lint` passes for shared, server and client.
-- `npm test` passes: 172 server tests across 19 files and 28 client tests across 10 files (200 total).
+- `npm test` passes: 179 server tests across 20 files and 28 client tests across 10 files (207 total).
 - `npm run build` passes for shared, server and client.
 - Server tests cover rule selection, unknown fallbacks, source deduplication, application cautions, crop aliases, betel quotes/sources, and route-level access/validation/audit behaviour.
 - Client tests cover the persistent safety banner, betel guidance rendering, a verified incompatible pair with its real source, the LCC card requirement, and the honest `unknown` result.

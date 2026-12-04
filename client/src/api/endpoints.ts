@@ -17,9 +17,16 @@ import type {
   Farm,
   FarmRisk,
   FarmWeather,
+  FarmerNote,
   FertilizerCompatibilityInput,
   FertilizerCompatibilityResult,
+  FertilizerDoseResponse,
   FertilizerProductsResponse,
+  FertilizerSoilLevel,
+  FertilizerDoseSeason,
+  AdvisorAskInput,
+  AdvisorAskResult,
+  CropCatalogEntry,
   LccReadingInput,
   LccReadingResult,
   Health,
@@ -28,6 +35,7 @@ import type {
   KnowledgeRecord,
   LoginInput,
   OfficerFarmer,
+  OfficerNote,
   Paginated,
   RegisterInput,
   RiskSnapshot,
@@ -128,6 +136,36 @@ export const api = {
         method: 'POST',
         body: input,
       }),
+    fertilizerDosage: (
+      id: string,
+      params: { soilLevel?: FertilizerSoilLevel; season?: FertilizerDoseSeason } = {},
+    ) => {
+      const search = new URLSearchParams();
+      if (params.soilLevel) search.set('soilLevel', params.soilLevel);
+      if (params.season) search.set('season', params.season);
+      const query = search.toString();
+      return apiRequest<FertilizerDoseResponse>(
+        `/farms/${id}/fertilizer/dosage${query ? `?${query}` : ''}`,
+      );
+    },
+    officerNotes: (id: string) => apiRequest<OfficerNote[]>(`/farms/${id}/officer-notes`),
+    addOfficerNote: (id: string, body: string) =>
+      apiRequest<OfficerNote>(`/farms/${id}/officer-notes`, { method: 'POST', body: { body } }),
+    notes: (id: string) => apiRequest<FarmerNote[]>(`/farms/${id}/notes`),
+    addNote: (id: string, body: string) =>
+      apiRequest<FarmerNote>(`/farms/${id}/notes`, { method: 'POST', body: { body } }),
+    updateNote: (id: string, noteId: string, body: string) =>
+      apiRequest<FarmerNote>(`/farms/${id}/notes/${noteId}`, { method: 'PATCH', body: { body } }),
+    deleteNote: (id: string, noteId: string) =>
+      apiRequest<undefined>(`/farms/${id}/notes/${noteId}`, { method: 'DELETE' }),
+  },
+  advisor: {
+    ask: (input: AdvisorAskInput) =>
+      apiRequest<AdvisorAskResult>('/advisor/ask', {
+        method: 'POST',
+        body: input,
+        timeoutMs: 60_000,
+      }),
   },
   officer: {
     farmers: (params: { page?: number; limit?: number; district?: string } = {}) => {
@@ -197,6 +235,11 @@ export const api = {
         retrievedAt: res.retrievedAt,
         districts: res.data,
       })),
+    crops: () =>
+      apiRequest<{
+        source: { name: string; url: string; retrievedAt: string };
+        data: { crops: CropCatalogEntry[] };
+      }>('/geo/crops', { unwrap: false }).then((res) => res.data.crops),
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),

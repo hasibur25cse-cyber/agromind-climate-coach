@@ -24,7 +24,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
 import { PageHeader } from '@/components/common/States';
 import MapView from '@/components/domain/MapView';
-import { useCreateFarm, useDistricts } from '@/api/hooks';
+import { useCreateFarm, useCropCatalog, useDistricts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn } from '@/lib/utils';
@@ -76,6 +76,7 @@ export default function NewFarmPage() {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const districtsQuery = useDistricts();
+  const cropsQuery = useCropCatalog();
   const createFarm = useCreateFarm();
   const [step, setStep] = useState(0);
   const [location, setLocation] = useState<LocationState | null>(null);
@@ -629,20 +630,10 @@ export default function NewFarmPage() {
                         {...form.register('cropName')}
                       />
                       <datalist id="crop-suggestions">
-                        {[
-                          { value: 'rice', label: i18n.language === 'en' ? 'Rice' : 'ধান' },
-                          { value: 'wheat', label: i18n.language === 'en' ? 'Wheat' : 'গম' },
-                          { value: 'maize', label: i18n.language === 'en' ? 'Maize' : 'ভুট্টা' },
-                          { value: 'potato', label: i18n.language === 'en' ? 'Potato' : 'আলু' },
-                          { value: 'jute', label: i18n.language === 'en' ? 'Jute' : 'পাট' },
-                          { value: 'mustard', label: i18n.language === 'en' ? 'Mustard' : 'সরিষা' },
-                          { value: 'lentil', label: i18n.language === 'en' ? 'Lentil' : 'মসুর' },
-                          { value: 'vegetables', label: i18n.language === 'en' ? 'Vegetables' : 'সবজি' },
-                        ].map((crop) => (
-                          <option key={crop.value} value={crop.value}>
-                            {crop.label}
-                          </option>
-                        ))}
+                        {(cropsQuery.data ?? []).map((crop) => {
+                          const label = i18n.language === 'en' ? crop.nameEn : crop.nameBn;
+                          return <option key={crop.key} value={label} />;
+                        })}
                       </datalist>
                       {form.formState.errors.cropName ? (
                         <FieldError>{form.formState.errors.cropName.message}</FieldError>

@@ -25,6 +25,7 @@ import {
   type MonthlyClimate,
 } from '../services/fieldMemory.js';
 import { RISK_TYPES, runBacktest, type EngineFarm } from './engine.js';
+import { inferCropKeyFromText } from '../data/crops.js';
 import { getRiskRuleset, type RiskRuleset } from './rules.js';
 
 export const KC_STAGE_PROPORTIONS = {
@@ -89,27 +90,13 @@ interface PopulatedChunk {
   } | string;
 }
 
-const CROP_KEYWORDS: Array<{ key: string; words: string[] }> = [
-  { key: 'rice', words: ['rice', 'paddy', 'boro', 'aman', 'aus', 'ধান'] },
-  { key: 'wheat', words: ['wheat', 'গম'] },
-  { key: 'lentil', words: ['lentil', 'masur', 'মসুর'] },
-  { key: 'mungbean', words: ['mungbean', 'mung', 'moong', 'মুগ'] },
-  { key: 'potato', words: ['potato', 'alu', 'আলু'] },
-  { key: 'mustard', words: ['mustard', 'sarisha', 'সরিষা'] },
-];
-
 function round(value: number, digits = 1): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
 }
 
 export function inferCropKey(cropName: string): string | null {
-  const normalized = cropName.trim().toLowerCase();
-  if (!normalized) return null;
-  for (const entry of CROP_KEYWORDS) {
-    if (entry.words.some((word) => normalized.includes(word.toLowerCase()))) return entry.key;
-  }
-  return null;
+  return inferCropKeyFromText(cropName);
 }
 
 export function resolveCropKey(item: IRotationSequenceItem): string | null {

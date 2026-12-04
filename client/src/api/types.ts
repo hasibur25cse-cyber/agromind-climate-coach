@@ -209,6 +209,25 @@ export interface AdviceFeedback {
   createdAt: string;
 }
 
+export interface OfficerNote {
+  id: string;
+  farm: string;
+  author: string;
+  authorName: string;
+  authorDistrict: string | null;
+  body: string;
+  createdAt: string;
+}
+
+export interface FarmerNote {
+  id: string;
+  farm: string;
+  author: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface BacktestAlert {
   date: string;
   riskType: RiskType;
@@ -851,6 +870,7 @@ export interface FertilizerCompatibilityResult {
   evaluatedAt: string;
   input: {
     productIds: string[];
+    customProductNames?: string[];
     fieldCondition?: FertilizerFieldCondition;
     applicationMethod?: FertilizerApplicationMethod;
   };
@@ -865,6 +885,90 @@ export interface FertilizerProductsResponse {
 
 export interface FertilizerCompatibilityInput {
   productIds: string[];
+  customProductNames?: string[];
   fieldCondition?: FertilizerFieldCondition;
   applicationMethod?: FertilizerApplicationMethod;
+}
+
+export type FertilizerSoilLevel = 'optimum' | 'medium' | 'low' | 'very_low';
+export type FertilizerDoseSeason = 'boro' | 'aus' | 'aman';
+export type FertilizerNutrientSymbol = 'N' | 'P' | 'K' | 'S' | 'Mg' | 'Zn' | 'B' | 'Mo';
+
+export interface FertilizerDoseRow {
+  soilLevel: FertilizerSoilLevel;
+  nutrients: Partial<Record<FertilizerNutrientSymbol, { min: number; max: number }>>;
+}
+
+export interface FertilizerDoseStage {
+  stageEn: string;
+  stageBn: string;
+  timingEn: string;
+  timingBn: string;
+  nutrients: FertilizerNutrientSymbol[];
+}
+
+export interface FertilizerDoseProductEquivalent {
+  productId: 'urea' | 'tsp' | 'mop';
+  productName: string;
+  productNameBn: string;
+  nutrient: 'N' | 'P' | 'K';
+  fraction: number;
+  minKgPerHa: number;
+  maxKgPerHa: number;
+}
+
+export interface FertilizerDoseResponse {
+  available: boolean;
+  reason?: 'CROP_DOSE_NOT_AVAILABLE' | 'SEASON_REQUIRED' | 'SOIL_LEVEL_REQUIRED' | 'CROP_KEY_UNRESOLVED';
+  cropKey?: string;
+  cropNameEn?: string;
+  cropNameBn?: string;
+  season?: FertilizerDoseSeason;
+  soilLevel?: FertilizerSoilLevel;
+  yieldGoalEn?: string;
+  yieldGoalBn?: string;
+  nutrientTargets?: FertilizerDoseRow;
+  productEquivalents?: FertilizerDoseProductEquivalent[];
+  stages?: FertilizerDoseStage[];
+  source?: FertilizerSource;
+  disclaimer: { en: string; bn: string };
+  ruleVersion: string;
+}
+
+export interface AdvisorSource {
+  chunkId: string;
+  title: string;
+  publisher: string;
+  url: string;
+  retrievedAt: string;
+  quote: string;
+}
+
+export interface AdvisorAskInput {
+  question: string;
+  language: SupportedLanguage;
+  cropKey?: string;
+}
+
+export interface AdvisorAskResult {
+  answer: string;
+  language: SupportedLanguage;
+  grounded: boolean;
+  escalated: boolean;
+  escalationReason?: string;
+  sources: AdvisorSource[];
+  dataGaps: string[];
+  disclaimer: { en: string; bn: string };
+}
+
+export interface CropCatalogEntry {
+  key: string;
+  nameEn: string;
+  nameBn: string;
+  aliases: string[];
+  kcInitial?: number;
+  kcMid?: number;
+  kcEnd?: number;
+  rotationAvailable: boolean;
+  fertilizerDoseAvailable: boolean;
 }

@@ -12,6 +12,7 @@ import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/AppError.js';
 import { CropStage } from '@agromind/shared';
 import { validateObjectId } from '../middleware/validateObjectId.js';
+import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 
 const router = Router();
 
@@ -82,15 +83,24 @@ router.get(
       if (req.user!.role === 'farmer') {
         filter.owner = req.user!.id;
       } else if (req.user!.role === 'officer') {
-        // Officers may access farms in their own district OR where assignedOfficer equals them
-        const scope: Record<string, unknown>[] = [{ assignedOfficer: req.user!.id }];
-        if (req.user!.district) {
-          scope.push({ district: req.user!.district });
+        // Officers may access farms in their own district OR where assignedOfficer equals them.
+        // District comparison is normalized (case/Bangla/whitespace) because the officer's
+        // district is free text while farms store the canonical onboarding district name.
+        const ownDistrict = resolveDistrict(req.user!.district);
+        const requestedDistrict = resolveDistrict(
+          typeof req.query.district === 'string' ? req.query.district : undefined,
+        );
+
+        if (requestedDistrict && (!ownDistrict || !districtsMatch(requestedDistrict.canonical, ownDistrict.canonical))) {
+          throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
         }
+
+        const scope: Record<string, unknown>[] = [{ assignedOfficer: req.user!.id }];
+        if (ownDistrict) scope.push(...districtMatchClauses(ownDistrict.canonical));
         filter.$or = scope;
       } else if (req.user!.role === 'admin') {
         if (req.query.district) {
-          filter.district = req.query.district;
+          filter.$or = districtMatchClauses(String(req.query.district));
         }
       }
 
@@ -176,7 +186,7 @@ router.get(
       // Additional officer access control: officers may only access farms
       // in their own district or where assignedOfficer equals them
       if (isOfficer && req.user!.district) {
-        const farmInOwnDistrict = farm.district === req.user!.district;
+        const farmInOwnDistrict = districtsMatch(farm.district, req.user!.district);
         const farmAssignedToOfficer = farm.assignedOfficer?.toString() === req.user!.id;
         if (!farmInOwnDistrict && !farmAssignedToOfficer) {
           throw new AppError('Access forbidden to this farm. Officers may only access farms in their own district or where assigned.', 403, 'FORBIDDEN');

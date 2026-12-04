@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -58,6 +58,28 @@ export default function OfficerDashboardPage() {
   const districtsQuery = useDistricts();
   const areaRiskQuery = useAreaRisk(district || undefined);
   const farmRisksQuery = useFarmRisks(district || undefined);
+
+  const isOfficer = user?.role === 'officer';
+  const districtList = districtsQuery.data?.districts ?? [];
+  const canonicalUserDistrict = useMemo(() => {
+    if (!isOfficer || !user?.district) return '';
+    const target = user.district.trim().toLowerCase();
+    const match = districtList.find(
+      (item) => item.district.trim().toLowerCase() === target || item.districtBn === user.district!.trim(),
+    );
+    return match?.district ?? user.district.trim();
+  }, [districtList, isOfficer, user?.district]);
+
+  useEffect(() => {
+    if (canonicalUserDistrict) setDistrict(canonicalUserDistrict);
+  }, [canonicalUserDistrict]);
+
+  const districtOptions = useMemo(() => {
+    if (!isOfficer) return districtList;
+    if (!canonicalUserDistrict) return [];
+    const own = districtList.find((item) => item.district === canonicalUserDistrict);
+    return own ? [own] : [{ district: canonicalUserDistrict, districtBn: canonicalUserDistrict, upazilas: [] }];
+  }, [canonicalUserDistrict, districtList, isOfficer]);
 
   const farms = farmsQuery.data?.data ?? [];
   const riskByFarm = useMemo(
@@ -336,8 +358,8 @@ export default function OfficerDashboardPage() {
                 {t('officer.filterDistrict')}
               </Label>
               <Select id="officer-district" value={district} onChange={(event) => setDistrict(event.target.value)}>
-                <option value="">{t('officer.allDistricts')}</option>
-                {(districtsQuery.data?.districts ?? []).map((item) => (
+                {!isOfficer ? <option value="">{t('officer.allDistricts')}</option> : null}
+                {districtOptions.map((item) => (
                   <option key={item.district} value={item.district}>
                     {i18n.language === 'en' ? item.district : item.districtBn}
                   </option>

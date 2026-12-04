@@ -20,6 +20,12 @@ vi.mock('@/api/hooks', () => ({
   useFertilizerProducts: (...args: unknown[]) => mockUseFertilizerProducts(...args),
   useCheckFertilizerCompatibility: () => ({ mutateAsync: mockCheck, isPending: false }),
   useCheckLcc: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useFertilizerDosage: () => ({
+    data: undefined,
+    isPending: false,
+    error: null,
+    refetch: vi.fn(),
+  }),
 }));
 
 vi.mock('@/providers/ToastProvider', () => ({
@@ -221,6 +227,7 @@ describe('Fertilizer tab', () => {
     expect(sourceLink).toHaveAttribute('href', cfiSource.url);
     expect(mockCheck).toHaveBeenCalledWith({
       productIds: ['urea', 'ssp'],
+      customProductNames: [],
       fieldCondition: undefined,
       applicationMethod: undefined,
     });

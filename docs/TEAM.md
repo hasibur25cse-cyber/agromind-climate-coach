@@ -10,7 +10,7 @@ Owns scope, sequencing, and delivery. Keeps the seven non-negotiable rules in `P
 
 ## 2. Business Analyst / Data Scientist — `[NAME]`
 
-Owns the problem definition, user needs, and evidence quality. Selected and documented the four verified risk rules and their thresholds/citations (`docs/RISK_RULES.md`, `server/src/risk/riskRules.v1.json`), curated the 17-source / 41-chunk knowledge base (39 verified, 2 needs_verification; `docs/KNOWLEDGE_BASE.md`), and defined the confidence formula, honest `unknown` semantics, back-test logic, and impact-ledger metrics. Maintains `docs/ASSUMPTIONS.md` so every limitation is explicit.
+Owns the problem definition, user needs, and evidence quality. Selected and documented the four verified risk rules and their thresholds/citations (`docs/RISK_RULES.md`, `server/src/risk/riskRules.v1.json`), curated the 18-source / 48-chunk knowledge base (46 verified, 2 needs_verification; `docs/KNOWLEDGE_BASE.md`), and defined the confidence formula, honest `unknown` semantics, back-test logic, and impact-ledger metrics. Maintains `docs/ASSUMPTIONS.md` so every limitation is explicit.
 
 ## 3. UI/UX / Frontend Developer — `[NAME]`
 

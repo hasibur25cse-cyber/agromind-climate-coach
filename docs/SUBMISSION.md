@@ -24,7 +24,7 @@ Bangladesh is one of the most climate-vulnerable countries in the world. Farmers
 **Inputs**
 
 - **NASA POWER** daily Agroclimatology point data: `T2M_MAX`, `T2M_MIN`, `PRECTOTCORR`, `RH2M` (`server/src/services/nasaPower.ts`).
-- **Knowledge base**: 17 sources and 41 chunks (39 verified, 2 needs_verification), including rice advisory chunks, rotation options and FAO-56 water-need coefficients, with publisher URLs (`server/src/data/knowledgeSeed.ts`, `docs/KNOWLEDGE_BASE.md`).
+- **Knowledge base**: 18 sources and 48 chunks (46 verified, 2 needs_verification), including rice advisory chunks, rotation options, FAO-56 water-need coefficients, and BARC FRG 2024 fertilizer dosage, with publisher URLs (`server/src/data/knowledgeSeed.ts`, `docs/KNOWLEDGE_BASE.md`).
 - **Verified risk rules**: versioned `1.0.0` rules for heat, heavy rain, drought, and cold wave (`server/src/risk/riskRules.v1.json`, `server/src/risk/engine.ts`).
 
 **Models and pipelines**
@@ -47,7 +47,7 @@ flowchart LR
   ENGINE --> RISK[(RiskSnapshot)]
 
   RISK --> RET[Verified retrieval]
-  KB[(Knowledge Base<br/>17 sources / 41 chunks)] --> RET
+  KB[(Knowledge Base<br/>18 sources / 48 chunks)] --> RET
   RET --> GEN[LLM generation + trace validation]
   GEN -->|traceable draft| ADV[(AdviceRecord)]
   GEN -->|unavailable / untraceable| FALLBACK[source_fallback<br/>verified chunk text]
@@ -100,12 +100,12 @@ A viewer sees these real screens in order (all in `docs/screenshots/`):
 1. **Landing** — Part 3 premium redesign with a Bangla-first hero and Risk → Action → Proof framing (`landing-1280.png`, `landing-360.png`).
 2. **Onboarding** — the farm wizard collects location, crop, stage, soil, and water source (`farmer-farm-new-1280.png`).
 3. **Risk** — per-risk cards with level, inputs, source, timestamp, and confidence (`farmer-risk-1280.png`).
-4. **Advice with citations** — numbered Bangla actions, each with a source link, plus "why this advice" and confidence (`farmer-advice-1280.png`, `farmer-advice-360.png`).
+4. **Advice with citations** — numbered Bangla actions, each with a source link, plus "why this advice" and confidence (`farmer-advice-1280.png`, `farmer-advice-360.png`). The tab now has three sub-tabs: **Officer Advice** (audited officer-only composer), **Automated Analysis** (the cited advice, advisor Q&A, feedback, and history), and **My Notes** (owner-only private notes).
 5. **Back-test** — a real historical replay of the farm's weather (`farmer-backtest-1280.png`).
 6. **Impact** — advice count, feedback summary, and recent audit events (`farmer-impact-1280.png`).
 7. **Rotation Part 2** — four-axis scorecard, a hypothetical rainfall/temperature run labelled “not a forecast”, and real MODIS NDVI observations with the satellite-vs-ground explainer (`rotation-scorecard-1280.png`, `rotation-scenario-1280.png`, `rotation-ndvi-1280.png`).
-8. **Fertilizer safety and soil test** — optional structured soil test in the farm dialog and manual Leaf Colour Chart interpretation with the no-dose disclaimer (`soil-test-dialog-filled-1280.png`, `fertilizer-lcc-1280.png`).
-9. **Officer dashboard** — district/upazila risk overview and farm map (`officer-dashboard-1280.png`).
+8. **Fertilizer safety and soil test** — optional structured soil test in the farm dialog, manual Leaf Colour Chart interpretation with the no-dose disclaimer, the FRG 2024 dose panel, and the free-text product fallback (`soil-test-dialog-filled-1280.png`, `fertilizer-lcc-1280.png`, `farmer-fertilizer-1280.png`).
+9. **Officer dashboard** — district/upazila risk overview and farm map (`officer-dashboard-1280.png`). Officer district matching now normalizes English case/whitespace and Bangla names, so a `khulna` or `খুলনা` officer sees canonical `Khulna` farms.
 10. **Admin** — platform stats, system health, pending-officer approval, users, audit feed, and verified knowledge sources/chunks (`admin-dashboard-1280.png`, `admin-knowledge-1280.png`, `admin-users-1280.png`).
 
 The public **`/about-ai`** page is the transparency stop: method, rule table, confidence formula, sources, and the explicit not-do list (`about-ai-1280.png`). All main pages and component crops were recaptured at 1280/360 after the Part 3 redesign.

@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Activity, BellRing, ClipboardList, MessageSquareQuote, RefreshCw, Sprout } from 'lucide-react';
+import { Activity, BellRing, ClipboardList, ExternalLink, MessageSquareQuote, RefreshCw, Sprout, TrendingUp } from 'lucide-react';
 import type { Farm } from '@/api/types';
 import { useImpact } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
@@ -68,6 +68,42 @@ export function ImpactTab({ farm }: { farm: Farm }) {
       </div>
 
       <Alert variant="info">{t('impact.noEstimates')}</Alert>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
+            {t('market.title')}
+          </CardTitle>
+          <CardDescription>{t('market.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <Alert variant="warning" title={t('market.notIntegratedTitle')}>
+            {t('market.notIntegratedBody')}
+          </Alert>
+          <p className="text-sm text-muted-foreground">{t('market.honestyNote')}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <a
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              href="http://www.dam.gov.bd/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('market.damLink')}
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+            <a
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
+              href="https://bbs.gov.bd/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t('market.bbsLink')}
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </CardContent>
+      </Card>
 
       {!hasAny ? (
         <MotivatingEmpty title={t('impact.nothingTitle')} description={t('impact.nothingBody')} />

@@ -1,7 +1,18 @@
 import { Router, Request, Response } from 'express';
 import { BANGLADESH_DISTRICTS, OFFICIAL_DATA_SOURCE } from '../data/districts.js';
+import { CROP_CATALOG_SOURCE, listVerifiedCrops } from '../data/crops.js';
 
 const router = Router();
+
+// GET /api/geo/crops
+// Returns the verified crop catalog used by rotation and fertilizer features.
+router.get('/crops', (_req: Request, res: Response): void => {
+  res.status(200).json({
+    success: true,
+    source: CROP_CATALOG_SOURCE,
+    data: { crops: listVerifiedCrops() },
+  });
+});
 
 // GET /api/geo/districts
 // Returns verified administrative districts and upazilas of Bangladesh

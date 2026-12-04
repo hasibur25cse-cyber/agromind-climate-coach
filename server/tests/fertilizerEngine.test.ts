@@ -112,7 +112,7 @@ describe('Fertilizer compatibility engine', () => {
 
     expect(ids).toContain('urea');
     expect(ids).not.toContain('ammonium_nitrate');
-    expect(selectableFertilizerProducts()).toHaveLength(9);
+    expect(selectableFertilizerProducts()).toHaveLength(15);
   });
 
   it('resolves betel leaf crop aliases in English and Bangla', () => {

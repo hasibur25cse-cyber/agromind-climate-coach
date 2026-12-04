@@ -344,7 +344,7 @@
     "privacyTitle": "8. Your data and control",
     "privacyBody": "We do not process data without explicit consent at registration. You can export everything and delete your account at any time. Officers can only view your district or farms assigned to them.",
     "sourcesTitle": "Verified sources",
-    "sourcesBody": "The knowledge base contains 17 verified sources and 41 seeded passages: 39 verified and 2 needs_verification (mustard water-need and mustard rotation). Each source stores title, publisher, link, licence, retrieval date and verification status. Rotation options and FAO-56 water-need coefficients are included.",
+    "sourcesBody": "The knowledge base contains 18 verified sources and 48 seeded passages: 46 verified and 2 needs_verification (mustard water-need and mustard rotation). Each source stores title, publisher, link, licence, retrieval date and verification status. Rotation options and FAO-56 water-need coefficients are included.",
     "sourcesNote": "Every link below goes to the original publisher. Where a source states no licence, the field is left empty.",
     "disclaimerShort": "This is supportive guidance — not a substitute for professional agricultural advice.",
     "backLink": "Back to home"
@@ -605,7 +605,55 @@
     "loadErrorTitle": "Advice could not be loaded",
     "generateErrorTitle": "Advice could not be generated",
     "feedbackErrorTitle": "Feedback could not be saved",
-    "escalateNote": "High-risk advice is flagged for extension officer review. Direct messaging is not available yet."
+    "escalateNote": "High-risk advice is flagged for extension officer review. Direct messaging is not available yet.",
+    "tabs": {
+      "label": "Advice sections",
+      "officer": "Officer Advice",
+      "automated": "Automated Analysis",
+      "notes": "My Notes"
+    },
+    "officerNotes": {
+      "title": "Officer advice",
+      "subtitle": "Notes from agriculture officers assigned to this farm.",
+      "placeholder": "Write an observation or recommendation for this farm…",
+      "submit": "Send note",
+      "sending": "Sending…",
+      "empty": "No officer notes yet.",
+      "loadError": "Officer notes could not be loaded.",
+      "error": "Your note could not be saved.",
+      "auditNote": "Notes are visible to the farmer and logged in the audit trail.",
+      "readOnly": "Only an approved agriculture officer for this district can add notes.",
+      "author": "Officer"
+    },
+    "notes": {
+      "title": "My notes",
+      "subtitle": "Private notes about this farm. Only you can see them.",
+      "placeholder": "Write a private note…",
+      "add": "Add note",
+      "saving": "Saving…",
+      "empty": "No notes yet. Add your first observation.",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this note permanently?",
+      "loadError": "Notes could not be loaded.",
+      "error": "Your note could not be saved.",
+      "deleteError": "The note could not be deleted.",
+      "private": "Farm notes are visible only to the farm owner.",
+      "edited": "Updated {{date}}"
+    }
+  },
+  "advisorQa": {
+    "title": "Ask an agriculture question",
+    "subtitle": "Answers use verified knowledge sources only. Pesticide and chemical dosage questions are escalated.",
+    "placeholder": "Example: How should I manage standing water in rice?",
+    "ask": "Ask",
+    "hint": "3-500 characters. Answers cite their sources.",
+    "escalated": "This question may involve a pesticide or chemical dose. Please ask your local agriculture officer before using anything.",
+    "sources": "Sources used",
+    "noSources": "No verified source matched this question. Please ask your local agriculture officer.",
+    "noAnswerYet": "Ask a question to see a source-backed answer."
   },
   "backtest": {
     "title": "Historical back-test",
@@ -658,6 +706,15 @@
     "eventExport": "Data export",
     "eventOther": "Other event",
     "evaluatedAt": "Evaluated at"
+  },
+  "market": {
+    "title": "Market information",
+    "subtitle": "Verified links to official market sources.",
+    "notIntegratedTitle": "Market prices are not integrated yet",
+    "notIntegratedBody": "DAM and BBS publish market information, but we do not have a stable licensed feed. We do not show guessed prices, demand ratings, or profit estimates.",
+    "honestyNote": "No daily price or demand rating is shown because it cannot be verified for your local market.",
+    "damLink": "Department of Agricultural Marketing (DAM)",
+    "bbsLink": "Bangladesh Bureau of Statistics (BBS)"
   },
   "rotation": {
     "title": "Crop rotation intelligence",
@@ -714,6 +771,7 @@
     "planName": "Plan name",
     "planNamePlaceholder": "For example: My Boro-Aman plan",
     "cropName": "Crop",
+    "cropNamePlaceholder": "Type or choose a crop",
     "startMonth": "Start month",
     "endMonth": "End month",
     "addCrop": "Add crop",
@@ -838,10 +896,17 @@
     "crop": {
       "rice": "Rice",
       "wheat": "Wheat",
+      "maize": "Maize",
       "lentil": "Lentil",
       "mungbean": "Mungbean",
       "potato": "Potato",
-      "mustard": "Mustard"
+      "mustard": "Mustard",
+      "groundnut": "Groundnut",
+      "soybean": "Soybean",
+      "sunflower": "Sunflower",
+      "tomato": "Tomato",
+      "onion": "Onion",
+      "cabbage": "Cabbage"
     }
   },
   "officer": {
@@ -1033,11 +1098,11 @@
       "gapDeploymentTitle": "Not publicly deployed yet",
       "gapDeploymentBody": "Local and production builds are verified; hosting is still pending.",
       "gapDependenciesTitle": "Dependency advisories",
-      "gapDependenciesBody": "9 advisories (6 moderate, 1 high, 2 critical); fixes need breaking upgrades.",
+      "gapDependenciesBody": "6 advisories (3 moderate, 1 high, 2 critical); fixes need breaking upgrades.",
       "gapRiskTitle": "Cyclone and wind risks excluded",
       "gapRiskBody": "Only heat, heavy rain, drought and cold wave are modelled.",
       "gapLighthouseTitle": "Lighthouse scores",
-      "gapLighthouseBody": "Mobile: landing 72, dashboard 95, advice 88.",
+      "gapLighthouseBody": "Mobile: landing 64, dashboard 69, advice 69.",
       "usersPageTitle": "User management",
       "usersPageSubtitle": "Review users by role and approve officer accounts.",
       "pageSize": "Per page",
@@ -1303,6 +1368,40 @@
         "within_critical": "Inside critical range",
         "above_critical": "Above critical range",
         "not_applicable": "Locally calibrate first"
+      }
+    },
+    "custom": {
+      "label": "Other fertilizer (free text)",
+      "placeholder": "Type a fertilizer name",
+      "add": "Add",
+      "hint": "Free-text fertilizers always produce an unknown compatibility result, never a safe result.",
+      "maxReached": "You can add up to {{count}} free-text fertilizers.",
+      "remove": "Remove {{name}}"
+    },
+    "dose": {
+      "title": "FRG 2024 fertilizer dose",
+      "hint": "Verified BARC FRG 2024 nutrient ranges by soil test level. Values are kg per hectare, not per bigha.",
+      "soilLevel": "Soil test level",
+      "selectSoilLevel": "Select soil test level",
+      "selectSoilHint": "Select a soil test level to see the verified FRG 2024 range.",
+      "season": "Rice season",
+      "seasonName": {
+        "boro": "Boro",
+        "aus": "Aus",
+        "aman": "Aman"
+      },
+      "seasonHint": "Season changes the dose for rice only.",
+      "notAvailable": "No verified FRG 2024 dose table is available for this crop.",
+      "unavailable": "This dose could not be shown. Check the crop and soil level.",
+      "nutrient": "Nutrient",
+      "kgPerHa": "kg/ha",
+      "productEquivalent": "Product equivalent (kg/ha)",
+      "stages": "Application stages",
+      "soil": {
+        "optimum": "Optimum",
+        "medium": "Medium",
+        "low": "Low",
+        "very_low": "Very low"
       }
     },
     "condition": {
