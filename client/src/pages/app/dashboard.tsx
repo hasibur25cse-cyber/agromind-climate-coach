@@ -123,7 +123,7 @@ export default function DashboardPage() {
             const Icon = item.icon;
             return (
               <Card key={item.titleKey} variant="sand" className="border-dashed p-5">
-                <span className="icon-tile h-9 w-9 bg-card text-primary ring-1 ring-primary/10">
+                <span className={`icon-tile h-9 w-9 ring-1 ${item.tileClassName}`}>
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="mt-3 text-sm">{t(item.titleKey)}</h3>
@@ -329,7 +329,7 @@ export default function DashboardPage() {
           <Card variant="sand" className="border-primary/20 shadow-sm">
             <CardContent className="p-5">
               <div className="flex items-start gap-3">
-                <span className="icon-tile h-9 w-9 bg-card text-primary ring-1 ring-primary/15">
+                <span className="icon-tile h-9 w-9 bg-tab-impact-soft text-tab-impact ring-1 ring-tab-impact/15">
                   <Sprout className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div>
@@ -362,9 +362,9 @@ export default function DashboardPage() {
         />
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {[
-            { icon: MapPin, titleKey: 'landing.steps.oneTitle' },
-            { icon: ClipboardList, titleKey: 'landing.steps.twoTitle' },
-            { icon: ClipboardCheck, titleKey: 'landing.steps.threeTitle' },
+            { icon: MapPin, titleKey: 'landing.steps.oneTitle', tileClassName: 'bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/15' },
+            { icon: ClipboardList, titleKey: 'landing.steps.twoTitle', tileClassName: 'bg-primary-soft text-primary ring-primary/15' },
+            { icon: ClipboardCheck, titleKey: 'landing.steps.threeTitle', tileClassName: 'bg-tab-impact-soft text-tab-impact ring-tab-impact/15' },
           ].map((item) => {
             const Icon = item.icon;
             return (
