@@ -88,7 +88,7 @@ function CropGuidanceCard({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Sprout className="h-4 w-4 text-accent" aria-hidden="true" />
+          <Sprout className="h-4 w-4 text-tab-fertilizer" aria-hidden="true" />
           {t('fertilizer.cropGuidanceTitle')}
         </CardTitle>
         <CardDescription>{t('fertilizer.cropGuidanceHint')}</CardDescription>
@@ -152,7 +152,7 @@ function ResultPanel({
         <div className="h-1 w-full bg-gradient-to-r from-primary/60 via-accent/40 to-warning/40" aria-hidden="true" />
         <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
-            <span className="icon-tile h-11 w-11 bg-primary-soft text-primary ring-1 ring-primary/15">
+            <span className="icon-tile h-11 w-11 bg-tab-fertilizer-soft text-tab-fertilizer ring-1 ring-tab-fertilizer/15">
               <StatusIcon className="h-5 w-5" aria-hidden="true" />
             </span>
             <div>
