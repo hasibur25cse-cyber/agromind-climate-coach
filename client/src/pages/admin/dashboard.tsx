@@ -168,14 +168,14 @@ export default function AdminDashboardPage() {
           <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               icon={BookOpenCheck}
-              tone="primary"
+              tone="amber"
               label={t('admin.dashboard.knowledgeCard')}
               value={formatNumber(stats.knowledge.verifiedChunks, i18n.language)}
               hint={`${t('admin.dashboard.verifiedChunks')} / ${formatNumber(stats.knowledge.chunks, i18n.language)} · ${formatNumber(stats.knowledge.verifiedSources, i18n.language)} / ${formatNumber(stats.knowledge.sources, i18n.language)} ${t('common.sources')}`}
             />
             <StatCard
               icon={Activity}
-              tone="success"
+              tone="lime"
               label={t('admin.dashboard.feedbackCard')}
               value={formatNumber(stats.feedback.total, i18n.language)}
               hint={
@@ -186,14 +186,14 @@ export default function AdminDashboardPage() {
             />
             <StatCard
               icon={ClipboardCheck}
-              tone="default"
+              tone="teal"
               label={t('admin.dashboard.backtestsCard')}
               value={formatNumber(stats.backtests.total, i18n.language)}
               hint={`${t('admin.dashboard.newUsers7d')}: ${formatNumber(stats.users.newLast7Days, i18n.language)}`}
             />
             <StatCard
               icon={CloudSun}
-              tone="accent"
+              tone="blue"
               label={t('admin.dashboard.weatherCacheCard')}
               value={formatNumber(stats.weatherCache.entries, i18n.language)}
               hint={`${t('admin.dashboard.staleEntries')}: ${formatNumber(stats.weatherCache.staleEntries, i18n.language)}`}
