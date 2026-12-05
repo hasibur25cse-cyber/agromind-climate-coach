@@ -133,7 +133,7 @@ export function RiskTab({ farm }: { farm: Farm }) {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl">{t('risk.title')}</h2>
+          <h2 className="text-xl text-tab-risk">{t('risk.title')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('risk.evaluatedFor', { farm: farm.name })}</p>
           <Link
             to="/about-ai"
