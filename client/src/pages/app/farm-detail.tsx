@@ -299,21 +299,23 @@ export default function FarmDetailPage() {
         {[
           {
             icon: Ruler,
+            tileClassName: 'bg-primary-soft text-primary ring-primary/15',
+            cardClassName: 'border-primary/25 bg-gradient-to-br from-primary-soft/50 to-card',
             label: t('common.size'),
             value:
               farm.sizeInDecimal !== null && farm.sizeInDecimal !== undefined
                 ? `${formatNumber(farm.sizeInDecimal, i18n.language)} ${t('units.decimal')}`
                 : t('common.notAvailable'),
           },
-          { icon: Sprout, label: t('common.soil'), value: farm.soilType ?? t('common.notAvailable') },
-          { icon: Droplets, label: t('common.water'), value: farm.waterSource ?? t('common.notAvailable') },
-          { icon: CalendarDays, label: t('common.createdAt'), value: formatDate(farm.createdAt, i18n.language) },
+          { icon: Sprout, label: t('common.soil'), value: farm.soilType ?? t('common.notAvailable'), tileClassName: 'bg-clay-soft text-clay ring-clay/20', cardClassName: 'border-clay/25 bg-gradient-to-br from-clay-soft/60 to-card' },
+          { icon: Droplets, label: t('common.water'), value: farm.waterSource ?? t('common.notAvailable'), tileClassName: 'bg-water-soft text-water ring-water/20', cardClassName: 'border-water/25 bg-gradient-to-br from-water-soft/50 to-card' },
+          { icon: CalendarDays, label: t('common.createdAt'), value: formatDate(farm.createdAt, i18n.language), tileClassName: 'bg-warning-soft text-warning ring-warning/20', cardClassName: 'border-warning/25 bg-gradient-to-br from-warning-soft/50 to-card' },
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <Card key={item.label} className="premium-card-hover border-border/70">
+            <Card key={item.label} className={`premium-card-hover ${item.cardClassName}`}>
               <CardContent className="flex items-center gap-3 p-3.5">
-                <span className="icon-tile h-9 w-9 bg-primary-soft/80 text-primary ring-1 ring-primary/10">
+                <span className={`icon-tile h-9 w-9 ring-1 ${item.tileClassName}`}>
                   <Icon className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
@@ -368,47 +370,47 @@ export default function FarmDetailPage() {
 
       <Tabs value={tab} onValueChange={onTabChange}>
         <TabsList aria-label={t('farm.tabsLabel')}>
-          <TabsTrigger value="risk">
+          <TabsTrigger value="risk" className="hover:bg-tab-risk-soft hover:text-tab-risk data-[state=active]:bg-tab-risk data-[state=active]:text-white data-[state=active]:ring-tab-risk/40">
             <ShieldAlert className="h-4 w-4" aria-hidden="true" />
             {t('farm.tabRisk')}
           </TabsTrigger>
-          <TabsTrigger value="advice">
+          <TabsTrigger value="advice" className="hover:bg-tab-advice-soft hover:text-tab-advice data-[state=active]:bg-tab-advice data-[state=active]:text-white data-[state=active]:ring-tab-advice/40">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             {t('farm.tabAdvice')}
           </TabsTrigger>
-          <TabsTrigger value="backtest">
+          <TabsTrigger value="backtest" className="hover:bg-tab-backtest-soft hover:text-tab-backtest data-[state=active]:bg-tab-backtest data-[state=active]:text-white data-[state=active]:ring-tab-backtest/40">
             <History className="h-4 w-4" aria-hidden="true" />
             {t('farm.tabBacktest')}
           </TabsTrigger>
-          <TabsTrigger value="impact">
+          <TabsTrigger value="impact" className="hover:bg-tab-impact-soft hover:text-tab-impact data-[state=active]:bg-tab-impact data-[state=active]:text-white data-[state=active]:ring-tab-impact/40">
             <TrendingUp className="h-4 w-4" aria-hidden="true" />
             {t('farm.tabImpact')}
           </TabsTrigger>
-          <TabsTrigger value="rotation">
+          <TabsTrigger value="rotation" className="hover:bg-tab-rotation-soft hover:text-tab-rotation data-[state=active]:bg-tab-rotation data-[state=active]:text-white data-[state=active]:ring-tab-rotation/40">
             <RotateCcw className="h-4 w-4" aria-hidden="true" />
             {t('farm.tabRotation')}
           </TabsTrigger>
-          <TabsTrigger value="fertilizer">
+          <TabsTrigger value="fertilizer" className="hover:bg-tab-fertilizer-soft hover:text-tab-fertilizer data-[state=active]:bg-tab-fertilizer data-[state=active]:text-white data-[state=active]:ring-tab-fertilizer/40">
             <FlaskConical className="h-4 w-4" aria-hidden="true" />
             {t('farm.tabFertilizer')}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="risk">
+        <TabsContent value="risk" className="rounded-3xl border border-tab-risk/20 bg-tab-risk-soft/25 p-4 sm:p-5">
           <RiskTab farm={farm} />
         </TabsContent>
-        <TabsContent value="advice">
+        <TabsContent value="advice" className="rounded-3xl border border-tab-advice/20 bg-tab-advice-soft/25 p-4 sm:p-5">
           <AdviceTab farm={farm} />
         </TabsContent>
-        <TabsContent value="backtest">
+        <TabsContent value="backtest" className="rounded-3xl border border-tab-backtest/20 bg-tab-backtest-soft/25 p-4 sm:p-5">
           <BacktestTab farm={farm} />
         </TabsContent>
-        <TabsContent value="impact">
+        <TabsContent value="impact" className="rounded-3xl border border-tab-impact/20 bg-tab-impact-soft/25 p-4 sm:p-5">
           <ImpactTab farm={farm} />
         </TabsContent>
-        <TabsContent value="rotation">
+        <TabsContent value="rotation" className="rounded-3xl border border-tab-rotation/20 bg-tab-rotation-soft/25 p-4 sm:p-5">
           <RotationTab farm={farm} />
         </TabsContent>
-        <TabsContent value="fertilizer">
+        <TabsContent value="fertilizer" className="rounded-3xl border border-tab-fertilizer/20 bg-tab-fertilizer-soft/25 p-4 sm:p-5">
           <FertilizerTab farm={farm} />
         </TabsContent>
       </Tabs>
