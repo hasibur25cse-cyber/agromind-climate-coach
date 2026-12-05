@@ -196,13 +196,13 @@ export default function OfficerDashboardPage() {
             label: t('officer.farmerCount'),
             value: farmsQuery.data ? formatNumber(farmerCount, i18n.language) : '—',
             icon: Users,
-            tone: 'bg-accent-soft text-accent',
+            tone: 'bg-tab-rotation-soft text-tab-rotation',
           },
           {
             label: t('common.crop'),
             value: farms.length ? formatNumber(cropCount, i18n.language) : '—',
             icon: ClipboardList,
-            tone: 'bg-warning-soft text-warning',
+            tone: 'bg-tab-fertilizer-soft text-tab-fertilizer',
           },
           {
             label: t('officer.atRiskHigh'),
