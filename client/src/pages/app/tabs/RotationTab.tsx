@@ -386,7 +386,7 @@ function ScenarioLab({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <TrendingUp className="h-4 w-4 text-accent" aria-hidden="true" />
+          <TrendingUp className="h-4 w-4 text-tab-rotation" aria-hidden="true" />
           {t('rotation.scenario.title')}
         </CardTitle>
         <CardDescription>{t('rotation.scenario.hint')}</CardDescription>
