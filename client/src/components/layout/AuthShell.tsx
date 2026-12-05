@@ -48,11 +48,11 @@ export function AuthShell({
           </footer>
         </div>
 
-        <aside className="relative hidden overflow-hidden border-s border-border bg-sand/60 lg:flex lg:flex-col lg:justify-between">
+        <aside className="relative hidden overflow-hidden border-s border-primary bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between">
           <div className="hero-grid absolute inset-0" aria-hidden="true" />
           <svg
             viewBox="0 0 600 800"
-            className="absolute inset-0 h-full w-full text-primary/[0.08]"
+            className="absolute inset-0 h-full w-full text-primary-foreground/[0.08]"
             aria-hidden="true"
             preserveAspectRatio="xMidYMid slice"
           >
@@ -61,7 +61,7 @@ export function AuthShell({
                 <path key={index} d={`M-40 ${70 + index * 44}c90-30 150 12 236 0s142-40 230-12 132 2 214-18`} />
               ))}
             </g>
-            <g fill="none" stroke="hsl(var(--primary) / 0.16)" strokeWidth="1">
+            <g fill="none" stroke="hsl(var(--primary-foreground) / 0.16)" strokeWidth="1">
               <path d="M80 0v800M220 0v800M360 0v800M500 0v800" strokeDasharray="4 10" />
               <path d="M0 200h600M0 400h600M0 600h600" strokeDasharray="4 10" />
             </g>
@@ -71,8 +71,8 @@ export function AuthShell({
               <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
               {t('landing.hero.badgeTwo')}
             </div>
-            <h2 className="mt-5 max-w-md text-3xl leading-snug">{t('landing.hero.title')}</h2>
-            <p className="mt-4 max-w-md text-sm leading-7 text-muted-foreground">{t('landing.hero.subtitle')}</p>
+            <h2 className="mt-5 max-w-md text-3xl leading-snug text-primary-foreground">{t('landing.hero.title')}</h2>
+            <p className="mt-4 max-w-md text-sm leading-7 text-primary-foreground/75">{t('landing.hero.subtitle')}</p>
           </div>
           <div className="relative p-10 xl:p-14">
             <div className="space-y-3 rounded-2xl border border-border/80 bg-card/75 p-5 backdrop-blur">
@@ -92,7 +92,7 @@ export function AuthShell({
                 );
               })}
             </div>
-            <p className="mt-4 max-w-sm text-xs leading-6 text-muted-foreground">{t('landing.footer.dataNotice')}</p>
+            <p className="mt-4 max-w-sm text-xs leading-6 text-primary-foreground/60">{t('landing.footer.dataNotice')}</p>
           </div>
         </aside>
       </div>
