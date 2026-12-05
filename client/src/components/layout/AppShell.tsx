@@ -107,7 +107,7 @@ function Sidebar() {
 
   return (
     <aside className="fixed inset-y-0 start-0 z-30 hidden w-[var(--sidebar-width)] flex-col border-e border-border/80 bg-gradient-to-b from-card via-card to-paper shadow-[8px_0_32px_-28px_hsl(var(--shadow-color)/0.35)] lg:flex">
-      <div className="flex h-[4.75rem] items-center border-b border-border/70 px-5">
+      <div className="flex h-[4.75rem] items-center border-b border-primary/15 bg-primary-soft/40 px-5">
         <Logo to={user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app'} />
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label={t('nav.menu')}>
@@ -137,7 +137,7 @@ function Sidebar() {
         })}
       </nav>
       <div className="border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-gradient-to-br from-muted/70 to-card p-3 shadow-xs">
+        <div className="flex items-center gap-3 rounded-xl border border-primary/15 bg-gradient-to-br from-primary-soft/60 to-card p-3 shadow-xs">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/85 text-xs font-bold text-primary-foreground shadow-sm">
             {user ? initials(user.name) : <Sprout className="h-4 w-4" aria-hidden="true" />}
           </span>
