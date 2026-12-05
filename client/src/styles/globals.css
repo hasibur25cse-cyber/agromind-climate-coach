@@ -10,22 +10,22 @@
 
 @layer base {
   :root {
-    --background: 44 40% 97%;
+    --background: 138 38% 97.5%;
     --foreground: 158 30% 11%;
-    --card: 44 52% 99.5%;
+    --card: 140 45% 99.5%;
     --card-foreground: 158 30% 11%;
-    --popover: 44 52% 99.5%;
+    --popover: 140 45% 99.5%;
     --popover-foreground: 158 30% 11%;
-    --primary: 156 58% 18%;
-    --primary-foreground: 44 52% 98%;
-    --primary-soft: 151 36% 91%;
-    --secondary: 40 30% 89%;
+    --primary: 155 64% 11%;
+    --primary-foreground: 138 45% 97%;
+    --primary-soft: 148 45% 90%;
+    --secondary: 138 30% 88%;
     --secondary-foreground: 156 42% 16%;
-    --muted: 40 24% 92%;
+    --muted: 138 24% 91%;
     --muted-foreground: 156 12% 33%;
-    --accent: 196 78% 30%;
+    --accent: 148 65% 27%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 196 58% 92%;
+    --accent-soft: 142 52% 90%;
     --destructive: 5 68% 38%;
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 6 70% 94%;
@@ -33,21 +33,21 @@
     --warning-foreground: 40 48% 99%;
     --warning-soft: 38 92% 91%;
     --success: 154 55% 25%;
-    --success-foreground: 44 52% 98%;
+    --success-foreground: 138 45% 97%;
     --success-soft: 150 42% 90%;
-    --border: 40 20% 82%;
-    --input: 40 18% 76%;
-    --ring: 156 58% 25%;
+    --border: 140 20% 82%;
+    --input: 140 16% 75%;
+    --ring: 155 60% 20%;
     --radius: 1.125rem;
     --shadow-color: 158 30% 16%;
-    --sand: 40 44% 92%;
-    --sand-deep: 38 24% 81%;
+    --sand: 136 48% 93%;
+    --sand-deep: 138 26% 79%;
     --clay: 18 48% 38%;
     --clay-soft: 22 58% 93%;
-    --sky: 196 78% 30%;
-    --sky-soft: 196 58% 92%;
-    --paper: 44 55% 98.5%;
-    --line-strong: 40 18% 74%;
+    --sky: 148 65% 27%;
+    --sky-soft: 142 52% 90%;
+    --paper: 140 48% 98.5%;
+    --line-strong: 140 16% 73%;
 
     --risk-low: 154 55% 25%;
     --risk-low-soft: 150 42% 90%;
@@ -76,9 +76,9 @@
     --secondary-foreground: 44 30% 94%;
     --muted: 156 14% 16%;
     --muted-foreground: 44 14% 72%;
-    --accent: 196 74% 64%;
+    --accent: 148 55% 62%;
     --accent-foreground: 158 36% 8%;
-    --accent-soft: 196 32% 18%;
+    --accent-soft: 150 30% 17%;
     --destructive: 6 72% 64%;
     --destructive-foreground: 6 44% 8%;
     --destructive-soft: 6 32% 17%;
@@ -96,8 +96,8 @@
     --sand-deep: 156 14% 21%;
     --clay: 22 62% 68%;
     --clay-soft: 22 28% 18%;
-    --sky: 196 74% 64%;
-    --sky-soft: 196 32% 18%;
+    --sky: 148 55% 62%;
+    --sky-soft: 150 30% 17%;
     --paper: 158 18% 11%;
     --line-strong: 156 12% 30%;
 
@@ -136,8 +136,8 @@
     font-size: 1.0625rem;
     line-height: 1.75;
     background-image:
-      radial-gradient(ellipse 85% 60% at 8% -12%, hsl(43 72% 88% / 0.55), transparent 62%),
-      radial-gradient(ellipse 70% 55% at 96% -4%, hsl(196 62% 89% / 0.38), transparent 58%),
+      radial-gradient(ellipse 85% 60% at 8% -12%, hsl(138 55% 87% / 0.55), transparent 62%),
+      radial-gradient(ellipse 70% 55% at 96% -4%, hsl(148 55% 88% / 0.38), transparent 58%),
       radial-gradient(hsl(var(--shadow-color) / 0.028) 1px, transparent 1px),
       radial-gradient(hsl(var(--shadow-color) / 0.02) 1px, transparent 1px);
     background-size: auto, auto, 24px 24px, 24px 24px;
@@ -383,14 +383,14 @@
     background:
       radial-gradient(ellipse 48% 58% at 24% 30%, hsl(var(--primary) / 0.14), transparent 70%),
       radial-gradient(ellipse 46% 52% at 82% 18%, hsl(var(--accent) / 0.12), transparent 72%),
-      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(38 92% 62% / 0.14), transparent 74%);
+      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(88 58% 62% / 0.13), transparent 74%);
   }
 
   .dark .hero-aurora {
     background:
       radial-gradient(ellipse 48% 58% at 24% 30%, hsl(var(--primary) / 0.16), transparent 70%),
       radial-gradient(ellipse 46% 52% at 82% 18%, hsl(var(--accent) / 0.14), transparent 72%),
-      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(38 76% 52% / 0.1), transparent 74%);
+      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(88 45% 52% / 0.09), transparent 74%);
   }
 
   .number-tile {
