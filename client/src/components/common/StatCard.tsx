@@ -9,6 +9,13 @@ const tones = {
   warning: 'bg-warning-soft text-warning ring-warning/15',
   danger: 'bg-destructive-soft text-destructive ring-destructive/15',
   success: 'bg-success-soft text-success ring-success/15',
+  teal: 'bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/15',
+  lime: 'bg-tab-impact-soft text-tab-impact ring-tab-impact/15',
+  blue: 'bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/15',
+  amber: 'bg-tab-fertilizer-soft text-tab-fertilizer ring-tab-fertilizer/15',
+  clay: 'bg-clay-soft text-clay ring-clay/15',
+  water: 'bg-water-soft text-water ring-water/15',
+  risk: 'bg-tab-risk-soft text-tab-risk ring-tab-risk/15',
 };
 
 const rules = {
@@ -18,6 +25,13 @@ const rules = {
   warning: 'from-warning/60',
   danger: 'from-destructive/60',
   success: 'from-success/60',
+  teal: 'from-tab-backtest/60',
+  lime: 'from-tab-impact/60',
+  blue: 'from-tab-rotation/60',
+  amber: 'from-tab-fertilizer/60',
+  clay: 'from-clay/60',
+  water: 'from-water/60',
+  risk: 'from-tab-risk/60',
 };
 
 export function StatCard({
