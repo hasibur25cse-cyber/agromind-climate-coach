@@ -67,7 +67,7 @@ export function BacktestTab({ farm }: { farm: Farm }) {
   return (
     <div className="space-y-5">
       <div>
-        <h2 className="text-xl">{t('backtest.title')}</h2>
+        <h2 className="text-xl text-tab-backtest">{t('backtest.title')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('backtest.subtitle')}</p>
       </div>
 
@@ -78,7 +78,7 @@ export function BacktestTab({ farm }: { farm: Farm }) {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <CalendarRange className="h-4 w-4 text-accent" aria-hidden="true" />
+            <CalendarRange className="h-4 w-4 text-tab-backtest" aria-hidden="true" />
             {t('backtest.title')}
           </CardTitle>
           <CardDescription>{farm.name} · {farm.upazila}, {farm.district}</CardDescription>
