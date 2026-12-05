@@ -81,6 +81,8 @@ export default {
           unknown: 'hsl(var(--risk-unknown))',
           'unknown-soft': 'hsl(var(--risk-unknown-soft))',
         },
+        tab: { risk: 'hsl(var(--tab-risk))', 'risk-soft': 'hsl(var(--tab-risk-soft))', advice: 'hsl(var(--tab-advice))', 'advice-soft': 'hsl(var(--tab-advice-soft))', backtest: 'hsl(var(--tab-backtest))', 'backtest-soft': 'hsl(var(--tab-backtest-soft))', impact: 'hsl(var(--tab-impact))', 'impact-soft': 'hsl(var(--tab-impact-soft))', rotation: 'hsl(var(--tab-rotation))', 'rotation-soft': 'hsl(var(--tab-rotation-soft))', fertilizer: 'hsl(var(--tab-fertilizer))', 'fertilizer-soft': 'hsl(var(--tab-fertilizer-soft))' },
+        water: { DEFAULT: 'hsl(var(--water))', soft: 'hsl(var(--water-soft))' },
       },
       fontFamily: {
         sans: ['"Hind Siliguri"', '"Inter"', 'system-ui', 'sans-serif'],
