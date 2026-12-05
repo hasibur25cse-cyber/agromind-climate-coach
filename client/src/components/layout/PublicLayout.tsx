@@ -37,7 +37,7 @@ export function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink />
-      <header className="sticky top-0 z-40 border-b border-border/60 glass">
+      <header className="sticky top-0 z-40 border-b border-primary/20 glass">
         <div className="container flex h-[4.5rem] items-center justify-between gap-2 sm:gap-4">
           <Logo to="/" />
           <nav className="hidden items-center gap-1 lg:flex" aria-label={t('nav.menu')}>
@@ -137,7 +137,7 @@ export function PublicFooter() {
   const { t } = useTranslation();
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-12 border-t border-border bg-sand/50">
+    <footer className="mt-12 border-t-2 border-primary/25 bg-sand/50">
       <div className="container py-12">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-1">
