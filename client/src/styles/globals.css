@@ -57,6 +57,20 @@
     --risk-high-soft: 6 70% 93%;
     --risk-unknown: 210 10% 34%;
     --risk-unknown-soft: 210 16% 90%;
+  --tab-risk: 8 62% 38%;
+  --tab-risk-soft: 8 75% 89%;
+  --tab-advice: 147 75% 29%;
+  --tab-advice-soft: 143 62% 80%;
+  --tab-backtest: 174 55% 29%;
+  --tab-backtest-soft: 172 48% 84%;
+  --tab-impact: 88 52% 31%;
+  --tab-impact-soft: 86 55% 84%;
+  --tab-rotation: 200 68% 34%;
+  --tab-rotation-soft: 200 72% 87%;
+  --tab-fertilizer: 36 82% 34%;
+  --tab-fertilizer-soft: 38 90% 84%;
+  --water: 200 68% 34%;
+  --water-soft: 200 72% 87%;
 
     --nav-height: 4.25rem;
     --sidebar-width: 16.5rem;
@@ -109,6 +123,20 @@
     --risk-high-soft: 6 34% 16%;
     --risk-unknown: 210 14% 68%;
     --risk-unknown-soft: 210 16% 17%;
+  --tab-risk: 8 62% 62%;
+  --tab-risk-soft: 8 35% 17%;
+  --tab-advice: 147 55% 62%;
+  --tab-advice-soft: 148 30% 16%;
+  --tab-backtest: 174 50% 58%;
+  --tab-backtest-soft: 174 30% 16%;
+  --tab-impact: 88 48% 60%;
+  --tab-impact-soft: 88 28% 16%;
+  --tab-rotation: 200 70% 64%;
+  --tab-rotation-soft: 200 35% 17%;
+  --tab-fertilizer: 38 85% 62%;
+  --tab-fertilizer-soft: 36 32% 16%;
+  --water: 200 70% 64%;
+  --water-soft: 200 35% 17%;
   }
 
   * {
