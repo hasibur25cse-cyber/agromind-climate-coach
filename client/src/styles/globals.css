@@ -10,7 +10,7 @@
 
 @layer base {
   :root {
-    --background: 138 38% 97.5%;
+    --background: 138 45% 93%;
     --foreground: 158 30% 11%;
     --card: 140 45% 99.5%;
     --card-foreground: 158 30% 11%;
@@ -18,14 +18,14 @@
     --popover-foreground: 158 30% 11%;
     --primary: 155 64% 11%;
     --primary-foreground: 138 45% 97%;
-    --primary-soft: 148 45% 90%;
-    --secondary: 138 30% 88%;
+    --primary-soft: 146 55% 79%;
+    --secondary: 139 38% 78%;
     --secondary-foreground: 156 42% 16%;
-    --muted: 138 24% 91%;
+    --muted: 139 30% 84%;
     --muted-foreground: 156 12% 33%;
-    --accent: 148 65% 27%;
+    --accent: 147 75% 29%;
     --accent-foreground: 0 0% 100%;
-    --accent-soft: 142 52% 90%;
+    --accent-soft: 143 62% 79%;
     --destructive: 5 68% 38%;
     --destructive-foreground: 0 0% 100%;
     --destructive-soft: 6 70% 94%;
@@ -34,20 +34,20 @@
     --warning-soft: 38 92% 91%;
     --success: 154 55% 25%;
     --success-foreground: 138 45% 97%;
-    --success-soft: 150 42% 90%;
-    --border: 140 20% 82%;
-    --input: 140 16% 75%;
+    --success-soft: 148 50% 82%;
+    --border: 141 28% 66%;
+    --input: 141 22% 60%;
     --ring: 155 60% 20%;
     --radius: 1.125rem;
     --shadow-color: 158 30% 16%;
-    --sand: 136 48% 93%;
-    --sand-deep: 138 26% 79%;
+    --sand: 137 55% 83%;
+    --sand-deep: 139 35% 60%;
     --clay: 18 48% 38%;
     --clay-soft: 22 58% 93%;
-    --sky: 148 65% 27%;
-    --sky-soft: 142 52% 90%;
-    --paper: 140 48% 98.5%;
-    --line-strong: 140 16% 73%;
+    --sky: 147 75% 29%;
+    --sky-soft: 143 62% 79%;
+    --paper: 141 45% 96%;
+    --line-strong: 141 22% 58%;
 
     --risk-low: 154 55% 25%;
     --risk-low-soft: 150 42% 90%;
@@ -136,8 +136,8 @@
     font-size: 1.0625rem;
     line-height: 1.75;
     background-image:
-      radial-gradient(ellipse 85% 60% at 8% -12%, hsl(138 55% 87% / 0.55), transparent 62%),
-      radial-gradient(ellipse 70% 55% at 96% -4%, hsl(148 55% 88% / 0.38), transparent 58%),
+      radial-gradient(ellipse 85% 60% at 8% -12%, hsl(140 65% 78% / 0.75), transparent 62%),
+      radial-gradient(ellipse 70% 55% at 96% -4%, hsl(150 60% 76% / 0.55), transparent 58%),
       radial-gradient(hsl(var(--shadow-color) / 0.028) 1px, transparent 1px),
       radial-gradient(hsl(var(--shadow-color) / 0.02) 1px, transparent 1px);
     background-size: auto, auto, 24px 24px, 24px 24px;
@@ -381,9 +381,9 @@
 
   .hero-aurora {
     background:
-      radial-gradient(ellipse 48% 58% at 24% 30%, hsl(var(--primary) / 0.14), transparent 70%),
-      radial-gradient(ellipse 46% 52% at 82% 18%, hsl(var(--accent) / 0.12), transparent 72%),
-      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(88 58% 62% / 0.13), transparent 74%);
+      radial-gradient(ellipse 48% 58% at 24% 30%, hsl(var(--primary) / 0.28), transparent 70%),
+      radial-gradient(ellipse 46% 52% at 82% 18%, hsl(var(--accent) / 0.25), transparent 72%),
+      radial-gradient(ellipse 50% 46% at 68% 88%, hsl(88 65% 55% / 0.25), transparent 74%);
   }
 
   .dark .hero-aurora {
