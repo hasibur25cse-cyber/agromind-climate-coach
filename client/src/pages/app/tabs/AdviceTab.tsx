@@ -564,7 +564,7 @@ export function AdviceTab({ farm }: { farm: Farm }) {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl">{t('advice.title')}</h2>
+          <h2 className="text-xl text-tab-advice">{t('advice.title')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('advice.subtitle')}</p>
           <Link
             to="/about-ai"
