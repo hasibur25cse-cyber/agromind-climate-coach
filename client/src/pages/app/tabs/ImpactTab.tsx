@@ -58,7 +58,7 @@ export function ImpactTab({ farm }: { farm: Farm }) {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-xl">{t('impact.title')}</h2>
+          <h2 className="text-xl text-tab-impact">{t('impact.title')}</h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('impact.subtitle')}</p>
         </div>
         <Button variant="outline" size="sm" onClick={() => impactQuery.refetch()} loading={impactQuery.isFetching} loadingLabel={t('common.loading')}>
