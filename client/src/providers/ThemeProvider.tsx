@@ -37,10 +37,10 @@ function applyTheme(theme: Theme) {
   }
   const meta = document.querySelector('meta[name="theme-color"]:not([media])') as HTMLMetaElement | null;
   const themed = document.querySelectorAll('meta[name="theme-color"]');
-  if (meta) meta.content = theme === 'dark' ? '#0f1c17' : '#1b5738';
+  if (meta) meta.content = theme === 'dark' ? '#0f1c17' : '#0a2e1f';
   themed.forEach((node) => {
     const media = node.getAttribute('media');
-    if (media) node.setAttribute('content', theme === 'dark' ? '#0f1c17' : '#1b5738');
+    if (media) node.setAttribute('content', theme === 'dark' ? '#0f1c17' : '#0a2e1f');
   });
 }
 
