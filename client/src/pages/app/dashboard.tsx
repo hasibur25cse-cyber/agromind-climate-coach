@@ -116,9 +116,9 @@ export default function DashboardPage() {
         />
         <div className="mt-6 grid gap-4 sm:grid-cols-3">
           {[
-            { icon: MapPin, titleKey: 'landing.steps.oneTitle', bodyKey: 'landing.steps.oneBody' },
-            { icon: ClipboardList, titleKey: 'landing.steps.twoTitle', bodyKey: 'landing.steps.twoBody' },
-            { icon: ClipboardCheck, titleKey: 'landing.steps.threeTitle', bodyKey: 'landing.steps.threeBody' },
+            { icon: MapPin, titleKey: 'landing.steps.oneTitle', bodyKey: 'landing.steps.oneBody', tileClassName: 'bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/15' },
+            { icon: ClipboardList, titleKey: 'landing.steps.twoTitle', bodyKey: 'landing.steps.twoBody', tileClassName: 'bg-primary-soft text-primary ring-primary/15' },
+            { icon: ClipboardCheck, titleKey: 'landing.steps.threeTitle', bodyKey: 'landing.steps.threeBody', tileClassName: 'bg-tab-impact-soft text-tab-impact ring-tab-impact/15' },
           ].map((item) => {
             const Icon = item.icon;
             return (
@@ -362,9 +362,9 @@ export default function DashboardPage() {
         />
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {[
-            { icon: MapPin, titleKey: 'landing.steps.oneTitle', tileClassName: 'bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/15' },
-            { icon: ClipboardList, titleKey: 'landing.steps.twoTitle', tileClassName: 'bg-primary-soft text-primary ring-primary/15' },
-            { icon: ClipboardCheck, titleKey: 'landing.steps.threeTitle', tileClassName: 'bg-tab-impact-soft text-tab-impact ring-tab-impact/15' },
+            { icon: MapPin, titleKey: 'landing.steps.oneTitle' },
+            { icon: ClipboardList, titleKey: 'landing.steps.twoTitle' },
+            { icon: ClipboardCheck, titleKey: 'landing.steps.threeTitle' },
           ].map((item) => {
             const Icon = item.icon;
             return (
