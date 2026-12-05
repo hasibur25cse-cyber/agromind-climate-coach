@@ -162,7 +162,7 @@ export default function LandingPage() {
 
   return (
     <>
-      <section className="relative isolate overflow-hidden border-b border-border/50">
+      <section className="relative isolate overflow-hidden border-b border-border/50 bg-gradient-to-b from-primary-soft/60 via-background/40 to-sand/70">
         <div className="hero-aurora absolute inset-0 -z-10" aria-hidden="true" />
         <div className="hero-grid absolute inset-0 -z-10" aria-hidden="true" />
         <TopoLines className="-right-32 top-16 h-[520px] w-[720px]" />
@@ -234,7 +234,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="cv-auto border-y border-border bg-sand/45 py-14 sm:py-20">
+      <section className="cv-auto border-y border-border bg-sand py-14 sm:py-20">
         <div className="container">
           <Reveal>
             <SectionHeading
@@ -306,7 +306,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section className="cv-auto border-y border-border bg-card/60 py-16 sm:py-24">
+      <section className="cv-auto border-y border-border bg-primary-soft/60 py-16 sm:py-24">
         <div className="container">
           <Reveal>
             <SectionHeading
@@ -446,7 +446,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="for-officers" className="cv-auto scroll-mt-24 py-16 sm:py-24">
+      <section id="for-officers" className="cv-auto scroll-mt-24 bg-primary-soft/40 py-16 sm:py-24">
         <div className="container">
           <div className="grid items-center gap-12 lg:grid-cols-2">
             <Reveal>
@@ -547,7 +547,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <section id="faq" className="cv-auto scroll-mt-24 border-y border-border bg-sand/45 py-16 sm:py-24">
+      <section id="faq" className="cv-auto scroll-mt-24 border-y border-border bg-sand/70 py-16 sm:py-24">
         <div className="container">
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
             <Reveal>
