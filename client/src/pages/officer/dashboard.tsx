@@ -34,13 +34,16 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader, EmptyState, ErrorState, ActivationState, PageSkeleton } from '@/components/common/States';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import MapView, { type MapMarker } from '@/components/domain/MapView';
 import { useAreaRisk, useFarms, useFarmRisks } from '@/api/hooks';
 import { useDistricts } from '@/api/hooks';
+import { useOfficerFarmSummary } from '@/api/hooks';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { displayCrops } from '@/lib/crops';
 import { downloadCsv, formatDate, formatDateTime, formatNumber } from '@/lib/utils';
 import type { Farm } from '@/api/types';
 
@@ -58,6 +61,10 @@ export default function OfficerDashboardPage() {
   const districtsQuery = useDistricts();
   const areaRiskQuery = useAreaRisk(district || undefined);
   const farmRisksQuery = useFarmRisks(district || undefined);
+  const summaryQuery = useOfficerFarmSummary(selectedFarm?.id, Boolean(selectedFarm));
+  const summary = summaryQuery.data ?? null;
+  const drawerFarm = summary?.farm ?? selectedFarm;
+  const drawerCrops = drawerFarm ? displayCrops(drawerFarm) : [];
 
   const isOfficer = user?.role === 'officer';
   const districtList = districtsQuery.data?.districts ?? [];
@@ -504,7 +511,11 @@ export default function OfficerDashboardPage() {
                     </div>
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">{t('common.owner')}</dt>
-                      <dd className="max-w-[60%] break-all text-end font-mono text-xs">{selectedFarm.owner}</dd>
+                      <dd className="max-w-[60%] text-end font-semibold">{summary?.contactName ?? t('common.notAvailable')}</dd>
+                    </div>
+                    <div className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">{t('farm.owner.phone')}</dt>
+                    <dd className="max-w-[60%] text-end font-semibold">{summary?.contactPhone ?? t('common.notAvailable')}</dd>  
                     </div>
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">{t('common.createdAt')}</dt>
@@ -514,6 +525,34 @@ export default function OfficerDashboardPage() {
                 </div>
 
                 <div className="rounded-xl border border-border p-4">
+                  <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{t('officer.summaryCrops')}</p>
+                  <ul className="mt-2 space-y-2 text-sm">
+                    {drawerCrops.map((display) => (
+              <li key={display.id ?? display.entry.name} className="flex items-center justify-between gap-3">
+                <span className="font-semibold">{display.entry.name}</span>
+                <span className="text-end text-xs text-muted-foreground">
+                  {display.entry.stage ? t(`cropStage.${display.entry.stage}`) : t('common.notAvailable')}
+                  {display.entry.areaValue != null ? ` · ${formatNumber(display.entry.areaValue, i18n.language)} ${t(`units.${display.entry.areaUnit ?? 'decimal'}`)}` : null}
+                </span>
+              </li>
+          ))}
+                  </ul>
+                </div>
+                {drawerFarm?.cropHistory && drawerFarm?.cropHistory.length > 0 ? (
+              <CollapsibleSection title={t('farm.history.title')}>
+                <ul className="space-y-2 text-sm">
+                  {drawerFarm.cropHistory.map((archived, index) => (
+                <li key=`${archived.name}-${archived.year}-${index}`} className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{archived.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {t(`season.${archived.season}`)} · {archived.year}
+                  </span>
+                </li>
+            ))}
+              </ul>
+              </CollapsibleSection>
+          ) : null}
+              <div className="rounded-xl border border-border p-4">                    
                   <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">{t('officer.drawerRisk')}</p>
                   {riskByFarm.get(selectedFarm.id) ? (
                     <div className="mt-2 space-y-2">
