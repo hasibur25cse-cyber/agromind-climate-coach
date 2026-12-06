@@ -11,6 +11,7 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { EmptyState } from '@/components/common/States';
 import { RiskBadge, RiskTypeIcon } from '@/components/common/RiskBadge';
+import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
 
@@ -63,9 +64,15 @@ export function BacktestTab({ farm }: { farm: Farm }) {
   };
 
   const result = backtest.data;
+  const backtestSummary = backtest.isPending
+  ? t('summary.backtest.running')
+    : result
+  ? t('summary.backtest.result', { count: result.alertsCount, high: result.alerts.filter((alert) => alert.level === 'high').length })
+    : t('summary.backtest.empty');
 
   return (
     <div className="space-y-5">
+      <SummaryBanner tone="backtest">{backtestSummary}</SummaryBanner>
       <div>
         <h2 className="text-xl text-tab-backtest">{t('backtest.title')}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t('backtest.subtitle')}</p>
