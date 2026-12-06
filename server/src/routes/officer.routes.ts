@@ -9,6 +9,7 @@ import { roleGuard } from '../middleware/roleGuard.js';
 import { AppError } from '../middleware/AppError.js';
 import { RISK_TYPES } from '../risk/engine.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
+import { validateObjectId } from '../middleware/validateObjectId.js';
 
 const router = Router();
 
@@ -350,3 +351,59 @@ router.get(
 );
 
 export const officerRoutes = router;
+
+// Phase 2: one-glance farm summary for officers (owner contact, crops,
+// cultivation history and current risk) — same district/assignment scoping
+// as the other officer handlers.
+router.get(
+  '/farms/:farmId/summary',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  validateObjectId('farmId'),
+  async (req, res, next) => {
+    try {
+      const farm = await Farm.findById(req.params.farmId);
+      if (!farm) throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      const userId = req.user!.id;
+      if (
+        req.user!.role !== 'admin' &&
+        String(farm.assignedOfficer ?? '') !== userId &&
+        !districtsMatch(farm.district, req.user!.district)
+      ) {
+        throw new AppError('You do not have access to this farm', 403, 'FORBIDDEN');
+      }
+      const owner = await User.findById(farm.owner).select('name email phone district language');
+      const latest = await latestRisksForFarms([farm._id]);
+      const levels: Record<string, string> = {};
+      let highestRiskLevel: RiskLevel = 'unknown';
+      let evaluatedAt: Date | null = null;
+      for (const risk of latest) {
+        levels[risk.riskType] = risk.level;
+        if (LEVEL_RANK[risk.level] > LEVEL_RANK[highestRiskLevel]) highestRiskLevel = risk.level;
+        if (!evaluatedAt || risk.computedAt > evaluatedAt) evaluatedAt = risk.computedAt;
+      }
+      res.json({
+        success: true,
+        data: {
+          farm: farm.toJSON(),
+          owner: owner
+            ? {
+                name: owner.name,
+                email: owner.email,
+                phone: owner.phone,
+                district: owner.district,
+                language: owner.language,
+              }
+            : null,
+          contactName: farm.ownerName ?? owner?.name ?? null,
+          contactPhone: farm.ownerPhone ?? owner?.phone ?? null,
+          highestRiskLevel,
+          levels,
+          evaluatedAt,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
