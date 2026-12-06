@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RiskCards } from '@/components/domain/RiskCards';
 import { ErrorState } from '@/components/common/States';
 import { SourceCitation } from '@/components/common/SourceCitation';
+import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDate, formatDateTime } from '@/lib/utils';
 
@@ -128,9 +129,16 @@ export function RiskTab({ farm }: { farm: Farm }) {
       toast({ description: t('risk.refreshError'), variant: 'warning' });
     }
   };
+  const riskLevels = riskQuery.data?.risks.map((risk) => risk.level) ?? [];
+  const worstKnownLevel = (['high', 'moderate', 'low'] as const).find((level) => riskLevels.includes(level)) ?? null;
+  let riskSummary = t('summary.risk.unknown');
+  if (riskQuery.isPending) riskSummary = t('summary.risk.loading');
+  else if (!riskQuery.data) riskSummary = t('summary.risk.empty');
+  else if (worstKnownLevel) riskSummary = t(`summary.risk.${worstKnownLevel}`);
 
   return (
     <div className="space-y-5">
+      <SummaryBanner tone="risk">{riskSummary}</SummaryBanner>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl text-tab-risk">{t('risk.title')}</h2>
