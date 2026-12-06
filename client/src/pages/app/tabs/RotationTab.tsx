@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
-  Droplets,
   Leaf,
   Plus,
   RefreshCw,
