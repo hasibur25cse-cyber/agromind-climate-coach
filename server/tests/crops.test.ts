@@ -280,7 +280,7 @@ describe('Phase 2 crop entries, history, care log and officer summary', () => {
 
     const addRes = await request(app)
       .post(`/api/farms/${farmId}/crops/${riceCropId}/care-log`)
-      .set('Authorization', `Bearer ${farmerToken}` as any);
+      .set('Authorization', `Bearer ${farmerToken}`)
       .send({ type: 'fertilizer', date: '2026-02-01', note: 'Applied urea 5 kg' });
 
     expect(addRes.status).toBe(201);
