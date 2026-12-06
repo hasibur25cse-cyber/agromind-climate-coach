@@ -463,7 +463,7 @@
     "backHome": "Back to home"
   },
   "dashboard": {
-    "title": "Today's farm",
+    "title": "Today's Farming Activities",
     "greeting": "Welcome",
     "subtitle": "Today's weather and the steps that matter for your crop.",
     "farmSwitcher": "Switch farm",
@@ -500,6 +500,9 @@
     "viewAdvice": "View advice"
   },
   "wizard": {
+    "moreCropsTitle": "More crops (if any)",
+    "moreCropsHint": "Add any other crops on the same farm. You can also add them later from the farm page.",
+    "extraCropLabel": "Crop {{count}}",
     "title": "Add a new farm",
     "subtitle": "Four simple steps. You can go back and edit at any point.",
     "progress": "Step {{current}} of {{total}}",
@@ -577,6 +580,42 @@
     "areaRiskNote": "The map shows your selected location. Risk is computed after you save the farm."
   },
   "farm": {
+    "crops": {
+      "title": "Crops",
+      "add": "Add crop",
+      "addTitle": "Add a new crop",
+      "editTitle": "Edit crop",
+      "editorHint": "Crop name is required; the rest makes care tracking more accurate.",
+      "name": "Crop name",
+      "nameRequired": "Please enter a crop name",
+      "variety": "Variety",
+      "area": "Area",
+      "areaUnit": "Unit",
+      "stage": "Stage",
+      "expectedHarvest": "Expected harvest date",
+      "nextTaskType": "Next task",
+      "nextTaskDate": "Next task date",
+      "nextTaskNote": "Task note",
+      "archive": "End season",
+      "archiveTitle": "Harvested / season over?",
+      "archiveBody": "This crop will move from the active list into the cultivation history. It will not be deleted.",
+      "archived": "Crop moved to history",
+      "saved": "Saved",
+      "empty": "No crops added to this farm yet.",
+      "legacyBadge": "Legacy"
+    },
+    "owner": {
+      "name": "Owner name",
+      "phone": "Contact number",
+      "namePlaceholder": "e.g. Abdul Karim",
+      "phonePlaceholder": "01XXXXXXXXX",
+      "editTitle": "Edit owner details",
+      "hint": "Name and contact number of the farm owner or caretaker — officers can reach out when needed."
+    },
+    "history": {
+      "title": "Cultivation history",
+      "subtitle": "Previous seasons' crops"
+    },
     "title": "Farm details",
     "tabsLabel": "Farm sections",
     "tabRisk": "Risk",
@@ -991,6 +1030,7 @@
     }
   },
   "officer": {
+    "summaryCrops": "Crops",
     "title": "Extension officer dashboard",
     "subtitle": "Real farms, farmers and risk in your area.",
     "farmersTitle": "Farmers and farms",
@@ -1354,6 +1394,7 @@
     "admin": "Administrator"
   },
   "units": {
+    "bigha": "bigha",
     "celsius": "°C",
     "mm": "mm",
     "days": "days",
@@ -1608,5 +1649,93 @@
       "success": "Your message has been received — thank you.",
       "error": "Could not send, please try again"
     }
+  },
+  "cropTask": {
+    "irrigation": "irrigation",
+    "fertilizer": "fertilizer application",
+    "pesticide": "pesticide application",
+    "observation": "observation",
+    "other": "other task"
+  },
+  "careType": {
+    "fertilizer": "Fertilizer",
+    "irrigation": "Irrigation",
+    "pesticide": "Pesticide",
+    "observation": "Observation",
+    "other": "Other"
+  },
+  "season": {
+    "kharif1": "Kharif-1",
+    "kharif2": "Kharif-2",
+    "rabi": "Rabi"
+  },
+  "myCrops": {
+    "title": "My Crops",
+    "subtitle": "Current state of every crop across your farms at a glance",
+    "empty": "No crops added yet. Add crops from a farm's detail page.",
+    "nextTask": "Next: {{task}}",
+    "harvest": "Harvest",
+    "harvestIn": "in {{count}} days",
+    "inDays": "in {{count}} days",
+    "dueToday": "Today",
+    "overdueBy": "{{count}} days overdue",
+    "disclaimer": "This is an approximate estimate — not an actual forecast",
+    "legacyHint": "Open the farm page to add detailed care information"
+  },
+  "todayActivities": {
+    "title": "Today's Farming Activities",
+    "subtitle": "Care tasks due today or overdue",
+    "empty": "Nothing is due today.",
+    "today": "Today",
+    "overdue": "Overdue"
+  },
+  "cropDetail": {
+    "title": "Crop details",
+    "subtitle": "{{farm}} — crop care and risk",
+    "backToFarm": "Back to farm",
+    "notFoundTitle": "Crop not found",
+    "notFoundBody": "This crop may have been moved to history at season end, or the link is incorrect.",
+    "alertsTitle": "Smart alerts",
+    "alertsNone": "There are no active weather-risk alerts for this farm right now.",
+    "prep": {
+      "heat": "Prepare: keep irrigation ready and avoid working in the midday heat.",
+      "heavy_rain": "Prepare: keep drainage ready and hold off fertilizer for now.",
+      "drought": "Prepare: mulch to hold soil moisture and plan irrigation.",
+      "cold_wave": "Prepare: cover seedlings and adjust irrigation timing."
+    },
+    "diseaseTitle": "Disease & pest risk",
+    "disease": {
+      "heavyRain": "Heavy rain raises the risk of fungal disease. Act quickly if you see leaf spots or rot, and do not let water stand in the field.",
+      "heat": "Extreme heat can increase pest attacks. Inspect plants regularly and use approved pesticide only when needed.",
+      "drought": "Drought weakens plants and makes disease and pest attacks easier. Keep moisture in the soil and check weak plants separately.",
+      "coldWave": "Cold waves can damage seedlings and raise disease risk. Keep seedlings covered.",
+      "sensitiveStage": "The crop is at a sensitive stage — disease or pest damage now costs more. Inspect frequently.",
+      "low": "Disease and pest risk looks low for the current weather. Keep up regular observation anyway."
+    },
+    "recoTitle": "Next-care recommendation",
+    "reco": {
+      "taskOverdue": "{{task}} is {{count}} days overdue — do it today.",
+      "taskToday": "Today is the day for {{task}}.",
+      "taskSoon": "{{task}} is due in {{count}} days — get ready.",
+      "taskPlanned": "Next task: {{task}} ({{date}}).",
+      "noTask": "No next task is set yet. Add one from the crop editor on the farm page.",
+      "highRiskCaution": "{{risk}} risk is high right now — avoid fertilizer and pesticide until the weather settles."
+    },
+    "stageTip": {
+      "sowing": "After sowing, keep the soil moist and clear weeds.",
+      "vegetative": "During growth, watch irrigation and fertilizer timing.",
+      "flowering": "Water or nutrient shortage at flowering reduces yield — take extra care.",
+      "ripening": "At ripening, watch for pest attacks and storm rain.",
+      "harvest": "Harvest at the right time and dry the crop before storing."
+    },
+    "careTitle": "Care history",
+    "careType": "Care type",
+    "careDate": "Date",
+    "careNote": "Note",
+    "careNotePlaceholder": "e.g. Applied 10 kg urea",
+    "careAdd": "Add",
+    "careAdded": "Care entry added",
+    "careEmpty": "No care entries yet. Log fertilizer, irrigation or observations here as you do them.",
+    "careLoadError": "Could not load the care history."
   }
 }
