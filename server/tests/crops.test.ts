@@ -28,6 +28,7 @@ describe('Phase 2 crop entries, history, care log and officer summary', () => {
   const approvedOfficerUser = {
     id: '65f1a2b3c4d5e6f7a8b9c0e2',
     role: 'officer',
+    email: 'officer@agromind.local',
     district: 'Bogra',
     officerApproved: true,
     toJSON: () => ({ id: '65f1a2b3c4d5e6f7a8b9c0e2', role: 'officer', email: 'officer@agromind.local' }),
@@ -36,6 +37,7 @@ describe('Phase 2 crop entries, history, care log and officer summary', () => {
   const otherDistrictOfficerUser = {
     id: '65f1a2b3c4d5e6f7a8b9c0e5',
     role: 'officer',
+    email: 'dhaka-officer@agromind.local',
     district: 'Dhaka',
     officerApproved: true,
     toJSON: () => ({ id: '65f1a2b3c4d5e6f7a8b9c0e5', role: 'officer', email: 'dhaka-officer@agromind.local' }),
@@ -270,15 +272,15 @@ describe('Phase 2 crop entries, history, care log and officer summary', () => {
     vi.spyOn(CropCareLog, 'find').mockReturnValue({
       sort: () => ({ lean: () => Promise.resolve(careLogs.map((log) => ({ ...log }))) }),
     } as any);
-    vi.spyOn(CropCareLog, 'findOneAndDelete').mockImplementation(async (filter: any) => {
+    vi.spyOn(CropCareLog, 'findOneAndDelete').mockImplementation((async (filter: any) => {
       const index = careLogs.findIndex((log) => String(log._id) === String(filter._id));
       if (index === -1) return null;
       return careLogs.splice(index, 1)[0];
-    });
+    }) as any);
 
     const addRes = await request(app)
       .post(`/api/farms/${farmId}/crops/${riceCropId}/care-log`)
-      .set('Authorization', `Bearer ${farmerToken}`)
+      .set('Authorization', `Bearer ${farmerToken}` as any);
       .send({ type: 'fertilizer', date: '2026-02-01', note: 'Applied urea 5 kg' });
 
     expect(addRes.status).toBe(201);
