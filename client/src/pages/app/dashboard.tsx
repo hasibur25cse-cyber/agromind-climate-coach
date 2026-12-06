@@ -6,10 +6,12 @@ import {
   CalendarDays,
   ClipboardCheck,
   ClipboardList,
+  CloudSun,
   MapPin,
   PlusCircle,
   RefreshCw,
   Settings2,
+  ShieldAlert,
   Sparkles,
   Sprout,
 } from 'lucide-react';
@@ -29,6 +31,39 @@ import { daysSince, formatDate, formatDateTime, relativeTime } from '@/lib/utils
 import { getApiErrorMessage } from '@/lib/errors';
 import { cn } from '@/lib/utils';
 
+function BmdWarningBanner() {
+  const { t } = useTranslation();
+  const warning = t('dashboard.bmdWarning');
+  if (!warning) return null;
+  return <Alert variant="warning">{warning}</Alert>;
+}
+function QuickActions({ farmId }: { farmId?: string }) {
+  const { t } = useTranslation();
+  const cards = [
+    { icon: ShieldAlert, tone: 'border-tab-risk/25 bg-tab-risk-soft/40', tile: 'bg-tab-risk-soft text-tab-risk ring-tab-risk/15', label: t('dashboard.quick.risk'), to: farmId ? `/app/farms/${farmId}?tab=risk` : '/app/farms/new' },
+    { icon: ClipboardList, tone: 'border-tab-advice/25 bg-tab-advice-soft/40', tile: 'bg-tab-advice-soft text-tab-advice ring-tab-advice/15', label: t('dashboard.quick.actions'), to: farmId ? `/app/farms/${farmId}?tab=advice` : '/app/farms/new' },
+    { icon: CloudSun, tone: 'border-tab-rotation/25 bg-tab-rotation-soft/40', tile: 'bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/15', label: t('dashboard.quick.weather'), to: farmId ? `/app/farms/${farmId}?tab=risk` : '/app/farms/new' },
+];
+  return (
+    <section aria-label={t('dashboard.quick.label')}>
+      <h2 className="sr-only">{t('dashboard.quick.label')}</h2>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {cards.map((card) => (
+      <Link
+        key={card.label}
+        to={card.to}
+        className={cn('flex min-h-[5.5rem] items-center gap-3 rounded-2xl border p-4 shadow-xs transition hover:shadow-md', card.tone)}>
+        <span className={cn('icon-tile h-11 w-11', card.tile)}>
+          <card.icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <span className="text-lg font-bold">{card.label}</span>
+      </Link>
+      ))}
+        
+      </div>
+    </section>
+    );
+}
 export default function DashboardPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
@@ -101,6 +136,8 @@ export default function DashboardPage() {
           description={t('dashboard.subtitle')}
           eyebrow={user ? `${t('dashboard.greeting')}, ${user.name}` : undefined}
         />
+        <BmdWarningBanner />
+        <QuickActions />
         <EmptyState
           icon={Sprout}
           title={t('dashboard.noFarmTitle')}
@@ -159,6 +196,8 @@ export default function DashboardPage() {
           </>
         }
       />
+      <BmdWarningBanner />
+      <QuickActions farmId={selectedFarm?.id} />
 
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-sand/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
