@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Headphones,
   History,
-  MessageSquareQuote,
   Sparkles,
   Square,
   ThumbsDown,
