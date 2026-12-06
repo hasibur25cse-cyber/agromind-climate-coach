@@ -15,6 +15,7 @@ import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { healthRoutes } from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { farmRoutes } from './routes/farm.routes.js';
+import { cropCareRoutes } from './routes/cropCare.routes.js';
 import { riskRoutes } from './routes/risk.routes.js';
 import { adviceRoutes } from './routes/advice.routes.js';
 import { backtestRoutes } from './routes/backtest.routes.js';
@@ -128,6 +129,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Domain API Routes
   app.use('/api/auth', authRoutes);
   app.use('/api/farms', farmRoutes);
+  app.use('/api/farms', cropCareRoutes);
   app.use('/api/farms', riskRoutes);
 app.use('/api/farms', backtestRoutes);
   app.use('/api/farms', rotationRoutes);
