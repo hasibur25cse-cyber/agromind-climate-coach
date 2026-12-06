@@ -41,6 +41,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
+import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { ConfidenceBadge } from '@/components/common/RiskBadge';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDateTime, relativeTime } from '@/lib/utils';
@@ -559,9 +560,15 @@ export function AdviceTab({ farm }: { farm: Farm }) {
       setFeedbackError(getApiErrorMessage(error, t));
     }
   };
+  const adviceSummary = adviceQuery.isPending
+  ? t('summary.advice.loading')
+    : latest && latest.actions.length > 0
+  ? t('summary.advice.today', { count: latest.actions.length, first: latest.actions[0]?.text ?? '' })
+    : t('summary.advice.empty');
 
   return (
     <div className="space-y-5">
+      <SummaryBanner tone="advice">{adviceSummary}</SummaryBanner>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl text-tab-advice">{t('advice.title')}</h2>
