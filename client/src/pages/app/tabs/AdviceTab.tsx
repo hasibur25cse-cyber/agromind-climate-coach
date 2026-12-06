@@ -39,6 +39,7 @@ import { Textarea } from '@/components/ui/input';
 import { Alert } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
@@ -690,15 +691,11 @@ export function AdviceTab({ farm }: { farm: Farm }) {
                 <Alert variant="warning" className="mt-4" title={t('advice.lowConfidenceNote')} />
               ) : null}
 
-              <div className="mt-5 rounded-xl border border-border bg-muted/30 p-4">
-                <h3 className="flex items-center gap-2 text-sm font-semibold">
-                  <MessageSquareQuote className="h-4 w-4 text-accent" aria-hidden="true" />
-                  {t('advice.whyTitle')}
-                </h3>
+              <CollapsibleSection title={t('advice.whyTitle')}>
                 <p className="mt-2 text-sm leading-8 text-muted-foreground">
                   {latest.whyThisAdvice || t('advice.whyEmpty')}
                 </p>
-              </div>
+              </CollapsibleSection>
 
               {latest.escalatedToOfficer ? (
                 <p className="mt-4 text-xs text-muted-foreground">{t('advice.escalateNote')}</p>
