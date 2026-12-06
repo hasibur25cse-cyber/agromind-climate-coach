@@ -33,6 +33,14 @@ export function formatDate(
   }
 }
 
+export function daysUntil(dateLike?: string | Date | null): number | null {
+  if (!dateLike) return null;
+  const target = typeof dateLike === 'string' ? new Date(dateLike) : dateLike;
+  if (Number.isNaN(target.getTime())) return null;
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((startOfDay(target).getTime() - startOfDay(new Date()).getTime()) / 86400000);
+}
+
 export function formatDateTime(value: string | Date | null | undefined, language: string): string {
   return formatDate(value, language, {
     day: 'numeric',
