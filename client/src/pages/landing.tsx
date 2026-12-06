@@ -17,6 +17,7 @@ import {
   Handshake,
   Headset,
   History,
+  Landmark,
   Languages,
   Link2,
   MapPinned,
@@ -25,6 +26,7 @@ import {
   ShieldCheck,
   Sprout,
   Wheat,
+  WifiOff,
 } from 'lucide-react';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
@@ -158,6 +160,21 @@ export default function LandingPage() {
   const { t } = useTranslation();
   usePageTitle();
   const faqs = t('landing.faq.items', { returnObjects: true }) as { q: string; a: string }[];
+  const whyTable = t('landing.why.table', { returnObjects: true }) as {
+    topic: string;
+    google: string;
+    chatgpt: string;
+    agromind: string;
+  }[];
+  const whyCards = t('landing.why.cards', { returnObjects: true }) as { title: string; body: string }[];
+  const whyCardStyles = [
+    { icon: ClipboardList, classes: 'bg-tab-risk-soft text-tab-risk ring-tab-risk/15' },
+    { icon: Sprout, classes: 'bg-tab-advice-soft text-tab-advice ring-tab-advice/15' },
+    { icon: Languages, classes: 'bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/15' },
+    { icon: Landmark, classes: 'bg-tab-impact-soft text-tab-impact ring-tab-impact/15' },
+    { icon: WifiOff, classes: 'bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/15' },
+    { icon: BadgeCheck, classes: 'bg-tab-fertilizer-soft text-tab-fertilizer ring-tab-fertilizer/15' },
+    ];
 
 
   return (
@@ -543,6 +560,51 @@ export default function LandingPage() {
                 <p className="mt-3 text-2xs leading-5 text-muted-foreground">{t('common.demoLabel')} â€” {t('landing.preview.note')}</p>
               </Card>
             </Reveal>
+          </div>
+        </div>
+      </section>
+      <section id="why" className="cv-auto scroll-mt-24 py-16 sm:py-24">
+        <div className="container">
+          <Reveal>
+            <SectionHeading eyebrow={t('landing.why.eyebrow')} title={t('landing.why.title')} description={t('landing.why.intro')} />
+          </Reveal>
+          <div className="mt-9 overflow-x-auto">
+            <table className="w-full min-w-[680px] border-collapse text-sm">
+              <thead>
+                <tr>
+                  <th scope="col" className="border-b border-border px-4 py-3 text-left">{t('landing.why.colTopic')}</th>
+                  <th scope="col" className="border-b border-border px-4 py-3 text-left">{t('landing.why.colGoogle')}</th>
+                  <th scope="col" className="border-b border-border px-4 py-3 text-left">{t('landing.why.colChatgpt')}</th>
+                  <th scope="col" className="border-b border-border bg-primary-soft px-4 py-3 text-left font-semibold">{t('landing.why.colAgromind')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {whyTable.map((row) => (
+      <tr key={row.topic} className="border-b border-border">
+        <td className="px-4 py-3 align-top">{row.topic}</td>
+        <td className="px-4 py-3 align-top">{row.google}</td>
+        <td className="px-4 py-3 align-top">{row.chatgpt}</td>
+        <td className="bg-primary-soft px-4 py-3 align-top font-semibold">{row.agromind}</td>
+      </tr>
+  ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {whyCards.map((card, index) => {
+      const style = whyCardStyles[index]!;
+      const Icon = style.icon;
+      return (
+        <Reveal key={card.title} delay={index * 0.04}>
+          <Card className="premium-card-hover group h-full p-6">
+            <span className={cn('icon-tile h-11 w-11 ring-1', style.classes)}>
+              <Icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <h3 className="mt-4 text-base">{card.title}</h3>
+            <p className="mt-2 text-sm leading-7 text-muted-foreground">{card.body}</p>
+          </Card>
+        </Reveal>
+        );})}
           </div>
         </div>
       </section>
