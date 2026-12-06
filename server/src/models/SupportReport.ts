@@ -1,0 +1,50 @@
+import mongoose, { Document, Schema, Types } from 'mongoose';
+import { ISupportReport } from '@agromind/shared';
+
+export interface ISupportReportDocument extends Omit<ISupportReport, 'id' | '_id' | 'user'>, Document {
+  _id: Types.ObjectId;
+  user: Types.ObjectId;
+}
+
+const supportReportSchema = new Schema<ISupportReportDocument>(
+  {
+    user: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Reporting user reference is required'],
+      index: true,
+    },
+    category: {
+      type: String,
+      enum: ['app', 'advice', 'weather', 'other'],
+      required: [true, 'Report category is required'],
+    },
+    message: {
+      type: String,
+      required: [true, 'Report message is required'],
+      trim: true,
+      minlength: [1, 'Report message cannot be empty'],
+      maxlength: [2000, 'Report message cannot exceed 2000 characters'],
+    },
+    status: {
+      type: String,
+      enum: ['open'],
+      default: 'open',
+    },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret: any) {
+        ret.id = ret._id?.toString();
+        delete ret._id;
+        delete ret.__v;
+        return ret;
+      },
+    },
+  },
+);
+
+supportReportSchema.index({ user: 1, createdAt: -1 });
+
+export const SupportReport = mongoose.model<ISupportReportDocument>('SupportReport', supportReportSchema);
