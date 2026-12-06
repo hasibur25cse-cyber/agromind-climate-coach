@@ -45,6 +45,7 @@ import { BacktestTab } from './tabs/BacktestTab';
 import { ImpactTab } from './tabs/ImpactTab';
 import { RotationTab } from './tabs/RotationTab';
 import { FertilizerTab } from './tabs/FertilizerTab';
+import { FarmCropsSection } from './FarmCropsSection';
 
 const validTabs = ['risk', 'advice', 'backtest', 'impact', 'rotation', 'fertilizer'] as const;
 type FarmTab = (typeof validTabs)[number];
@@ -367,6 +368,7 @@ export default function FarmDetailPage() {
           <span className="text-muted-foreground">{farm.notes}</span>
         </div>
       ) : null}
+      <FarmCropsSection farm={farm} />
 
       <Tabs value={tab} onValueChange={onTabChange}>
         <TabsList aria-label={t('farm.tabsLabel')}>
