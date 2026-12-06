@@ -55,6 +55,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Alert } from '@/components/ui/alert';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { ErrorState, MotivatingEmpty, StatsSkeleton } from '@/components/common/States';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { RemoteSensingNote } from '@/components/domain/RemoteSensingNote';
@@ -238,8 +239,14 @@ function SuggestionCard({
 
       <div className="mt-3 space-y-2">
         {suggestion.evidence.map((card) => (
-          <EvidenceCard key={card.id} card={card} t={t} />
-        ))}
+        <CollapsibleSection
+            key={card.id}
+          title={t('rotation.evidenceTitle')}
+          className="mt-3 shadow-none"
+      >
+          <EvidenceCard key={card.id} card={card} t={t        } />
+        </CollapsibleSection>
+  ))}
       </div>
 
       {suggestion.dataGaps.length > 0 ? (
@@ -644,18 +651,9 @@ function EvaluationPanel({
 
       <ScenarioLab farmId={farmId} plan={plan} baseline={evaluation} language={language} t={t} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Droplets className="h-4 w-4 text-accent" aria-hidden="true" />
-            {t('rotation.waterBudget')}
-          </CardTitle>
-          <CardDescription>{t('rotation.waterBudgetHint')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <WaterBudgetTable evaluation={evaluation} language={language} t={t} />
-        </CardContent>
-      </Card>
+      <CollapsibleSection title={t('rotation.waterBudget')}>
+      <WaterBudgetTable evaluation={evaluation} language={language} t={t} />
+      </CollapsibleSection>
 
       <Card>
         <CardHeader>
@@ -733,52 +731,38 @@ function EvaluationPanel({
 
       <NdviChart evaluation={evaluation} language={language} t={t} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('rotation.evidenceTitle')}</CardTitle>
-          <CardDescription>{t('rotation.evidenceHint')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          {evaluation.evidenceCards.map((card) => (
-            <EvidenceCard key={card.id} card={card} t={t} />
-          ))}
-        </CardContent>
-      </Card>
+      <CollapsibleSection title={t('rotation.evidenceTitle')}>
+      {evaluation.evidenceCards.map((card) => (
+        <EvidenceCard key={card.id} card={card} t={t} />
+      ))}
+      </CollapsibleSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('rotation.dataGaps')}</CardTitle>
-          <CardDescription>{t('rotation.dataGapsHint')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <DataGapList gaps={evaluation.dataGaps} t={t} />
-        </CardContent>
-      </Card>
+      <CollapsibleSection
+          title={t('rotation.dataGaps')}
+        description={t('rotation.dataGapsHint')}
+    >
+      <DataGapList gaps={evaluation.dataGaps} t={t} />
+      </CollapsibleSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('rotation.sources')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1.5">
-          {evaluation.dataSources.map((source) => (
-            <div key={`${source.name}-${source.url ?? ''}`} className="text-xs text-muted-foreground">
-              {source.url ? (
-                <a
-                  href={source.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-semibold text-primary underline-offset-4 hover:underline"
-                >
-                  {source.name}
-                </a>
-              ) : (
-                <span className="font-semibold">{source.name}</span>
-              )}
-              {source.retrievedAt ? ` · ${formatDateTime(String(source.retrievedAt), language)}` : ''}
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+      <CollapsibleSection title={t('rotation.sources')}>
+      {evaluation.dataSources.map((source) => (
+        <div key={`${source.name}-${source.url ?? ''}`} className="text-xs text-muted-foreground">
+          {source.url ? (
+            <a
+              href={source.url}
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-primary underline-offset-4 hover:underline"
+            >
+              {source.name}
+            </a>
+          ) : (
+            <span className="font-semibold">{source.name}</span>
+          )}
+          {source.retrievedAt ? ` · ${formatDateTime(String(source.retrievedAt), language)}` : ''}
+        </div>
+      ))}
+      </CollapsibleSection>
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-muted-foreground">
