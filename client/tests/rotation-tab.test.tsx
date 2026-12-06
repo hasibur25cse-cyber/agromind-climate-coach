@@ -275,7 +275,8 @@ describe('Rotation tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'View evaluation' }));
 
     expect(await screen.findByText('Water budget')).toBeInTheDocument();
-    expect(screen.getByText('Kc values for Rice')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Evidence/ }));
+    expect(await screen.findByText('Kc values for Rice')).toBeInTheDocument();
     expect(screen.getAllByText('FAO-56 Table 12').length).toBeGreaterThan(0);
     expect(screen.getByText('Four-axis scorecard')).toBeInTheDocument();
     expect(screen.getByText('Water resilience')).toBeInTheDocument();
