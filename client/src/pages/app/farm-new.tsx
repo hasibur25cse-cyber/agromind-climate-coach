@@ -13,6 +13,7 @@ import {
   Loader2,
   LocateFixed,
   MapPin,
+  Plus,
   Save,
   Sprout,
 } from 'lucide-react';
@@ -28,7 +29,7 @@ import { useCreateFarm, useCropCatalog, useDistricts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn } from '@/lib/utils';
-import type { CreateFarmInput, CropStage, DistrictRef } from '@/api/types';
+import type { CreateFarmInput, CropAreaUnit, CropStage, CropTaskType, DistrictRef, FarmCropInput } from '@/api/types';
 
 const DEFAULT_CENTER: [number, number] = [23.8103, 90.4125];
 const BD_BOUNDS = { minLat: 20.4, maxLat: 26.8, minLng: 87.9, maxLng: 92.8 };
@@ -54,6 +55,13 @@ const wizardSchema = z.object({
   soilTestedAt: z.string(),
   waterSource: z.string(),
   notes: z.string(),
+  ownerName: z.string(),
+  ownerPhone: z.string(),
+  cropAreaValue: z.string(),
+  cropAreaUnit: z.string(),
+  cropExpectedHarvestDate: z.string(),
+  cropNextTaskType: z.string(),
+  cropNextTaskDate: z.string(),
   consent: z.boolean(),
 });
 
@@ -85,6 +93,18 @@ export default function NewFarmPage() {
   const [recenter, setRecenter] = useState<[number, number] | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
+  const [extraCrops, setExtraCrops] = useState<ExtraCropForm[]>([]);
+  const updateExtraCrop = (index: number, field: keyof ExtraCropForm, value: string) => {
+      setExtraCrops((current) =>
+          current.map((extra, i) => (i === index ? { ...extra, [field]: value } : extra)),
+                );
+  };
+  const addExtraCrop = () => {
+      setExtraCrops((current) => (current.length >= 10 ? current : [...current, EMPTY_EXTRA_CROP]));
+  };
+  const removeExtraCrop = (index: number) => {
+      setExtraCrops((current) => current.filter((_, i) => i !== index));
+  };
   const reverseController = useRef<AbortController | null>(null);
   usePageTitle(t('wizard.title'));
 
@@ -114,6 +134,13 @@ export default function NewFarmPage() {
             .refine((value) => value === '' || !Number.isNaN(new Date(value).getTime()), t('validation.date'))
             .refine((value) => value === '' || new Date(value) <= new Date(), t('backtest.dateFuture')),
           stage: z.union([z.literal(''), z.enum(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'])]),
+          ownerName: z.string().trim().max(100, t('validation.maxLength', { max: 100 })),
+          ownerPhone: z.string().trim().max(30, t('validation.maxLength', { max: 30 })),
+          cropAreaValue: z.string().trim().refine((value) => value === '' || (Number.isFinite(Number(value)) && Number(value) >= 0), t('validation.positiveNumber')),
+          cropAreaUnit: z.union([z.literal(''), z.enum(['decimal', 'bigha'])]),
+          cropExpectedHarvestDate: z.string().refine((value) => value === '' || !Number.isNaN(new Date(value).getTime()), t('validation.date')),
+          cropNextTaskType: z.union([z.literal(''), z.enum(['irrigation', 'fertilizer', 'pesticide', 'observation', 'other'])]),
+          cropNextTaskDate: z.string().refine((value) => value === '' || !Number.isNaN(new Date(value).getTime()), t('validation.date')),
           district: z.string().trim().min(1, t('wizard.locationRequired')),
           upazila: z.string().trim().min(1, t('wizard.locationRequired')),
           soilType: z.string().trim().max(80, t('validation.maxLength', { max: 80 })),
@@ -146,11 +173,18 @@ export default function NewFarmPage() {
     resolver: zodResolver(schema),
     defaultValues: {
       name: '',
+      ownerName: '',
+      ownerPhone: '',
       sizeInDecimal: '',
       cropName: '',
       variety: '',
       plantingDate: '',
       stage: '',
+      cropAreaValue: '',
+      cropAreaUnit: 'decimal',
+      cropExpectedHarvestDate: '',
+      cropNextTaskType: '',
+      cropNextTaskDate: '',
       district: '',
       upazila: '',
       soilType: '',
@@ -280,7 +314,7 @@ export default function NewFarmPage() {
       return validFields;
     }
     if (step === 1) {
-      return form.trigger(['cropName', 'variety', 'plantingDate', 'stage', 'sizeInDecimal']);
+      return form.trigger(['cropName', 'variety', 'plantingDate', 'stage', 'sizeInDecimal', 'cropAreaValue', 'cropAreaUnit', 'cropExpectedHarvestDate', 'cropNextTaskType', 'cropNextTaskDate']);
     }
     if (step === 2) {
       return form.trigger([
@@ -318,8 +352,22 @@ export default function NewFarmPage() {
       setStep(0);
       return;
     }
+
+      const primaryCrop = toCropInput({
+          name: values.cropName,
+        variety: values.variety,
+        areaValue: values.cropAreaValue,
+        areaUnit: values.cropAreaUnit,
+        plantingDate: values.plantingDate,
+        stage: values.stage,
+        expectedHarvestDate: values.cropExpectedHarvestDate,
+        nextTaskType: values.cropNextTaskType,
+        nextTaskDate: values.cropNextTaskDate,
+      });
     const payload: CreateFarmInput = {
       name: values.name.trim(),
+      ...(values.ownerName.trim() ? { ownerName: values.ownerName.trim() } : {}),
+      ...(values.ownerPhone.trim() ? { ownerPhone: values.ownerPhone.trim() } : {}),
       location: {
         type: 'Point',
         coordinates: [location.longitude, location.latitude],
@@ -332,6 +380,12 @@ export default function NewFarmPage() {
         ...(values.plantingDate ? { plantingDate: values.plantingDate } : {}),
         ...(values.stage ? { stage: values.stage as CropStage } : {}),
       },
+      crops: [
+          ...(primaryCrop ? [primaryCrop] : []),
+        ...extraCrops
+          .map(toCropInput)
+        .filter((entry): entry is FarmCropInput => entry !== null),
+],
       ...(values.sizeInDecimal ? { sizeInDecimal: Number(values.sizeInDecimal) } : {}),
       ...(values.soilType.trim() ? { soilType: values.soilType.trim() } : {}),
       ...(values.soilPh || values.soilOrganicMatter || values.soilNitrogen || values.soilPhosphorus || values.soilPotassium || values.soilTestedAt
@@ -491,6 +545,35 @@ export default function NewFarmPage() {
                     ) : (
                       <FieldHint>{t('wizard.farmNameHint')}</FieldHint>
                     )}
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="owner-name">{t('farm.owner.name')}</Label>
+                    <Input
+                        id="owner-name"
+                      className="mt-1.5"
+                      placeholder={t('farm.owner.name')}
+                      aria-invalid={Boolean(form.formState.errors.ownerName)}
+                      {...form.register('ownerName')}
+                  />
+                      {form.formState.errors.ownerName ? (
+                    <FieldError>{form.formState.errors.ownerName.message}</FieldError>
+                  ) : null}
+                    </div>
+                    <div>
+                      <Label htmlFor="owner-phone">{t('farm.owner.phone')}</Label>
+                      <Input
+                          id="owner-phone"
+                        type="tel"
+                        className="mt-1.5"
+                        placeholder={t('farm.owner.phone')}
+                        aria-invalid={Boolean(form.formState.errors.ownerPhone)}
+                        {...form.register('ownerPhone')}
+                    />
+                      {form.formState.errors.ownerPhone ? (
+                    <FieldError>{form.formState.errors.ownerPhone.message}</FieldError>
+              ) : null}
+                    </div>
                   </div>
 
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -677,8 +760,76 @@ export default function NewFarmPage() {
                       </Select>
                     </div>
                   </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="crop-area">{t('farm.crops.area')}</Label>
+                      <div className="mt-1.5 flex gap-2">
+                        <Input
+                            id="crop-area"
+                          type="number"
+                          inputMode="decimal"
+                          min="0"
+                          step="0.01"
+                          className="flex-1"
+                          aria-invalid={Boolean(form.formState.errors.cropAreaValue)}
+                          {...form.register('cropAreaValue')}
+                      />
+                      <Select id="crop-area-unit" className="w-32 shrink-0" {...form.register('cropAreaUnit')}>
+                        {(['decimal', 'bigha'] as CropAreaUnit[]).map((unit) => (
+                    <option key={unit} value={unit}>
+                      {t(`units.${unit}`)}
+                    </option>
+              ))}
+                      </Select>
+                      </div>
+                      {form.formState.errors.cropAreaValue ? (
+                    <FieldError>{form.formState.errors.cropAreaValue.message}</FieldError>
+              ) : null}
+                    </div>
+                    <div>
+                      <Label htmlFor="crop-harvest">{t('farm.crops.expectedHarvest')}</Label>
+                      <Input
+                          id="crop-harvest"
+                        type="date"
+                        className="mt-1.5"
+                        aria-invalid={Boolean(form.formState.errors.cropExpectedHarvestDate)}
+                        {...form.register('cropExpectedHarvestDate')}
+                    />
+                      {form.formState.errors.cropExpectedHarvestDate ? (
+                    <FieldError>{form.formState.errors.cropExpectedHarvestDate.message}</FieldError>
+              ) : null}
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <Label htmlFor="crop-next-task-type">{t('farm.crops.nextTaskType')}</Label>
+                      <Select id="crop-next-task-type" className="mt-1.5" {...form.register('cropNextTaskType')}>
+                          <option value="">{t('common.notAvailable')}</option>
+                        {(['irrigation', 'fertilizer', 'pesticide', 'observation', 'other'] as CropTaskType[]).map((task) => (
+                    <option key={task} value={task}>
+                      {t(`cropTask.${task}`)}
+                    </option>
+            ))}
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="crop-next-task-date">{t('farm.crops.nextTaskDate')}</Label>
+                      <Input
+                          id="crop-next-task-date"
+                        type="date"
+                        className="mt-1.5"
+                        aria-invalid={Boolean(form.formState.errors.cropNextTaskDate)}
+                        {...form.register('cropNextTaskDate')}
+                    />
+                      {form.formState.errors.cropNextTaskDate ? (
+                    <FieldError>{form.formState.errors.cropNextTaskDate.message}</FieldError>
+              ) : null}
+                    </div>
+                  </div>
+              
 
-                  <div className="max-w-xs">
+ 
+          <div className="max-w-xs">
                     <Label htmlFor="size">{t('wizard.sizeLabel')}</Label>
                     <Input
                       id="size"
@@ -693,6 +844,19 @@ export default function NewFarmPage() {
                     />
                     {form.formState.errors.sizeInDecimal ? (
                       <FieldError>{form.formState.errors.sizeInDecimal.message}</FieldError>
+                    ) : null}
+                  </div>
+                  <div className="rounded-xl border border-border/70 p-4">
+                    <h3 className="text-sm font-semibold">{t('wizard.moreCropsTitle')}</h3>
+                    <p className="mt-1 text-xs text-muted-foreground">{t('wizard.moreCropsHint')}</p>
+                    {extraCrops.map((extra, index) => (
+                    <ExtraCropFields key={index} index={index} value={extra} onChange={updateExtraCrop} onRemove={removeExtraCrop} />
+              ))}
+                    {extraCrops.length < 10 ? (
+                    <Button type="button" variant="outline" size="sm" className="mt-4" onClick={addExtraCrop}>
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                      {t('farm.crops.add')}
+                    </Button>
                     ) : null}
                   </div>
                 </div>
@@ -802,6 +966,8 @@ export default function NewFarmPage() {
                   <dl className="divide-y divide-border rounded-xl border border-border bg-muted/20 px-4">
                     {[
                       { label: t('wizard.farmNameLabel'), value: form.watch('name') },
+                  { label: t('farm.owner.name'), value: form.watch('ownerName') || t('common.notAvailable') },
+                  { label: t('farm.owner.phone'), value: form.watch('ownerPhone') || t('common.notAvailable') },
                       {
                         label: t('wizard.coordinatesLabel'),
                         value: location
@@ -814,7 +980,7 @@ export default function NewFarmPage() {
                       },
                       {
                         label: t('wizard.cropLabel'),
-                        value: [form.watch('cropName'), form.watch('variety')].filter(Boolean).join(' · '),
+                        value: [form.watch('cropName'), form.watch('variety'), ...extraCrops.map((extra) => extra.name)].filter(Boolean).join(' · '),
                       },
                       {
                         label: t('wizard.stageLabel'),
@@ -907,5 +1073,187 @@ export default function NewFarmPage() {
         </p>
       ) : null}
     </>
+  );
+}
+
+interface ExtraCropForm {
+  name: string;
+  variety: string;
+  areaValue: string;
+  areaUnit: string;
+  plantingDate: string;
+  stage: string;
+  expectedHarvestDate: string;
+  nextTaskType: string;
+  nextTaskDate: string;
+}
+
+const EMPTY_EXTRA_CROP: ExtraCropForm = {
+  name: '',
+  variety: '',
+  areaValue: '',
+  areaUnit: 'decimal',
+  plantingDate: '',
+  stage: '',
+  expectedHarvestDate: '',
+  nextTaskType: '',
+  nextTaskDate: '',
+};
+
+function toCropInput(entry: ExtraCropForm): FarmCropInput | null {
+  const name = entry.name.trim();
+  if (!name) return null;
+  const variety = entry.variety.trim();
+  return {
+    name,
+    ...(variety ? { variety } : {}),
+    ...(entry.areaValue ? { areaValue: Number(entry.areaValue) } : {}),
+    ...(entry.areaUnit ? { areaUnit: entry.areaUnit as CropAreaUnit } : {}),
+    ...(entry.plantingDate ? { plantingDate: entry.plantingDate } : {}),
+    ...(entry.stage ? { stage: entry.stage as CropStage } : {}),
+    ...(entry.expectedHarvestDate ? { expectedHarvestDate: entry.expectedHarvestDate } : {}),
+    ...(entry.nextTaskType && entry.nextTaskDate
+      ? { nextTask: { type: entry.nextTaskType as CropTaskType, date: entry.nextTaskDate } }
+      : {}),
+  };
+}
+
+function ExtraCropFields({
+  index,
+  value,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  value: ExtraCropForm;
+  onChange: (index: number, field: keyof ExtraCropForm, value: string) => void;
+  onRemove: (index: number) => void;
+}) {
+  const { t } = useTranslation();
+  const prefix = `extra-crop-${index}`;
+  return (
+    <div className="mt-4 space-y-4 rounded-xl border border-border/70 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">{t('wizard.extraCropLabel', { index: index + 1 })}</h4>
+        <Button type="button" variant="ghost" size="sm" onClick={() => onRemove(index)}>
+          {t('common.delete')}
+        </Button>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor={`${prefix}-name`}>{t('farm.crops.name')}</Label>
+          <Input
+            id={`${prefix}-name`}
+            className="mt-1.5"
+            value={value.name}
+            onChange={(event) => onChange(index, 'name', event.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-variety`}>{t('farm.crops.variety')}</Label>
+          <Input
+            id={`${prefix}-variety`}
+            className="mt-1.5"
+            value={value.variety}
+            onChange={(event) => onChange(index, 'variety', event.target.value)}
+          />
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor={`${prefix}-planting-date`}>{t('common.plantingDate')}</Label>
+          <Input
+            id={`${prefix}-planting-date`}
+            type="date"
+            className="mt-1.5"
+            value={value.plantingDate}
+            onChange={(event) => onChange(index, 'plantingDate', event.target.value)}
+          />
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-stage`}>{t('farm.crops.stage')}</Label>
+          <Select
+            id={`${prefix}-stage`}
+            className="mt-1.5"
+            value={value.stage}
+            onChange={(event) => onChange(index, 'stage', event.target.value)}
+          >
+            <option value="">{t('wizard.stageUnknown')}</option>
+            {(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'] as CropStage[]).map((stage) => (
+              <option key={stage} value={stage}>
+                {t(`cropStage.${stage}`)}
+              </option>
+            ))}
+          </Select>
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor={`${prefix}-area`}>{t('farm.crops.area')}</Label>
+          <div className="mt-1.5 flex gap-2">
+            <Input
+              id={`${prefix}-area`}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              className="flex-1"
+              value={value.areaValue}
+              onChange={(event) => onChange(index, 'areaValue', event.target.value)}
+            />
+            <Select
+              id={`${prefix}-area-unit`}
+              className="w-32 shrink-0"
+              value={value.areaUnit}
+              onChange={(event) => onChange(index, 'areaUnit', event.target.value)}
+            >
+              {(['decimal', 'bigha'] as CropAreaUnit[]).map((unit) => (
+                <option key={unit} value={unit}>
+                  {t(`units.${unit}`)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-harvest`}>{t('farm.crops.expectedHarvest')}</Label>
+          <Input
+            id={`${prefix}-harvest`}
+            type="date"
+            className="mt-1.5"
+            value={value.expectedHarvestDate}
+            onChange={(event) => onChange(index, 'expectedHarvestDate', event.target.value)}
+          />
+        </div>
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <Label htmlFor={`${prefix}-next-task-type`}>{t('farm.crops.nextTaskType')}</Label>
+          <Select
+            id={`${prefix}-next-task-type`}
+            className="mt-1.5"
+            value={value.nextTaskType}
+            onChange={(event) => onChange(index, 'nextTaskType', event.target.value)}
+          >
+            <option value="">{t('common.notAvailable')}</option>
+            {(['irrigation', 'fertilizer', 'pesticide', 'observation', 'other'] as CropTaskType[]).map((task) => (
+              <option key={task} value={task}>
+                {t(`cropTask.${task}`)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor={`${prefix}-next-task-date`}>{t('farm.crops.nextTaskDate')}</Label>
+          <Input
+            id={`${prefix}-next-task-date`}
+            type="date"
+            className="mt-1.5"
+            value={value.nextTaskDate}
+            onChange={(event) => onChange(index, 'nextTaskDate', event.target.value)}
+          />
+        </div>
+      </div>
+    </div>
   );
 }
