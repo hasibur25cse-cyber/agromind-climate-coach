@@ -55,12 +55,16 @@ export interface IFarm {
   id?: string;
   _id?: string;
   owner: string; // User ID
+  ownerName?: string;
+  ownerPhone?: string;
   name: string;
   location: GeoLocation;
   district: string;
   upazila: string;
   sizeInDecimal?: number;
   crop: ICrop;
+  crops?: IFarmCropEntry[];
+  cropHistory?: IArchivedCrop[];
   soilType?: string;
   soilTest?: ISoilTest;
   waterSource?: string;
@@ -187,6 +191,15 @@ export interface IFarmerNote {
   createdAt?: Date | string;
   updatedAt?: Date | string;
 }
+
+export type CropAreaUnit = 'decimal' | 'bigha';
+export type CropTaskType = 'irrigation' | 'fertilizer' | 'pesticide' | 'observation' | 'other';
+export type CropSeason = 'kharif1' | 'kharif2' | 'rabi';
+export type CareLogType = 'fertilizer' | 'irrigation' | 'pesticide' | 'observation' | 'other';
+export interface ICropNextTask { type: CropTaskType; date: string | Date; note?: string; }
+export interface IFarmCropEntry { id?: string; _id?: string; name: string; variety?: string; areaValue?: number; areaUnit?: CropAreaUnit; plantingDate?: string | Date; stage?: CropStage; expectedHarvestDate?: string | Date; nextTask?: ICropNextTask; }
+export interface IArchivedCrop { name: string; variety?: string; areaValue?: number; areaUnit?: CropAreaUnit; plantingDate?: string | Date; harvestDate: string | Date; season: CropSeason; year: number; }
+export interface ICropCareLog { id?: string; _id?: string; farm: string; cropId: string; cropName: string; author: string; type: CareLogType; date: string | Date; note?: string; createdAt?: Date | string; updatedAt?: Date | string; }
 
 export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other';
 
