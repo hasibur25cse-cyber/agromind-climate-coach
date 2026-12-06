@@ -6,6 +6,7 @@ import { AdviceRecord } from '../models/AdviceRecord.js';
 import { AdviceFeedback } from '../models/AdviceFeedback.js';
 import { BacktestRun } from '../models/BacktestRun.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { CropCareLog } from '../models/CropCareLog.js';
 import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
@@ -27,7 +28,24 @@ const soilTestSchema = z
   })
   .strict();
 
-const farmCreateSchema = z.object({
+const cropEntrySchema = z.object({
+  id: z.string().optional(),
+  _id: z.string().optional(),
+  name: z.string().trim().min(1).max(120),
+  variety: z.string().trim().max(120).optional(),
+  areaValue: z.number().min(0).optional(),
+  areaUnit: z.enum(['decimal', 'bigha']).optional(),
+  plantingDate: z.string().datetime().optional().or(z.string().date().optional()),
+  stage: z.enum(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'] as [CropStage, ...CropStage[]]).optional(),
+  expectedHarvestDate: z.string().datetime().optional().or(z.string().date().optional()),
+  nextTask: z.object({
+    type: z.enum(['irrigation', 'fertilizer', 'pesticide', 'observation', 'other']),
+    date: z.string().datetime().optional().or(z.string().date().optional()),
+    note: z.string().trim().max(500).optional(),
+  }).optional(),
+});
+
+  const farmCreateSchema = z.object({
   name: z.string().min(1, 'Farm name is required').max(120),
   location: z.object({
     type: z.literal('Point').default('Point'),
@@ -56,6 +74,9 @@ const farmCreateSchema = z.object({
   soilTest: soilTestSchema.optional(),
   waterSource: z.string().optional(),
   notes: z.string().max(1000).optional(),
+    ownerName: z.string().trim().max(100).optional(),
+    ownerPhone: z.string().trim().max(30).optional(),
+    crops: z.array(cropEntrySchema).max(50).optional(),
 });
 
 const farmUpdateSchema = farmCreateSchema.partial();
@@ -280,6 +301,7 @@ router.delete(
         AdviceFeedback.deleteMany({ adviceRecord: { $in: adviceIds } }),
         AdviceRecord.deleteMany({ farm: farm.id }),
         BacktestRun.deleteMany({ farm: farm.id }),
+        CropCareLog.deleteMany({ farm: farm.id}),
         Farm.findByIdAndDelete(farm.id),
       ]);
 
@@ -294,3 +316,62 @@ router.delete(
 );
 
 export const farmRoutes = router;
+
+
+// Phase 2: archive a crop entry into cultivation history at season end.
+router.post(
+  '/:id/crops/:cropId/archive',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validateObjectId('id'),
+  validateObjectId('cropId'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.id);
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+      const isOwner = farm.owner.toString() === req.user!.id;
+      const isAdmin = req.user!.role === 'admin';
+      if (!isOwner && !isAdmin) {
+        throw new AppError('Forbidden: only the farm owner or an administrator can archive this crop', 403, 'FORBIDDEN');
+      }
+      const entry = (farm.crops ?? []).find((crop) => crop._id?.toString() === req.params.cropId);
+      if (!entry) {
+        throw new AppError('Crop entry not found', 404, 'NOT_FOUND');
+      }
+      const planting = entry.plantingDate ? new Date(entry.plantingDate) : null;
+      const harvestDate = new Date();
+      const month = (planting ?? harvestDate).getMonth();
+      const season = month >= 2 && month <= 5 ? 'kharif1' : month >= 6 && month <= 9 ? 'kharif2' : 'rabi';
+      farm.crops = (farm.crops ?? []).filter((crop) => crop._id?.toString() !== req.params.cropId);
+      farm.cropHistory = [
+        ...(farm.cropHistory ?? []),
+        {
+          name: entry.name,
+          variety: entry.variety,
+          areaValue: entry.areaValue,
+          areaUnit: entry.areaUnit,
+          plantingDate: entry.plantingDate,
+          harvestDate,
+          season,
+          year: harvestDate.getFullYear(),
+        },
+      ];
+      await farm.save();
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'farm_crop_archive',
+        entity: 'farm',
+        entityId: farm.id,
+        meta: { cropId: req.params.cropId, cropName: entry.name, season },
+      });
+      res.status(200).json({
+        success: true,
+        data: farm.toJSON(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
