@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Alert } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ErrorState, MotivatingEmpty, StatsSkeleton } from '@/components/common/States';
+import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { formatDateTime, formatNumber } from '@/lib/utils';
 
 function eventKey(action: string): string {
@@ -34,10 +35,20 @@ export function ImpactTab({ farm }: { farm: Farm }) {
         data.feedbackRecordedCount > 0 ||
         data.recentAuditEvents.length > 0),
   );
+  const followedPercent =
+    totalFeedback > 0 ? Math.round(((data?.actionsFollowedSummary.yes ?? 0) / totalFeedback) * 100) : null;
+  let impactSummary = t('summary.impact.empty');
+  if (hasAny) {
+    impactSummary = t('summary.impact.result', { alerts: data?.totalAlertsSent ?? 0, advice: data?.adviceGivenCount ?? 0 });
+    if (followedPercent !== null) {
+      impactSummary += ' ' + t('summary.impact.followed', { percent: followedPercent });
+    }
+  }
 
   if (impactQuery.isPending) {
     return (
       <div className="space-y-4">
+        <SummaryBanner tone="impact">{t('summary.impact.loading')}</SummaryBanner>
         <StatsSkeleton cards={3} />
       </div>
     );
@@ -45,17 +56,21 @@ export function ImpactTab({ farm }: { farm: Farm }) {
 
   if (impactQuery.error) {
     return (
-      <ErrorState
-        error={impactQuery.error}
-        title={t('impact.activationTitle')}
-        description={t('impact.activationBody')}
-        onRetry={() => impactQuery.refetch()}
-      />
+      <div className="space-y-4">
+        <SummaryBanner tone="impact">{t('summary.impact.error')}</SummaryBanner>
+        <ErrorState
+          error={impactQuery.error}
+          title={t('impact.activationTitle')}
+          description={t('impact.activationBody')}
+          onRetry={() => impactQuery.refetch()}
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      <SummaryBanner tone="impact">{impactSummary}</SummaryBanner>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-xl text-tab-impact">{t('impact.title')}</h2>
