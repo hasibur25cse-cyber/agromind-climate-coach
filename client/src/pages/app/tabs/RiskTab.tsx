@@ -20,6 +20,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { RiskCards } from '@/components/domain/RiskCards';
 import { ErrorState } from '@/components/common/States';
 import { SourceCitation } from '@/components/common/SourceCitation';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDate, formatDateTime } from '@/lib/utils';
@@ -218,7 +219,9 @@ export function RiskTab({ farm }: { farm: Farm }) {
                           : t('risk.cacheMiss')}
                     </span>
                   </div>
-                  <SourceCitation sources={weatherSources} />
+                  <CollapsibleSection title={t('risk.sourcesTitle')}>
+                    <SourceCitation sources={weatherSources} />
+                  </CollapsibleSection>
                 </div>
               ) : null}
             </CardContent>
@@ -243,13 +246,9 @@ export function RiskTab({ farm }: { farm: Farm }) {
                 </span>
                 <span className="text-xs font-semibold">{riskQuery.data.risks[0]?.ruleVersion ?? '-'}</span>
               </div>
-              <div className="border-t border-border pt-3">
-                <p className="mb-2 inline-flex items-center gap-2 text-muted-foreground">
-                  <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                  {t('risk.sourcesTitle')}
-                </p>
+              <CollapsibleSection title={t('risk.sourcesTitle')}>
                 <SourceCitation sources={sources} />
-              </div>
+              </CollapsibleSection>
             </CardContent>
           </Card>
         </div>
