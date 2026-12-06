@@ -27,6 +27,8 @@ import type {
   AdvisorAskInput,
   AdvisorAskResult,
   CropCatalogEntry,
+  CropCareLog,
+  CropCareLogInput,
   LccReadingInput,
   LccReadingResult,
   Health,
@@ -36,6 +38,7 @@ import type {
   LoginInput,
   OfficerFarmer,
   OfficerNote,
+  OfficerFarmSummary,
   Paginated,
   RegisterInput,
   RiskSnapshot,
@@ -160,6 +163,14 @@ export const api = {
       apiRequest<FarmerNote>(`/farms/${id}/notes/${noteId}`, { method: 'PATCH', body: { body } }),
     deleteNote: (id: string, noteId: string) =>
       apiRequest<undefined>(`/farms/${id}/notes/${noteId}`, { method: 'DELETE' }),
+archiveCrop: (farmId: string, cropId: string) =>
+    apiRequest<Farm>(`/farms/${farmId}/crops/${cropId}/archive`, { method: 'POST' }),
+careLog: (farmId: string, cropId: string) =>
+    apiRequest<CropCareLog[]>(`/farms/${farmId}/crops/${cropId}/care-log`),
+addCareLog: (farmId: string, cropId: string, input: CropCareLogInput) =>
+    apiRequest<CropCareLog>(`/farms/${farmId}/crops/${cropId}/care-log`, { method: 'POST', body: input }),
+deleteCareLog: (farmId: string, cropId: string, logId: string) =>
+    apiRequest<undefined>(`/farms/${farmId}/crops/${cropId}/care-log/${logId}`, { method: 'DELETE' }),
   },
     support: {
     report: (input: SupportReportInput) =>
@@ -198,6 +209,7 @@ export const api = {
       const qs = search.toString();
       return apiRequest<FarmRisk[]>(`/officer/farm-risks${qs ? `?${qs}` : ''}`);
     },
+    farmSummary: (farmId: string) => apiRequest<OfficerFarmSummary>(`/officer/farms/${farmId}/summary`),
   },
   admin: {
     stats: () => apiRequest<AdminStats>('/admin/stats'),
