@@ -9,6 +9,7 @@ import { AdviceRecord } from '../src/models/AdviceRecord.js';
 import { AdviceFeedback } from '../src/models/AdviceFeedback.js';
 import { BacktestRun } from '../src/models/BacktestRun.js';
 import { AuditLog } from '../src/models/AuditLog.js';
+import { CropCareLog } from '../src/models/CropCareLog.js';
 import { env } from '../src/config/env.js';
 
 describe('Farm Management Endpoints (/api/farms)', () => {
@@ -542,6 +543,7 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       const deleteFeedbackSpy = vi.spyOn(AdviceFeedback, 'deleteMany').mockResolvedValueOnce({} as any);
       const deleteAdviceSpy = vi.spyOn(AdviceRecord, 'deleteMany').mockResolvedValueOnce({} as any);
       const deleteBacktestSpy = vi.spyOn(BacktestRun, 'deleteMany').mockResolvedValueOnce({} as any);
+      const deleteCareLogSpy = vi.spyOn(CropCareLog, 'deleteMany').mockResolvedValueOnce({} as any);
       const deleteFarmSpy = vi.spyOn(Farm, 'findByIdAndDelete').mockResolvedValueOnce({} as any);
 
       const res = await request(app)
@@ -557,6 +559,7 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       expect(deleteRiskSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
       expect(deleteAdviceSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
       expect(deleteBacktestSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
+      expect(deleteCareLogSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
       expect(deleteFarmSpy).toHaveBeenCalledWith(mockFarm.id);
     });
   });
