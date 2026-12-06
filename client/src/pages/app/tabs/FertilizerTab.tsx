@@ -37,6 +37,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input, Select } from '@/components/ui/input';
 import { ErrorState, StatsSkeleton } from '@/components/common/States';
+import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { formatDateTime } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
 import { useToast } from '@/providers/ToastProvider';
@@ -614,6 +615,13 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
 
   const products = useMemo(() => productsQuery.data?.products ?? [], [productsQuery.data]);
   const cropGuidance = productsQuery.data?.cropGuidance ?? [];
+  const firstGuidance = cropGuidance[0];
+  let fertilizerSummary = t('summary.fertilizer.empty');
+  if (result) {
+    fertilizerSummary = t('summary.fertilizer.result', { summary: t(`fertilizer.statusSummary.${result.status}`) });
+  } else if (firstGuidance) {
+    fertilizerSummary = t('summary.fertilizer.guidance', { title: language === 'bn' ? firstGuidance.titleBn : firstGuidance.titleEn });
+  }
 
   const toggleProduct = (productId: string) => {
     setResult(null);
@@ -669,21 +677,32 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
     }
   };
 
-  if (productsQuery.isPending) return <StatsSkeleton cards={3} />;
+  if (productsQuery.isPending) {
+    return (
+      <div className="space-y-4">
+        <SummaryBanner tone="fertilizer">{t('summary.fertilizer.loading')}</SummaryBanner>
+        <StatsSkeleton cards={3} />
+      </div>
+      );
+  }
 
   if (productsQuery.error) {
     return (
-      <ErrorState
-        error={productsQuery.error}
-        title={t('fertilizer.loadErrorTitle')}
-        description={t('fertilizer.loadErrorBody')}
-        onRetry={() => productsQuery.refetch()}
-      />
+      <div className="space-y-4">
+        <SummaryBanner tone="fertilizer">{t('summary.fertilizer.error')}</SummaryBanner>
+        <ErrorState
+          error={productsQuery.error}
+          title={t('fertilizer.loadErrorTitle')}
+          description={t('fertilizer.loadErrorBody')}
+          onRetry={() => productsQuery.refetch()}
+        />
+      </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      <SummaryBanner tone="fertilizer">{fertilizerSummary}</SummaryBanner>
       <Alert variant="warning" title={t('fertilizer.bannerTitle')}>
         <p className="font-semibold text-foreground">{t('fertilizer.bannerBn')}</p>
         <p className="mt-1">{t('fertilizer.bannerEn')}</p>
