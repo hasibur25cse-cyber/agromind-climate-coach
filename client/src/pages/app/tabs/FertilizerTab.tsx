@@ -36,6 +36,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input, Select } from '@/components/ui/input';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { ErrorState, StatsSkeleton } from '@/components/common/States';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { formatDateTime } from '@/lib/utils';
@@ -298,11 +299,7 @@ function ResultPanel({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">{t('fertilizer.sourcesTitle')}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1.5">
+      <CollapsibleSection title={t('fertilizer.sourcesTitle')}>
           {result.sources.map((source) => (
             <div key={source.id} className="text-xs text-muted-foreground">
               <a
@@ -316,8 +313,7 @@ function ResultPanel({
               <span className="ms-2">{source.publisher}</span>
             </div>
           ))}
-        </CardContent>
-      </Card>
+      </CollapsibleSection>
 
       <Alert variant="info" title={t('fertilizer.disclaimerTitle')}>
         {language === 'bn' ? result.disclaimer.bn : result.disclaimer.en}
