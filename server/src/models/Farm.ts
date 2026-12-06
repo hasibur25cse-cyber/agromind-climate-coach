@@ -1,11 +1,111 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
-import { IFarm, CropStage } from '@agromind/shared';
+import { IFarm, CropStage, CropAreaUnit, CropSeason, CropTaskType } from '@agromind/shared';
 
 export interface IFarmDocument extends Omit<IFarm, 'id' | '_id' | 'owner' | 'assignedOfficer'>, Document {
   _id: Types.ObjectId;
   owner: Types.ObjectId;
   assignedOfficer?: Types.ObjectId;
 }
+
+// Phase 2: the next care task planned for a crop entry.
+const cropNextTaskSchema = new Schema(
+  {
+    type: {
+      type: String,
+      enum: ['irrigation', 'fertilizer', 'pesticide', 'observation', 'other'] as CropTaskType[],
+      required: [true, 'Next task type is required'],
+    },
+    date: {
+      type: Date,
+      required: [true, 'Next task date is required'],
+    },
+    note: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+  },
+  { _id: false },
+);
+
+// Phase 2: one entry per crop grown on the farm (My Crops).
+const farmCropEntrySchema = new Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Crop name is required'],
+      trim: true,
+      maxlength: 120,
+    },
+    variety: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+    },
+    areaValue: {
+      type: Number,
+      min: [0, 'Area must be a positive number'],
+    },
+    areaUnit: {
+      type: String,
+      enum: ['decimal', 'bigha'] as CropAreaUnit[],
+      default: 'decimal',
+    },
+    plantingDate: {
+      type: Date,
+    },
+    stage: {
+      type: String,
+      enum: ['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'] as CropStage[],
+    },
+    expectedHarvestDate: {
+      type: Date,
+    },
+    nextTask: cropNextTaskSchema,
+  },
+);
+
+// Phase 2: crops moved to cultivation history at season end (archived, not deleted).
+const archivedCropSchema = new Schema(
+  {
+    name: {
+      type: String,
+      required: [true, 'Crop name is required'],
+      trim: true,
+      maxlength: 120,
+    },
+    variety: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+    },
+    areaValue: {
+      type: Number,
+      min: [0, 'Area must be a positive number'],
+    },
+    areaUnit: {
+      type: String,
+      enum: ['decimal', 'bigha'] as CropAreaUnit[],
+      default: 'decimal',
+    },
+    plantingDate: {
+      type: Date,
+    },
+    harvestDate: {
+      type: Date,
+      required: [true, 'Harvest date is required'],
+    },
+    season: {
+      type: String,
+      enum: ['kharif1', 'kharif2', 'rabi'] as CropSeason[],
+      required: [true, 'Season is required'],
+    },
+    year: {
+      type: Number,
+      required: [true, 'Year is required'],
+    },
+  },
+);
 
 const farmSchema = new Schema<IFarmDocument>(
   {
@@ -14,6 +114,16 @@ const farmSchema = new Schema<IFarmDocument>(
       ref: 'User',
       required: [true, 'Farm owner reference is required'],
       index: true,
+    },
+    ownerName: {
+      type: String,
+      trim: true,
+      maxlength: 100,
+    },
+    ownerPhone: {
+      type: String,
+      trim: true,
+      maxlength: 30,
     },
     name: {
       type: String,
@@ -79,6 +189,14 @@ const farmSchema = new Schema<IFarmDocument>(
         type: String,
         enum: ['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'] as CropStage[],
       },
+    },
+    crops: {
+      type: [farmCropEntrySchema],
+      default: [],
+    },
+    cropHistory: {
+      type: [archivedCropSchema],
+      default: [],
     },
     soilType: {
       type: String,
