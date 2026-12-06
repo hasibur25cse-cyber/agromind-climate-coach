@@ -19,8 +19,11 @@ import type {
   FarmWeather,
   FarmerNote,
   OfficerNote,
+  OfficerFarmSummary,
   AdvisorAskInput,
   CropCatalogEntry,
+  CropCareLog,
+  CropCareLogInput,
   FertilizerCompatibilityInput,
   FertilizerDoseResponse,
   FertilizerDoseSeason,
@@ -66,6 +69,8 @@ export const queryKeys = {
   officerFarmers: (page = 1, district?: string) => ['officer', 'farmers', page, district ?? ''] as const,
   areaRisk: (district?: string, upazila?: string) => ['officer', 'area-risk', district ?? '', upazila ?? ''] as const,
   farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
+  careLog: (farmId: string, cropId: string) => ['care-log', farmId, cropId] as const,
+  officerFarmSummary: (farmId: string) => ['officer', 'farm-summary', farmId] as const,
   knowledge: ['admin', 'knowledge'] as const,
   users: (page = 1, role?: string) => ['admin', 'users', page, role ?? 'all'] as const,
   adminStats: ['admin', 'stats'] as const,
@@ -499,5 +504,54 @@ export function useDeleteFarmerNote(farmId: string) {
 export function useSubmitSupportReport() {
   return useMutation({
     mutationFn: (input: SupportReportInput) => api.support.report(input),
+  });
+}
+
+export function useArchiveCrop(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (cropId: string) => api.farms.archiveCrop(farmId, cropId),
+    onSuccess: (data) => {
+      queryClient.setQueryData(queryKeys.farm(farmId), data);
+      queryClient.invalidateQueries({ queryKey: ['farms'] });
+    },
+  });
+}
+
+export function useCropCareLog(farmId: string | undefined, cropId: string | undefined) {
+  return useQuery<CropCareLog[]>({
+    queryKey: queryKeys.careLog(farmId ?? '', cropId ?? ''),
+    queryFn: () => api.farms.careLog(farmId!, cropId!),
+    enabled: Boolean(farmId && cropId),
+    ...queryDefaults,
+  });
+}
+
+export function useAddCropCareLog(farmId: string, cropId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CropCareLogInput) => api.farms.addCareLog(farmId, cropId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.careLog(farmId, cropId) });
+    },
+  });
+}
+
+export function useDeleteCropCareLog(farmId: string, cropId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (logId: string) => api.farms.deleteCareLog(farmId, cropId, logId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.careLog(farmId, cropId) });
+    },
+  });
+}
+
+export function useOfficerFarmSummary(farmId: string | undefined, enabled = true) {
+  return useQuery<OfficerFarmSummary>({
+    queryKey: queryKeys.officerFarmSummary(farmId ?? ''),
+    queryFn: () => api.officer.farmSummary(farmId!),
+    enabled: Boolean(farmId && enabled),
+    ...queryDefaults,
   });
 }
