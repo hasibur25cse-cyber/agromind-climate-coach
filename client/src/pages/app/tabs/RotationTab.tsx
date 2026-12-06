@@ -56,6 +56,7 @@ import { Alert } from '@/components/ui/alert';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ErrorState, MotivatingEmpty, StatsSkeleton } from '@/components/common/States';
+import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { RemoteSensingNote } from '@/components/domain/RemoteSensingNote';
 import { formatDateTime, formatNumber } from '@/lib/utils';
 import { useToast } from '@/providers/ToastProvider';
@@ -827,6 +828,14 @@ export function RotationTab({ farm }: { farm: Farm }) {
     selectedPlanId ?? undefined,
     Boolean(selectedPlanId),
   );
+  const suggestionCrop = suggestions?.baseline?.sequence[0]?.cropKey;
+  const planCrop = plansQuery.data?.[0]?.sequence[0]?.cropKey;
+  let rotationSummary = t('summary.rotation.empty');
+  if (suggestionCrop) {
+    rotationSummary = t('summary.rotation.suggestion', { crop: cropLabel(t, suggestionCrop) });
+  } else if (planCrop) {
+    rotationSummary = t('summary.rotation.plan', { crop: cropLabel(t, planCrop) });
+  }
 
   const handleSuggest = async () => {
     try {
@@ -931,6 +940,7 @@ export function RotationTab({ farm }: { farm: Farm }) {
   if (plansQuery.isPending) {
     return (
       <div className="space-y-4">
+        <SummaryBanner tone="rotation">{t('summary.rotation.loading')}</SummaryBanner>
         <StatsSkeleton cards={3} />
       </div>
     );
@@ -938,17 +948,21 @@ export function RotationTab({ farm }: { farm: Farm }) {
 
   if (plansQuery.error) {
     return (
-      <ErrorState
-        error={plansQuery.error}
-        title={t('rotation.loadErrorTitle')}
-        description={t('rotation.loadErrorBody')}
-        onRetry={() => plansQuery.refetch()}
-      />
+        <div className="space-y-4">
+          <SummaryBanner tone="rotation">{t('summary.rotation.error')}</SummaryBanner>
+        <ErrorState
+          error={plansQuery.error}
+          title={t('rotation.loadErrorTitle')}
+          description={t('rotation.loadErrorBody')}
+          onRetry={() => plansQuery.refetch()}
+        />
+        </div>
     );
   }
 
   return (
     <div className="space-y-5">
+      <SummaryBanner tone="rotation">{rotationSummary}</SummaryBanner>
       <Alert variant="warning" title={t('rotation.bannerTitle')}>
         <p className="font-semibold text-foreground">{t('rotation.bannerBn')}</p>
         <p className="mt-1">{t('rotation.bannerEn')}</p>
