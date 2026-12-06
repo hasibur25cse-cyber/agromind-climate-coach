@@ -46,6 +46,8 @@ import type {
   RotationSuggestResponse,
   SuggestRotationInput,
   SupportedLanguage,
+  SupportReport,
+  SupportReportInput,
   User,
 } from './types';
 
@@ -158,6 +160,10 @@ export const api = {
       apiRequest<FarmerNote>(`/farms/${id}/notes/${noteId}`, { method: 'PATCH', body: { body } }),
     deleteNote: (id: string, noteId: string) =>
       apiRequest<undefined>(`/farms/${id}/notes/${noteId}`, { method: 'DELETE' }),
+  },
+    support: {
+    report: (input: SupportReportInput) =>
+      apiRequest<SupportReport>('/support/reports', { method: 'POST', body: input }),
   },
   advisor: {
     ask: (input: AdvisorAskInput) =>
