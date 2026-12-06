@@ -17,6 +17,7 @@ const DashboardPage = lazy(() => import('@/pages/app/dashboard'));
 const NewFarmPage = lazy(() => import('@/pages/app/farm-new'));
 const FarmDetailPage = lazy(() => import('@/pages/app/farm-detail'));
 const SettingsPage = lazy(() => import('@/pages/app/settings'));
+const HelpPage = lazy(() => import('@/pages/app/help'));
 const OfficerDashboardPage = lazy(() => import('@/pages/officer/dashboard'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard'));
 const AdminKnowledgePage = lazy(() => import('@/pages/admin/knowledge'));
@@ -86,6 +87,7 @@ function AppRoutes() {
             <Route path="app/farms/new" element={<NewFarmPage />} />
             <Route path="app/farms/:farmId" element={<FarmDetailPage />} />
             <Route path="app/settings" element={<SettingsPage />} />
+            <Route path="app/help" element={<HelpPage />} />
             <Route element={<RequireRole roles={['officer', 'admin']} />}>
               <Route path="officer" element={<OfficerDashboardPage />} />
             </Route>
