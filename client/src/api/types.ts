@@ -101,12 +101,16 @@ export interface SoilTest {
 export interface Farm {
   id: string;
   owner: string;
+  ownerName?: string;
+  ownerPhone?: string;
   name: string;
   location: GeoPoint;
   district: string;
   upazila: string;
   sizeInDecimal?: number | null;
   crop: Crop;
+  crops?: FarmCropEntry[];
+  cropHistory?: ArchivedCrop[];
   soilType: string | null;
   soilTest?: SoilTest | null;
   waterSource: string | null;
@@ -128,6 +132,9 @@ export interface CreateFarmInput {
     plantingDate?: string;
     stage?: CropStage;
   };
+  crops?: FarmCropInput[];
+  ownerName?: string;
+  ownerPhone?: string;
   soilType?: string;
   soilTest?: SoilTest;
   waterSource?: string;
@@ -988,4 +995,80 @@ export interface CropCatalogEntry {
   kcEnd?: number;
   rotationAvailable: boolean;
   fertilizerDoseAvailable: boolean;
+}
+
+export type CropAreaUnit = 'decimal' | 'bigha';
+
+export type CropTaskType = 'irrigation' | 'fertilizer' | 'pesticide' | 'observation' | 'other';
+
+export type CropSeason = 'kharif1' | 'kharif2' | 'rabi';
+
+export type CareLogType = 'fertilizer' | 'irrigation' | 'pesticide' | 'observation' | 'other';
+
+export interface CropNextTask {
+  type: CropTaskType;
+  date: string;
+  note?: string;
+}
+
+export interface FarmCropEntry {
+  id?: string;
+  _id?: string;
+  name: string;
+  variety?: string;
+  areaValue?: number;
+  areaUnit?: CropAreaUnit;
+  plantingDate?: string;
+  stage?: CropStage;
+  expectedHarvestDate?: string;
+  nextTask?: CropNextTask;
+}
+
+export interface ArchivedCrop {
+  name: string;
+  variety?: string;
+  areaValue?: number;
+  areaUnit?: CropAreaUnit;
+  plantingDate?: string;
+  harvestDate: string;
+  season: CropSeason;
+  year: number;
+}
+
+export interface CropCareLog {
+  id?: string;
+  _id?: string;
+  farm: string;
+  cropId: string;
+  cropName: string;
+  author: string;
+  type: CareLogType;
+  date: string;
+  note?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CropCareLogInput {
+  type: CareLogType;
+  date?: string;
+  note?: string;
+}
+
+export type FarmCropInput = FarmCropEntry;
+
+export interface OfficerFarmSummary {
+  farm: Farm;
+  owner: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    district?: string;
+    language?: string;
+  };
+  contactName?: string;
+  contactPhone?: string;
+  highestRiskLevel?: string | null;
+  levels?: Record<string, string>;
+  evaluatedAt?: string | null;
 }
