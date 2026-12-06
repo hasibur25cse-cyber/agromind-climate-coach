@@ -36,6 +36,7 @@ import type {
   RotationPlan,
   RotationScenarioInput,
   SuggestRotationInput,
+    SupportReportInput,
   SupportedLanguage,
   CreateRotationPlanInput,
   LccReadingInput,
@@ -491,5 +492,12 @@ export function useDeleteFarmerNote(farmId: string) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.farmerNotes(farmId) });
     },
+  });
+}
+
+
+export function useSubmitSupportReport() {
+  return useMutation({
+    mutationFn: (input: SupportReportInput) => api.support.report(input),
   });
 }
