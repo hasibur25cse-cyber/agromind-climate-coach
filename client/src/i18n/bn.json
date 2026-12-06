@@ -1653,7 +1653,7 @@
   "cropTask": {
     "irrigation": "সেচ",
     "fertilizer": "সার দেওয়া",
-    "pesticide": "কীটনাশক প্রযোগ",
+    "pesticide": "কীটনাশক প্রয়োগ",
     "observation": "পর্যবেক্ষণ",
     "other": "অন্যান্য কাজ"
   },
