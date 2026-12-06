@@ -228,6 +228,23 @@ export interface FarmerNote {
   updatedAt: string;
 }
 
+export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other';
+
+export interface SupportReportInput {
+  category: SupportReportCategory;
+  message: string;
+}
+
+export interface SupportReport {
+  id: string;
+  user: string;
+  category: SupportReportCategory;
+  message: string;
+  status: 'open';
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface BacktestAlert {
   date: string;
   riskType: RiskType;
