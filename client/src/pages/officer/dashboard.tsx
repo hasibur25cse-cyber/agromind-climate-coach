@@ -542,7 +542,7 @@ export default function OfficerDashboardPage() {
               <CollapsibleSection title={t('farm.history.title')}>
                 <ul className="space-y-2 text-sm">
                   {drawerFarm.cropHistory.map((archived, index) => (
-                <li key=`${archived.name}-${archived.year}-${index}`} className="flex items-center justify-between gap-3">
+                <li key={`${archived.name}-${archived.year}-${index}`} className="flex items-center justify-between gap-3">
                   <span className="font-semibold">{archived.name}</span>
                   <span className="text-xs text-muted-foreground">
                     {t(`season.${archived.season}`)} · {archived.year}
