@@ -102,6 +102,7 @@
     "farms": "My farms",
     "newFarm": "New farm",
     "settings": "Settings",
+    "help": "Help",
     "officer": "Officer portal",
     "knowledge": "Knowledge base",
     "users": "Users",
@@ -235,7 +236,80 @@
       "partnerTitle": "For partners",
       "partnerBody": "Research institutions, NGOs and extension departments can contribute through verified knowledge sources and clean data exports."
     },
-    "faq": {
+      "why": {
+        "eyebrow": "Why AgroMind?",
+        "title": "Why this, when Google/ChatGPT exist?",
+        "intro": "Everyone tells you the weather. AgroMind tells you — on your land, for your crop, what to do today.",
+      "colTopic": "Topic",
+        "colGoogle": "Google",
+        "colChatgpt": "ChatGPT / Gemini",
+        "colAgromind": "AgroMind",
+        "table": [
+          {
+            "topic": "Weather",
+            "google": "Only says \"it may rain\"",
+            "chatgpt": "Gives general information",
+            "agromind": "Says \"don't apply fertiliser tomorrow, the rain will wash it away — apply it the morning after tomorrow instead\""
+                },
+          {
+            "topic": "Your land",
+            "google": "Doesn't know it",
+            "chatgpt": "Doesn't know it",
+            "agromind": "Land size, soil and crop — all saved, and advice is based on them"
+          },
+          {
+            "topic": "Language",
+            "google": "English / complicated",
+            "chatgpt": "English / complicated",
+            "agromind": "Simple Bangla, big buttons, 1–2 clicks"
+          },
+          {
+            "topic": "Local contact",
+            "google": "None",
+            "chatgpt": "None",
+            "agromind": "Your local agriculture officer + Meteorological Department warnings"
+          },
+          {
+            "topic": "Offline",
+            "google": "Doesn't work",
+            "chatgpt": "Doesn't work",
+            "agromind": "Your last advice can be seen without the internet"
+          },
+          {
+            "topic": "Proof",
+            "google": "None",
+            "chatgpt": "None",
+            "agromind": "Back-test: see what would have happened last season if you had followed the advice"
+          }
+                  ],
+        "cards": [
+          {
+            "title": "Decisions, not just weather",
+            "body": "Not weather news — what to do for your crop."
+          },
+          {
+            "title": "Knows your farm",
+            "body": "Risk scores and fertiliser rates based on your land, soil and crop."
+          },
+          {
+            "title": "Simple Bangla",
+            "body": "No confusing information — answers in 1–2 clicks."
+          },
+          {
+            "title": "Matches official information",
+            "body": "Meteorological Department warnings and your upazila officer's contact."
+          },
+          {
+            "title": "Works offline too",
+            "body": "Your last advice is close at hand in remote areas."
+          },
+          {
+            "title": "With proof",
+            "body": "See last season's results in the back-test."
+          }
+        ]
+      },
+              "faq": {
       "title": "Common questions",
       "subtitle": "The things you want to know, first.",
       "items": [
@@ -393,6 +467,13 @@
     "greeting": "Welcome",
     "subtitle": "Today's weather and the steps that matter for your crop.",
     "farmSwitcher": "Switch farm",
+    "bmdWarning": "",
+    "quick": {
+      "label": "Quick actions",
+      "risk": "Today's risk",
+      "actions": "What to do",
+      "weather": "Weather"
+    },
     "noFarmTitle": "No farm added yet",
     "noFarmBody": "Add your first farm and we can show risk and actions for your area.",
     "addFarm": "Add your first farm",
@@ -1419,5 +1500,113 @@
     "title": "Satellite view vs. ground truth",
     "body": "MODIS NDVI is a 250 m pixel average, not a field-level measurement. It can show vegetation vigour but cannot measure yield, soil nitrogen, or the colour of a single leaf.",
     "groundTruth": "Use the LCC card and a soil test for ground-level decisions; satellite data cannot replace them."
+  },
+  "summary": {
+    "risk": {
+      "low": "Risk is low today — irrigate with confidence",
+      "moderate": "Risk is moderate today — stay alert",
+      "high": "Risk is high today — hold off on fertiliser and irrigation",
+      "unknown": "Today's risk has not been confirmed yet",
+      "loading": "Fetching risk information…",
+      "empty": "No risk information yet"
+    },
+    "advice": {
+      "today": "Today's tasks: {{count}} — first: {{first}}",
+      "empty": "No tasks have been created for today yet",
+      "loading": "Fetching advice…"
+    },
+    "backtest": {
+      "result": "In this period there were {{count}} alerts in total — {{high}} of them high risk",
+      "empty": "Run a back-test to see last season's results here",
+      "running": "Back-test running…"
+    },
+    "impact": {
+      "result": "{{alerts}} alerts and {{advice}} pieces of advice have been given so far",
+      "followed": "{{percent}}% of the advice given was fully followed.",
+      "empty": "No impact information yet",
+      "loading": "Fetching impact information…",
+      "error": "Could not fetch impact information"
+    },
+    "rotation": {
+      "suggestion": "Planting {{crop}} on this land next season would be good for the soil",
+      "plan": "In your saved rotation plan the next crop is {{crop}}",
+      "empty": "No rotation advice yet",
+      "loading": "Fetching rotation information…",
+      "error": "Could not fetch rotation information"
+    },
+    "fertilizer": {
+      "guidance": "Today's fertiliser guidance: {{title}}",
+      "result": "Fertiliser check result: {{summary}}",
+      "empty": "No fertiliser guidance yet",
+      "loading": "Fetching fertiliser information…",
+      "error": "Could not fetch fertiliser information"
+    }
+  },
+  "help": {
+    "title": "Help",
+    "subtitle": "How to use the app, answers to common questions, and a place to report problems",
+    "howto": {
+      "title": "How to use",
+      "addFarmTitle": "Adding a farm",
+      "addFarmSteps": [
+        "Tap 'Add farm' on the dashboard",
+        "Enter the land size, crop and soil type",
+        "Tap 'Save' and the farm is created — just 2 minutes' work"
+      ],
+      "todayTitle": "Seeing today's tasks",
+      "todaySteps": [
+        "Once you log in you will see your farm on the dashboard",
+        "Tap the large 'What to do' button above",
+        "You will find today's tasks on one page"
+      ]
+    },
+    "faq": {
+      "title": "Common questions",
+      "items": [
+        {
+          "q": "How do I add a farm?",
+          "a": "On the dashboard, tap \"Add farm\" → enter the land size, crop and soil type → save. Just 2 minutes' work."
+        },
+        {
+          "q": "Where do I see today's tasks?",
+          "a": "Once you log in, tap the first large 'What to do' button on the dashboard — today's tasks in 1 click."
+        },
+        {
+          "q": "Risk is 'high' — what should I do?",
+          "a": "High/red means stop fertiliser and irrigation today, and follow the tasks written in the advice tab."
+        },
+        {
+          "q": "Where do I report a problem?",
+          "a": "Write in the 'Report a problem' form at the bottom of this page — our team will look into it."
+        },
+        {
+          "q": "Does the app work without internet?",
+          "a": "You can see your last advice and weather; you need internet for new information. Full offline support is coming soon."
+        },
+        {
+          "q": "Who is my local agriculture officer?",
+          "a": "Direct contact with your officer is coming soon; for now, officers can see your farm's information from their dashboard and advise you."
+        }
+      ]
+    },
+    "bmd": {
+      "title": "Meteorological Department forecast",
+      "body": "The Bangladesh Meteorological Department (BMD) publishes its official forecasts and warnings on its website. Check the warnings there during heavy storms and rain.",
+      "linkLabel": "Open the official website (bmd.gov.bd)"
+    },
+    "report": {
+      "title": "Report a problem",
+      "subtitle": "Tell us if something is not working",
+      "category": "Category",
+      "categoryApp": "App problem",
+      "categoryAdvice": "About advice",
+      "categoryWeather": "Weather information",
+      "categoryOther": "Other",
+      "message": "Describe it",
+      "messagePlaceholder": "Briefly describe the problem…",
+      "submit": "Send",
+      "success": "Your message has been received — thank you.",
+      "error": "Could not send, please try again"
+    }
   }
 }
