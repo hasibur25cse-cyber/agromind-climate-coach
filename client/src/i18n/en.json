@@ -1594,6 +1594,26 @@
       "error": "Could not fetch fertiliser information"
     }
   },
+  "officerContact": {
+    "title": "Agriculture officer",
+    "assigned": "Your officer",
+    "call": "Call",
+    "none": "No agriculture officer is registered for your district yet.",
+    "writeMessage": "Write a message…",
+    "send": "Send",
+    "you": "You",
+    "officer": "Officer",
+    "farmer": "Farmer",
+    "inboxTitle": "Farmer messages",
+    "inboxEmpty": "No messages yet.",
+    "messages": "{{count}} messages",
+    "back": "Back"
+  },
+  "offline": {
+    "title": "You are offline.",
+    "body": "Showing the last saved farm information.",
+    "lastUpdated": "Last updated: {{time}}."
+  },
   "assistant": {
     "title": "AI Agriculture Assistant",
     "subtitle": "Ask about your crops in your own words. Answers come only from verified farming sources.",
