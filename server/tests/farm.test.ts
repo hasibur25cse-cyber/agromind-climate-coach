@@ -437,6 +437,36 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       expect(mockFarm.save).toHaveBeenCalled();
     });
 
+        it('updates the stored coordinates and marks the source as GPS', async () => {
+          vi.spyOn(User, 'findById').mockResolvedValue(farmerUser as any);
+          const mockFarm: any = {
+            id: '65f1a2b3c4d5e6f7a8b9c0f5',
+            name: 'Old Name',
+            owner: farmerUser.id,
+            location: { type: 'Point', coordinates: [89.377, 24.8465] },
+            locationSource: 'district',
+            save: vi.fn().mockResolvedValue(true),
+            toJSON() {
+              return { id: this.id, location: this.location, locationSource: this.locationSource };
+            },
+          };
+          vi.spyOn(Farm, 'findById').mockResolvedValueOnce(mockFarm as any);
+
+          const res = await request(app)
+          .patch('/api/farms/65f1a2b3c4d5e6f7a8b9c0f5')
+          .set('Authorization', `Bearer ${farmerToken}`)
+          .send({
+            location: { type: 'Point', coordinates: [89.401, 24.861] },
+            locationSource: 'gps',
+          });
+
+          expect(res.status).toBe(200);
+          expect(res.body.success).toBe(true);
+          expect(mockFarm.location.coordinates).toEqual([89.401, 24.861]);
+          expect(mockFarm.locationSource).toBe('gps');
+          expect(mockFarm.save).toHaveBeenCalled();
+        })
+
     it('blocks an approved officer from mutating a farm they do not own', async () => {
       vi.spyOn(User, 'findById').mockResolvedValue(approvedOfficerUser as any);
       const mockFarm = {
