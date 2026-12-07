@@ -156,7 +156,12 @@ const farmSchema = new Schema<IFarmDocument>(
         },
       },
     },
-    district: {
+    locationSource: {
+      type: String,
+      enum: ['gps', 'map', 'district'],
+      default: 'district',
+    },
+      district: {      
       type: String,
       required: [true, 'District is required'],
       trim: true,
