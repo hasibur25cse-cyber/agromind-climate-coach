@@ -216,6 +216,36 @@ export interface ISupportReport {
   updatedAt?: Date | string;
 }
 
+export type OfficerMessageSender = 'farmer' | 'officer';
+
+export interface IOfficerMessage {
+  id?: string;
+  _id?: string;
+  farm: string;
+  farmer: string;
+  officer?: string | null;
+  senderRole: OfficerMessageSender;
+  body: string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface IOfficerContact {
+  id: string;
+  name: string;
+  phone?: string;
+  district?: string;
+  assigned: boolean;
+}
+
+export interface IOfficerMessageThread {
+  farmId: string;
+  farmName: string;
+  district: string;
+  messageCount: number;
+  lastMessage: IOfficerMessage | null;
+}
+
 export interface IBacktestAlert {
   date: string;
   riskType: RiskType;
