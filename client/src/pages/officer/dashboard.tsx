@@ -18,6 +18,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
+import { OfficerInbox } from './OfficerInbox';
 import {
   Table,
   TableBody,
@@ -191,6 +192,7 @@ export default function OfficerDashboardPage() {
         </Alert>
       ) : null}
 
+      <OfficerInbox />
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           {
