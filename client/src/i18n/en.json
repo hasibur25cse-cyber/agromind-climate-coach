@@ -103,6 +103,7 @@
     "newFarm": "New farm",
     "settings": "Settings",
     "help": "Help",
+    "assistant": "AI Assistant",
     "officer": "Officer portal",
     "knowledge": "Knowledge base",
     "users": "Users",
@@ -1592,6 +1593,47 @@
       "loading": "Fetching fertiliser information…",
       "error": "Could not fetch fertiliser information"
     }
+  },
+  "assistant": {
+    "title": "AI Agriculture Assistant",
+    "subtitle": "Ask about your crops in your own words. Answers come only from verified farming sources.",
+    "greeting": "Hello! I am your agriculture assistant. Choose a quick action below, or ask me anything about your crops.",
+    "farm": "Farm",
+    "crop": "Crop",
+    "allCrops": "All crops",
+    "noFarmTitle": "No farm added yet",
+    "noFarmBody": "Add a farm first, then the assistant can give advice for your crops.",
+    "addFarm": "Add a farm",
+    "thinking": "Thinking…",
+    "placeholder": "Ask about your crops…",
+    "symptomsPlaceholder": "Describe what you see on the crop…",
+    "send": "Send",
+    "sources": "Sources",
+    "disclaimer": "This is an approximate guide, not a real forecast. Check with your local agriculture officer before acting.",
+    "actions": {
+      "cropAdvice": "New crop advice",
+      "fertilizer": "Fertilizer & irrigation",
+      "disease": "Identify disease / pests",
+      "weatherRisk": "Weather & risk",
+      "careSchedule": "Care schedule"
+    },
+    "season": {
+      "kharif1": "Kharif 1",
+      "kharif2": "Kharif 2",
+      "rabi": "Rabi"
+    },
+    "noRecommendation": "No crop recommendation was found for this district and season. Please ask your local agriculture officer.",
+    "cropAdviceIntro": "Suitable crops for {{district}} in {{season}} season:",
+    "fertilizerUnavailable": "Fertilizer dose data is not available for this farm's crop yet. See the Fertilizer tab for details.",
+    "fertilizerIntro": "Recommended nutrients for {{crop}} (per bigha):",
+    "openFertilizerTab": "Open the Fertilizer tab",
+    "diseasePrompt": "Please describe what you see — for example, spots on the leaves, wilting, or insects. Mention the crop if you can.",
+    "noRisk": "No serious weather risk was found for this farm right now.",
+    "openRiskTab": "Open the Risk tab",
+    "noSchedule": "No upcoming care tasks are saved for your crops yet.",
+    "today": "today",
+    "inDays": "in {{count}} days",
+    "overdueDays": "{{count}} days overdue"
   },
   "help": {
     "title": "Help",
