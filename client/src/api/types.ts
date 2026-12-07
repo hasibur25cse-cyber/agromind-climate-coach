@@ -254,6 +254,34 @@ export interface SupportReport {
   updatedAt: string;
 }
 
+export interface OfficerContact {
+  id: string;
+  name: string;
+  phone?: string;
+  district?: string;
+  assigned: boolean;
+}
+
+export interface OfficerMessage {
+  id: string;
+  farm: string;
+  farmer: string;
+  officer?: string | null;
+  senderRole: 'farmer' | 'officer';
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OfficerMessageThread {
+  farmId: string;
+  farmName: string;
+  district: string;
+  messageCount: number;
+  lastMessage: OfficerMessage | null;
+}
+
+
 export interface BacktestAlert {
   date: string;
   riskType: RiskType;
