@@ -112,7 +112,7 @@ describe('translation keys', () => {
       'utf8',
     );
     const used = new Set(
-      [...source.matchAll(/\bt\(\s*\['"](farm\.location\.[^'"]+)['"]/g)].map((match) => match[1]),
+      [...source.matchAll(/\bt\(\s*['"](farm\.location\.[^'"]+)['"]/g)].map((match) => match[1]),
     );
     // Dynamic source label: t(`farm.location.${locationSource ?? 'district'}`)
     for (const key of ['farm.location.gps', 'farm.location.map', 'farm.location.district']) {
