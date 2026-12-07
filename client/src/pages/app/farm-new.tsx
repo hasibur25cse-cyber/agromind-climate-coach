@@ -372,6 +372,7 @@ export default function NewFarmPage() {
         type: 'Point',
         coordinates: [location.longitude, location.latitude],
       },
+      locationSource: location.source,
       district: values.district,
       upazila: values.upazila,
       crop: {
