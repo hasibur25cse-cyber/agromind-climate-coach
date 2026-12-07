@@ -59,6 +59,8 @@ export interface IFarm {
   ownerPhone?: string;
   name: string;
   location: GeoLocation;
+  /** How the stored coordinates were chosen: GPS pinpoint, map pin, or district centroid. */
+  locationSource?: 'gps' | 'map' | 'district';
   district: string;
   upazila: string;
   sizeInDecimal?: number;
