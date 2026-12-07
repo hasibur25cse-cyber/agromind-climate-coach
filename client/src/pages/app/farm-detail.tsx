@@ -34,6 +34,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ErrorState, PageSkeleton } from '@/components/common/States';
+import { OfficerContactCard } from './OfficerContactCard';
 import { useDeleteFarm, useFarm, useUpdateFarm } from '@/api/hooks';
 import type { SoilTest } from '@/api/types';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -388,7 +389,8 @@ export default function FarmDetailPage() {
           {t('farm.location.updateWithGps')}
         </Button>
       </div>
-      
+
+      <OfficerContactCard farmId={farm.id} />
       {farm.soilTest ? (
         <div className="mb-5 rounded-2xl border border-border/80 bg-gradient-to-r from-sand/50 to-card px-4 py-3.5 text-sm shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
