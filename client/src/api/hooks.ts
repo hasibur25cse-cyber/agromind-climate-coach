@@ -5,6 +5,7 @@ import {
   type UseQueryOptions,
 } from '@tanstack/react-query';
 import { api } from './endpoints';
+import { withOfflineFallback } from '@/lib/offlineCache';
 import type {
   AdminAuditEntry,
   AdminStats,
@@ -18,6 +19,9 @@ import type {
   FarmRisk,
   FarmWeather,
   FarmerNote,
+  OfficerContact,
+  OfficerMessage,
+  OfficerMessageThread,
   OfficerNote,
   OfficerFarmSummary,
   AdvisorAskInput,
@@ -99,7 +103,10 @@ export function useMe(enabled = true) {
 export function useFarms(page = 1, limit = 50, district?: string) {
   return useQuery<Paginated<Farm>>({
     queryKey: queryKeys.farms(page, district),
-    queryFn: () => api.farms.list({ page, limit, district }),
+    queryFn: () =>
+      withOfflineFallback(`farms:${page}:${district ?? 'all'}`, () =>
+        api.farms.list({ page, limit, district }),
+                          ),
     ...queryDefaults,
     placeholderData: (previous) => previous,
   });
@@ -108,7 +115,7 @@ export function useFarms(page = 1, limit = 50, district?: string) {
 export function useFarm(id: string | undefined) {
   return useQuery<Farm>({
     queryKey: queryKeys.farm(id ?? ''),
-    queryFn: () => api.farms.get(id!),
+    queryFn: () => withOfflineFallback(`farm:${id}`, () => api.farms.get(id!)),
     enabled: Boolean(id),
     ...queryDefaults,
   });
@@ -117,7 +124,7 @@ export function useFarm(id: string | undefined) {
 export function useRisk(farmId: string | undefined, options?: Partial<UseQueryOptions<RiskSnapshot>>) {
   return useQuery<RiskSnapshot>({
     queryKey: queryKeys.risk(farmId ?? ''),
-    queryFn: () => api.farms.risk(farmId!),
+    queryFn: () => withOfflineFallback(`risk:${farmId}`, () => api.farms.risk(farmId!)),
     enabled: Boolean(farmId),
     ...queryDefaults,
     ...options,
@@ -127,7 +134,10 @@ export function useRisk(farmId: string | undefined, options?: Partial<UseQueryOp
 export function useWeather(farmId: string | undefined, start?: string, end?: string) {
   return useQuery<FarmWeather>({
     queryKey: queryKeys.weather(farmId ?? '', start, end),
-    queryFn: () => api.farms.weather(farmId!, { start, end }),
+    queryFn: () =>
+      withOfflineFallback(`weather:${farmId}:${start ?? ''}:${end ?? ''}`, () =>
+        api.farms.weather(farmId!, { start, end }),
+                          ),
     enabled: Boolean(farmId),
     ...queryDefaults,
     staleTime: 5 * 60_000,
@@ -137,7 +147,7 @@ export function useWeather(farmId: string | undefined, start?: string, end?: str
 export function useAdvice(farmId: string | undefined) {
   return useQuery<AdviceRecord[]>({
     queryKey: queryKeys.advice(farmId ?? ''),
-    queryFn: () => api.farms.advice(farmId!),
+    queryFn: () => withOfflineFallback(`advice:${farmId}`, () => api.farms.advice(farmId!)),
     enabled: Boolean(farmId),
     ...queryDefaults,
   });
@@ -438,6 +448,43 @@ export function useCheckFertilizerCompatibility(farmId: string) {
   return useMutation({
     mutationFn: (input: FertilizerCompatibilityInput) =>
       api.farms.checkFertilizerCompatibility(farmId, input),
+  });
+}
+
+export function useOfficerContact(farmId: string | undefined) {
+  return useQuery<OfficerContact[]>({
+    queryKey: ['officer-contact', farmId ?? ''],
+    queryFn: () => api.farms.officerContact(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useFarmMessages(farmId: string | undefined) {
+  return useQuery<OfficerMessage[]>({
+    queryKey: ['farm-messages', farmId ?? ''],
+    queryFn: () => api.farms.messages(farmId!),
+    enabled: Boolean(farmId),
+    ...queryDefaults,
+  });
+}
+
+export function useSendFarmMessage(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => api.farms.sendMessage(farmId, body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['farm-messages', farmId] });
+      queryClient.invalidateQueries({ queryKey: ['officer-threads'] });
+    },
+  });
+}
+
+export function useOfficerThreads() {
+  return useQuery<OfficerMessageThread[]>({
+    queryKey: ['officer-threads'],
+    queryFn: () => api.officer.messageThreads(),
+    ...queryDefaults,
   });
 }
 
