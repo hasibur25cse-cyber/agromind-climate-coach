@@ -56,6 +56,7 @@ const cropEntrySchema = z.object({
       ])
       .describe('[longitude, latitude]'),
   }),
+    locationSource: z.enum(['gps', 'map', 'district']).optional(),
   district: z.string().min(1, 'District is required'),
   upazila: z.string().min(1, 'Upazila is required'),
   sizeInDecimal: z.number().positive().optional(),
