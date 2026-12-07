@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Logo, LogoMark } from '@/components/common/Logo';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher, ThemeToggle } from './Controls';
 import { SkipLink } from './PublicLayout';
@@ -265,6 +266,7 @@ export function AppShell() {
         </header>
         <main id="main-content" className="px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
           <div key={location.pathname} className="mx-auto w-full max-w-[84rem]">
+            <OfflineBanner />
             <Outlet />
           </div>
         </main>
