@@ -38,6 +38,9 @@ import type {
   KnowledgeRecord,
   LoginInput,
   OfficerFarmer,
+  OfficerContact,
+  OfficerMessage,
+  OfficerMessageThread,
   OfficerNote,
   OfficerFarmSummary,
   Paginated,
@@ -154,6 +157,10 @@ export const api = {
         `/farms/${id}/fertilizer/dosage${query ? `?${query}` : ''}`,
       );
     },
+    officerContact: (id: string) => apiRequest<OfficerContact[]>(`/farms/${id}/officer-contact`),
+    messages: (id: string) => apiRequest<OfficerMessage[]>(`/farms/${id}/messages`),
+    sendMessage: (id: string, body: string) =>
+      apiRequest<OfficerMessage>(`/farms/${id}/messages`, { method: 'POST', body: { body } }),
     officerNotes: (id: string) => apiRequest<OfficerNote[]>(`/farms/${id}/officer-notes`),
     addOfficerNote: (id: string, body: string) =>
       apiRequest<OfficerNote>(`/farms/${id}/officer-notes`, { method: 'POST', body: { body } }),
@@ -186,6 +193,7 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       }),
   },
   officer: {
+    messageThreads: () => apiRequest<OfficerMessageThread[]>('/officer/message-threads'),
     farmers: (params: { page?: number; limit?: number; district?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.page) search.set('page', String(params.page));
