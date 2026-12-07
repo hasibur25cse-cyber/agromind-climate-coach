@@ -970,6 +970,19 @@ export interface AdvisorSource {
   quote: string;
 }
 
+export interface CropRecommendationEntry {
+  crop: string;
+  transplant: string;
+  harvest: string;
+}
+
+export interface CropRecommendationResult {
+  matched: boolean;
+  district: string | null;
+  season: 'kharif1' | 'kharif2' | 'rabi';
+  crops: CropRecommendationEntry[];
+}
+
 export interface AdvisorAskInput {
   question: string;
   language: SupportedLanguage;
