@@ -29,6 +29,7 @@ import { geoRoutes } from './routes/geo.routes.js';
 import { meRoutes } from './routes/me.routes.js';
 import { advisorRoutes } from './routes/advisor.routes.js';
 import { supportRoutes } from './routes/support.routes.js';
+import { farmMessageRoutes } from './routes/messages.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -135,6 +136,7 @@ app.use('/api/farms', backtestRoutes);
   app.use('/api/farms', rotationRoutes);
   app.use('/api/farms', fertilizerRoutes);
 app.use('/api/farms', noteRoutes);
+  app.use('/api/farms', farmMessageRoutes);
   app.use('/api/farms', impactRoutes);
   app.use('/api', adviceRoutes);
   app.use('/api/officer', officerRoutes);
