@@ -1,0 +1,322 @@
+import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { Bot, Send, Sprout, TriangleAlert } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input, Select } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { ErrorState, PageSkeleton } from '@/components/common/States';
+import { api } from '@/api/endpoints';
+import { useFarms } from '@/api/hooks';
+import type { AdvisorSource, Farm } from '@/api/types';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { useToast } from '@/providers/ToastProvider';
+import { buildCareSchedule, seasonKeyForDate, summarizeRisks } from '@/lib/assistant';
+import { displayCrops } from '@/lib/crops';
+import { cn } from '@/lib/utils';
+
+interface ChatMessage {
+  id: number;
+  role: 'user' | 'assistant';
+  text: string;
+  sources?: AdvisorSource[];
+  link?: { label: string; to: string };
+}
+
+type QuickAction = 'cropAdvice' | 'fertilizer' | 'disease' | 'weatherRisk' | 'careSchedule';
+
+let nextMessageId = 1;
+
+export default function AssistantPage() {
+  const { t, i18n } = useTranslation();
+  const { toast } = useToast();
+  usePageTitle(t('assistant.title'));
+
+  const farmsQuery = useFarms(1, 50);
+  const farms = useMemo(() => farmsQuery.data?.data ?? [], [farmsQuery.data]);
+  const [selectedFarmId, setSelectedFarmId] = useState<string>('');
+  const selectedFarm: Farm | undefined = useMemo(
+    () => farms.find((farm) => farm.id === selectedFarmId) ?? farms[0],
+    [farms, selectedFarmId],
+  );
+  const crops = useMemo(() => (selectedFarm ? displayCrops(selectedFarm) : []), [selectedFarm]);
+  const [selectedCrop, setSelectedCrop] = useState<string>('');
+
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    { id: 0, role: 'assistant', text: t('assistant.greeting') },
+  ]);
+  const [input, setInput] = useState('');
+  const [busyAction, setBusyAction] = useState<QuickAction | 'ask' | null>(null);
+  const [awaitingSymptoms, setAwaitingSymptoms] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const language = i18n.language === 'bn' ? 'bn' : 'en';
+
+  const push = (message: Omit<ChatMessage, 'id'>) => {
+    setMessages((previous) => [...previous, { ...message, id: nextMessageId++ }]);
+    requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }));
+  };
+
+  const fail = () => toast({ description: t('errors.server'), variant: 'error' });
+
+  const askAdvisor = async (question: string, cropKey?: string) => {
+    setBusyAction('ask');
+    try {
+      const result = await api.advisor.ask({ question, language, cropKey });
+      push({ role: 'assistant', text: result.answer, sources: result.sources });
+    } catch {
+      fail();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const runQuickAction = async (action: QuickAction) => {
+    if (busyAction) return;
+    if (!selectedFarm) return;
+    setBusyAction(action);
+
+    try {
+      if (action === 'cropAdvice') {
+        push({ role: 'user', text: t('assistant.actions.cropAdvice') });
+        const season = seasonKeyForDate(new Date());
+        const result = await api.geo.cropRecommendations(selectedFarm.district, season);
+        if (!result.matched || result.crops.length === 0) {
+          push({ role: 'assistant', text: t('assistant.noRecommendation') });
+        } else {
+          const lines = result.crops
+            .slice(0, 12)
+            .map((entry) => `• ${entry.crop} — ${entry.transplant} → ${entry.harvest}`)
+            .join('\n');
+          push({
+            role: 'assistant',
+            text: `${t('assistant.cropAdviceIntro', { district: result.district, season: t(`assistant.season.${result.season}`) })}\n${lines}`,
+          });
+        }
+      } else if (action === 'fertilizer') {
+        push({ role: 'user', text: t('assistant.actions.fertilizer') });
+        const dose = await api.farms.fertilizerDosage(selectedFarm.id);
+        if (!dose.available) {
+          push({
+            role: 'assistant',
+            text: t('assistant.fertilizerUnavailable'),
+            link: { label: t('assistant.openFertilizerTab'), to: `/app/farms/${selectedFarm.id}?tab=fertilizer` },
+          });
+        } else {
+          const rows = (dose.nutrientTargets ? Object.entries(dose.nutrientTargets) : [])
+            .filter(([, value]) => typeof value === 'number')
+            .map(([key, value]) => `• ${key}: ${value}`)
+            .join('\n');
+          push({
+            role: 'assistant',
+            text: `${t('assistant.fertilizerIntro', { crop: dose.cropNameBn ?? dose.cropNameEn ?? selectedFarm.crop.name })}\n${rows}`,
+            link: { label: t('assistant.openFertilizerTab'), to: `/app/farms/${selectedFarm.id}?tab=fertilizer` },
+          });
+        }
+      } else if (action === 'disease') {
+        push({ role: 'user', text: t('assistant.actions.disease') });
+        push({ role: 'assistant', text: t('assistant.diseasePrompt') });
+        setAwaitingSymptoms(true);
+      } else if (action === 'weatherRisk') {
+        push({ role: 'user', text: t('assistant.actions.weatherRisk') });
+        const snapshot = await api.farms.risk(selectedFarm.id);
+        const summary = summarizeRisks(snapshot);
+        if (summary.length === 0) {
+          push({ role: 'assistant', text: t('assistant.noRisk') });
+        } else {
+          const lines = summary
+            .map((item) => `• ${t(`riskType.${item.riskType}`)} (${t(`riskLevel.${item.level}`)}): ${item.explanation}`)
+            .join('\n');
+          push({
+            role: 'assistant',
+            text: lines,
+            link: { label: t('assistant.openRiskTab'), to: `/app/farms/${selectedFarm.id}?tab=risk` },
+          });
+        }
+      } else if (action === 'careSchedule') {
+        push({ role: 'user', text: t('assistant.actions.careSchedule') });
+        const schedule = buildCareSchedule(crops.map((crop) => crop.entry));
+        if (schedule.length === 0) {
+          push({ role: 'assistant', text: t('assistant.noSchedule') });
+        } else {
+          const lines = schedule
+            .map((item) => {
+              const when =
+                item.daysUntil === 0
+                  ? t('assistant.today')
+                  : item.daysUntil > 0
+                    ? t('assistant.inDays', { count: item.daysUntil })
+                    : t('assistant.overdueDays', { count: -item.daysUntil });
+              return `• ${item.cropName} — ${t(`cropTask.${item.taskType}`)} · ${when}`;
+            })
+            .join('\n');
+          push({ role: 'assistant', text: lines });
+        }
+      }
+    } catch {
+      fail();
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSend = async (event: FormEvent) => {
+    event.preventDefault();
+    const question = input.trim();
+    if (!question || busyAction) return;
+    setInput('');
+    push({ role: 'user', text: question });
+    if (awaitingSymptoms) {
+      setAwaitingSymptoms(false);
+      await askAdvisor(question, selectedCrop || crops[0]?.entry.name);
+    } else {
+      await askAdvisor(question, selectedCrop || undefined);
+    }
+  };
+
+  if (farmsQuery.isPending) return <PageSkeleton />;
+
+  if (farmsQuery.error) {
+    return <ErrorState error={farmsQuery.error} title={t('assistant.title')} onRetry={() => farmsQuery.refetch()} />;
+  }
+
+  const quickActions: { key: QuickAction; label: string }[] = [
+    { key: 'cropAdvice', label: t('assistant.actions.cropAdvice') },
+    { key: 'fertilizer', label: t('assistant.actions.fertilizer') },
+    { key: 'disease', label: t('assistant.actions.disease') },
+    { key: 'weatherRisk', label: t('assistant.actions.weatherRisk') },
+    { key: 'careSchedule', label: t('assistant.actions.careSchedule') },
+  ];
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <div>
+        <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
+          <Bot className="h-7 w-7 text-primary" aria-hidden="true" />
+          {t('assistant.title')}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t('assistant.subtitle')}</p>
+      </div>
+
+      {farms.length === 0 ? (
+        <Card>
+          <CardContent className="p-5 text-center">
+            <Sprout className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
+            <p className="mt-3 font-semibold">{t('assistant.noFarmTitle')}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{t('assistant.noFarmBody')}</p>
+            <Button asChild className="mt-4">
+              <Link to="/app/farms/new">{t('assistant.addFarm')}</Link>
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="assistant-farm">{t('assistant.farm')}</Label>
+              <Select
+                id="assistant-farm"
+                value={selectedFarm?.id ?? ''}
+                onChange={(event) => {
+                  setSelectedFarmId(event.target.value);
+                  setSelectedCrop('');
+                }}
+              >
+                {farms.map((farm) => (
+                  <option key={farm.id} value={farm.id}>
+                    {farm.name} · {farm.district}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="assistant-crop">{t('assistant.crop')}</Label>
+              <Select
+                id="assistant-crop"
+                value={selectedCrop}
+                onChange={(event) => setSelectedCrop(event.target.value)}
+              >
+                <option value="">{t('assistant.allCrops')}</option>
+                {crops.map((crop) => (
+                  <option key={crop.entry.name} value={crop.entry.name}>
+                    {crop.entry.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {quickActions.map((action) => (
+              <Button
+                key={action.key}
+                variant="outline"
+                size="sm"
+                disabled={busyAction !== null}
+                onClick={() => runQuickAction(action.key)}
+              >
+                {action.label}
+              </Button>
+            ))}
+          </div>
+
+          <Card>
+            <CardContent className="flex flex-col gap-3 p-4">
+              {messages.map((message) => (
+                <div
+                  key={message.id}
+                  className={cn(
+                    'max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+                    message.role === 'user'
+                      ? 'self-end bg-primary text-primary-foreground'
+                      : 'self-start bg-muted/70',
+                  )}
+                >
+                  <p>{message.text}</p>
+                  {message.sources && message.sources.length > 0 ? (
+                    <div className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
+                      <p className="font-semibold">{t('assistant.sources')}</p>
+                      {message.sources.map((source) => (
+                        <p key={source.chunkId} className="mt-1">
+                          • {source.title} ({source.publisher})
+                        </p>
+                      ))}
+                    </div>
+                  ) : null}
+                  {message.link ? (
+                    <Button asChild variant="link" size="sm" className="mt-1 h-auto p-0 text-xs">
+                      <Link to={message.link.to}>{message.link.label}</Link>
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+              {busyAction ? (
+                <p className="self-start text-sm text-muted-foreground">{t('assistant.thinking')}</p>
+              ) : null}
+              <div ref={bottomRef} />
+            </CardContent>
+          </Card>
+
+          <form onSubmit={handleSend} className="flex gap-2">
+            <Input
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              placeholder={awaitingSymptoms ? t('assistant.symptomsPlaceholder') : t('assistant.placeholder')}
+              aria-label={t('assistant.placeholder')}
+              disabled={busyAction !== null}
+            />
+            <Button type="submit" disabled={!input.trim() || busyAction !== null} aria-label={t('assistant.send')}>
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </form>
+
+          <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
+            <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            {t('assistant.disclaimer')}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
