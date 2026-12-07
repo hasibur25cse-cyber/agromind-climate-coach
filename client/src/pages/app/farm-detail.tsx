@@ -384,7 +384,7 @@ export default function FarmDetailPage() {
           loading={gpsUpdating || updateFarm.isPending}
           loadingLabel={t('farm.location.updating')}
           >
-        <MapPin className="h-3.5 w-3.5 aria-hidden="true" />
+        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
           {t('farm.location.updateWithGps')}
         </Button>
       </div>
