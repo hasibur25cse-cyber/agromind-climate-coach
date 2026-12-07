@@ -162,10 +162,45 @@ export default function FarmDetailPage() {
   const { toast } = useToast();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [soilTestOpen, setSoilTestOpen] = useState(false);
+  const [gpsUpdating, setGpsUpdating] = useState(false);
 
   const farmQuery = useFarm(farmId);
   const deleteFarm = useDeleteFarm();
+  const updateFarm = useUpdateFarm(farmId ?? '');
   const farm = farmQuery.data;
+  const handleGpsUpdate = () => {
+    if (!farm || !('geolocation' in navigator)) {
+      toast({ description: t('wizard.gpsUnsupported'), variant: 'error' });
+      return;
+    }
+    setGpsUpdating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        if (longitude < 88 || longitude > 93 || latitude < 20.5 || latitude > 27) {
+          setGpsUpdating(false);
+          toast({ description: t('wizard.gpsOutOfBounds'), variant: 'error' });
+          return;
+        }
+        try {
+          await updateFarm.mutateAsync({
+            location: { type: 'Point', coordinates: [longitude, latitude] },
+            locationSource: 'gps',
+          });
+          toast({ description: t('farm.location.updated'), variant: 'success' });
+        } catch {
+          toast({ description: t('farm.location.updateFailed'), variant: 'error' });
+        } finally {
+          setGpsUpdating(false);
+        }
+      },
+      () => {
+        setGpsUpdating(false);
+        toast({ description: t('wizard.gpsDenied'), variant: 'error' });
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+  );
+  };
   const requestedTab = searchParams.get('tab');
   const tab: FarmTab = validTabs.includes(requestedTab as FarmTab) ? (requestedTab as FarmTab) : 'risk';
 
@@ -331,6 +366,29 @@ export default function FarmDetailPage() {
         })}
       </div>
 
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-gradient-to-r from-primary-soft/60 to-card px-4 py-3 shadow-xs">
+      <span className="inline-flex min-w-0 items-center gap-2 text-sm">
+      <MapPin className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <span className="font-semibold">{t('farm.location.label')}</span>
+        <span className="text-muted-foreground">
+          {t(`farm.location.${farm.locationSource ?? 'district'}`)}
+          {' · '}
+          {farm.location.coordinates[1].toFixed(4)}, {farm.location.coordinates[0].toFixed(4)}          
+    </span>
+      </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleGpsUpdate}
+          disabled={gpsUpdating || updateFarm.isPending}
+          loading={gpsUpdating || updateFarm.isPending}
+          loadingLabel={t('farm.location.updating')}
+          >
+        <MapPin className="h-3.5 w-3.5 aria-hidden="true" />
+          {t('farm.location.updateWithGps')}
+        </Button>
+      </div>
+      
       {farm.soilTest ? (
         <div className="mb-5 rounded-2xl border border-border/80 bg-gradient-to-r from-sand/50 to-card px-4 py-3.5 text-sm shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
