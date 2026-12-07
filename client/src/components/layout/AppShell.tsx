@@ -5,6 +5,7 @@ import {
   BookOpenCheck,
   LayoutDashboard,
   LifeBuoy,
+  MessagesSquare,
   LogOut,
   MapPinned,
   PlusCircle,
@@ -73,10 +74,16 @@ const navItems: NavItem[] = [
   },
   
   {
+    to: '/app/assistant',
+    labelKey: 'nav.assistant',
+    icon: MessagesSquare,
+    roles: ['farmer', 'officer', 'admin'],
+  },
+  {
     to: '/app/help',
     labelKey: 'nav.help',
     icon: LifeBuoy,
-    roles: ['farmer', 'officer', 'admin'],
+  roles: ['farmer', 'officer', 'admin'],
   },
   {
     to: '/app/settings',
@@ -171,7 +178,7 @@ function MobileTabBar() {
   const { t } = useTranslation();
   const location = useLocation();
   const items = useVisibleNav()
-    .filter((item) => ['/app', '/app/farms/new', '/officer', '/admin', '/app/help', '/app/settings'].includes(item.to))
+    .filter((item) => ['/app', '/app/farms/new', '/officer', '/admin', '/app/assistant', '/app/help', '/app/settings'].includes(item.to))
     .slice(0, 4);
 
   return (
