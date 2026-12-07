@@ -27,6 +27,7 @@ import type {
   AdvisorAskInput,
   AdvisorAskResult,
   CropCatalogEntry,
+  CropRecommendationResult,
   CropCareLog,
   CropCareLogInput,
   LccReadingInput,
@@ -258,6 +259,14 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         source: { name: string; url: string; retrievedAt: string };
         data: { crops: CropCatalogEntry[] };
       }>('/geo/crops', { unwrap: false }).then((res) => res.data.crops),
+    cropRecommendations: (district: string, season?: string) => {
+      const search = new URLSearchParams({ district });
+      if (season) search.set('season', season);
+      return apiRequest<{ source: string; data: CropRecommendationResult }>(
+        `/geo/crop-recommendations?${search.toString()}`,
+        { unwrap: false },
+      ).then((res) => res.data);
+    },
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),
