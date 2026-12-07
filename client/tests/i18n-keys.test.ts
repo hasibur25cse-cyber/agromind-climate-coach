@@ -26,9 +26,103 @@ function hasKey(value: unknown, key: string): boolean {
   });
 }
 
+function findDuplicateKeys(text: string): string[] {
+  const duplicates: string[] = [];
+  const stack: Array<{ keys: Set<string> } | null> = [];
+  let i = 0;
+  const n = text.length;
+  const readString = (): string | null => {
+    if (text[i] !== '"') return null;
+    let out = '';
+    i += 1;
+    while (i < n) {
+      const ch = text[i];
+      if (ch === '\\') {
+        out += text.slice(i, i + 2);
+        i += 2;
+        continue;
+      }
+      if (ch === '"') {
+        i += 1;
+        return out;
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  };
+  const skipWs = () => {
+    while (i < n && /\s/.test(text[i])) i += 1;
+  };
+  while (i < n) {
+    skipWs();
+    const ch = text[i];
+    if (ch === '{') {
+      stack.push({ keys: new Set() });
+      i += 1;
+      continue;
+    }
+    if (ch === '}') {
+      stack.pop();
+      i += 1;
+      continue;
+    }
+    if (ch === '[') {
+      stack.push(null);
+      i += 1;
+      continue;
+    }
+    if (ch === ']') {
+      stack.pop();
+      i += 1;
+      continue;
+    }
+    if (ch === '"') {
+      const str = readString();
+      skipWs();
+      if (text[i] === ':' && stack.length > 0) {
+        const top = stack[stack.length - 1];
+        if (top && str !== null) {
+          if (top.keys.has(str)) duplicates.push(str);
+          top.keys.add(str);
+        }
+      }
+      continue;
+    }
+    i += 1;
+  }
+  return [...new Set(duplicates)];
+}
+
 describe('translation keys', () => {
   it('keeps the Bangla and English key sets identical', () => {
     expect(flattenKeys(bn).sort()).toEqual(flattenKeys(en).sort());
+  });
+
+  it('has no duplicate keys in the raw translation files', () => {
+    for (const file of ['bn.json', 'en.json']) {
+      const text = readFileSync(resolve(process.cwd(), `src/i18n/${file}`), 'utf8');
+      expect(findDuplicateKeys(text), `${file} has duplicate keys`).toEqual([]);
+    }
+  });
+
+  it('defines every farm.location key used by the farm detail page', () => {
+    const source = readFileSync(
+      resolve(process.cwd(), 'src/pages/app/farm-detail.tsx'),
+      'utf8',
+    );
+    const used = new Set(
+      [...source.matchAll(/\bt\(\s*\['"](farm\.location\.[^'"]+)['"]/g)].map((match) => match[1]),
+    );
+    // Dynamic source label: t(`farm.location.${locationSource ?? 'district'}`)
+    for (const key of ['farm.location.gps', 'farm.location.map', 'farm.location.district']) {
+      used.add(key);
+    }
+    expect(used.size).toBeGreaterThan(0);
+    for (const key of used) {
+      expect(hasKey(bn, key), `bn.json is missing ${key}`).toBe(true);
+      expect(hasKey(en, key), `en.json is missing ${key}`).toBe(true);
+    }
   });
 
   it('defines every rotation key used by the rotation tab in both languages', () => {
