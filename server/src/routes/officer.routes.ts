@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import type { Types } from 'mongoose';
 import type { RiskLevel, RiskType } from '@agromind/shared';
 import { Farm } from '../models/Farm.js';
+import { OfficerMessage } from '../models/OfficerMessage.js';
 import { User } from '../models/User.js';
 import { RiskSnapshot } from '../models/RiskSnapshot.js';
 import { authenticate } from '../middleware/auth.js';
@@ -94,7 +95,52 @@ function officerScope(req: Request, requestedDistrict?: string): Record<string, 
   return { $or: scope };
 }
 
+// GET /api/officer/message-threads — officer inbox: one entry per farm in
+// the officer's scope that has a farmer ↔ officer message thread (Phase 4).
 router.get(
+  '/message-threads',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const scope = officerScope(req);
+      const farms = await Farm.find(scope).select('name district').limit(200);
+      const threads = [] as {
+        farmId: string;
+        farmName: string;
+        district: string;
+        messageCount: number;
+        lastMessage: ReturnType<(typeof OfficerMessage.prototype)['toJSON']> | null;      
+    }[];      
+
+      for (const farm of farms) {
+        const [count, last] = await Promise.all([
+          OfficerMessage.countDocuments({ farm: farm._id}),
+          OfficerMessage.findOne({ farm: farm._id}).sort({ createdAt: -1 }),
+          ]);
+        if (count === 0) continue;
+        threads.push({
+          farmId: farm.id as string,
+          farmName: farm.name,
+          district: farm.district,
+          messageCount: count,
+          lastMessage: last ? last.toJSON() : null,
+      });
+      }
+
+      threads.sort((a, b) =>
+        String(b.lastMessage?.createdAt ?? '').localeCompare(String(a.lastMessage?.createdAt ?? '')),                  
+              );
+
+      res.status(200).json({ success: true, data: threads });
+    } catch (error) {
+      next(error);
+    }
+  },
+  );
+
+        
+      router.get(
   '/farmers',
   authenticate,
   roleGuard('officer', 'admin'),
