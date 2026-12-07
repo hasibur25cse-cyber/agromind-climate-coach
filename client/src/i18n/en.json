@@ -580,6 +580,16 @@
     "areaRiskNote": "The map shows your selected location. Risk is computed after you save the farm."
   },
   "farm": {
+    "location": {
+      "label": "Location",
+      "gps": "Pinpointed by GPS",
+      "map": "Pinned on the map",
+      "district": "District centre (approximate)",
+      "updateWithGps": "Update location with GPS",
+      "updating": "Finding your location…",
+      "updated": "Location updated",
+      "updateFailed": "Could not update location"
+    },
     "crops": {
       "title": "Crops",
       "add": "Add crop",
