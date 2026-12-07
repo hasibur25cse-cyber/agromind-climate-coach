@@ -105,6 +105,7 @@ export interface Farm {
   ownerPhone?: string;
   name: string;
   location: GeoPoint;
+  locationSource?: 'gps' | 'map' | 'district';
   district: string;
   upazila: string;
   sizeInDecimal?: number | null;
@@ -123,6 +124,7 @@ export interface Farm {
 export interface CreateFarmInput {
   name: string;
   location: GeoPoint;
+  locationSource?: 'gps' | 'map' | 'district';
   district: string;
   upazila: string;
   sizeInDecimal?: number;
