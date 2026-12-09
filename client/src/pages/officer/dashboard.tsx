@@ -40,6 +40,7 @@ import { RiskBadge } from '@/components/common/RiskBadge';
 import MapView, { type MapMarker } from '@/components/domain/MapView';
 import { useAreaRisk, useFarms, useFarmRisks } from '@/api/hooks';
 import { useDistricts } from '@/api/hooks';
+import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 import { useOfficerFarmSummary } from '@/api/hooks';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
@@ -83,11 +84,11 @@ export default function OfficerDashboardPage() {
   }, [canonicalUserDistrict]);
 
   const districtOptions = useMemo(() => {
-    if (!isOfficer) return districtList;
+    if (!isOfficer) return sortDistrictsByName(districtList, resolveDistrictLang(i18n.language));
     if (!canonicalUserDistrict) return [];
     const own = districtList.find((item) => item.district === canonicalUserDistrict);
     return own ? [own] : [{ district: canonicalUserDistrict, districtBn: canonicalUserDistrict, upazilas: [] }];
-  }, [canonicalUserDistrict, districtList, isOfficer]);
+  }, [canonicalUserDistrict, districtList, isOfficer, i18n.language]);
 
   const farms = farmsQuery.data?.data ?? [];
   const riskByFarm = useMemo(
@@ -370,7 +371,7 @@ export default function OfficerDashboardPage() {
                 {!isOfficer ? <option value="">{t('officer.allDistricts')}</option> : null}
                 {districtOptions.map((item) => (
                   <option key={item.district} value={item.district}>
-                    {i18n.language === 'en' ? item.district : item.districtBn}
+                    {districtLabel(item, resolveDistrictLang(i18n.language))}
                   </option>
                 ))}
               </Select>
