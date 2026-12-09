@@ -29,6 +29,7 @@ import { useCreateFarm, useCropCatalog, useDistricts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn } from '@/lib/utils';
+import { resolveDistrictLang, sortDistrictsByName, sortUpazilasByName } from '@/lib/districts';
 import type { CreateFarmInput, CropAreaUnit, CropStage, CropTaskType, DistrictRef, FarmCropInput } from '@/api/types';
 
 const DEFAULT_CENTER: [number, number] = [23.8103, 90.4125];
@@ -108,7 +109,10 @@ export default function NewFarmPage() {
   const reverseController = useRef<AbortController | null>(null);
   usePageTitle(t('wizard.title'));
 
-  const districts = districtsQuery.data?.districts ?? [];
+  const districts = useMemo(
+    () => sortDistrictsByName(districtsQuery.data?.districts ?? [], resolveDistrictLang(i18n.language)),
+    [districtsQuery.data, i18n.language],
+  );
   const today = getCurrentDate();
 
   const schema = useMemo(
@@ -203,7 +207,10 @@ export default function NewFarmPage() {
 
   const selectedDistrictName = form.watch('district');
   const selectedDistrict: DistrictRef | undefined = districts.find((item) => item.district === selectedDistrictName);
-  const upazilas = selectedDistrict?.upazilas ?? [];
+  const upazilas = useMemo(
+    () => sortUpazilasByName(selectedDistrict?.upazilas ?? [], resolveDistrictLang(i18n.language)),
+    [selectedDistrict, i18n.language],
+  );
 
   useEffect(() => {
     if (!selectedDistrict) return;
