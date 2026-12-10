@@ -1492,6 +1492,7 @@ export interface MarketCropDetail {
     source: string;
     generalNote: MarketBilingualText;
   };
+  importInfo: { level: 'high' | 'partial' | 'low' | 'none'; note: MarketBilingualText; source: string };
   costAnchor: {
     available: boolean;
     anchors: MarketCostAnchor[];
