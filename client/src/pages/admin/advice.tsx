@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { useAdminAdvice } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime } from '@/lib/utils';
@@ -80,7 +80,7 @@ export default function AdminAdvicePage() {
       {adviceQuery.error ? (
         <ErrorState error={adviceQuery.error} onRetry={() => adviceQuery.refetch()} />
       ) : adviceQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : records.length === 0 ? (
         <EmptyState
           icon={MessageSquareText}

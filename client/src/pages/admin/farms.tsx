@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { useAdminFarms } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/lib/utils';
@@ -78,7 +78,7 @@ export default function AdminFarmsPage() {
       {farmsQuery.error ? (
         <ErrorState error={farmsQuery.error} onRetry={() => farmsQuery.refetch()} />
       ) : farmsQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : farms.length === 0 ? (
         <EmptyState
           icon={Sprout}

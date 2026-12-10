@@ -34,7 +34,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState , ListSkeleton } from '@/components/common/States';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
 import { api } from '@/api/endpoints';
 import { useKnowledge, queryKeys } from '@/api/hooks';
@@ -336,7 +336,7 @@ export default function AdminKnowledgePage() {
           {knowledgeQuery.error ? (
             <ErrorState error={knowledgeQuery.error} onRetry={() => knowledgeQuery.refetch()} />
           ) : knowledgeQuery.isPending ? (
-            <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+            <ListSkeleton />
           ) : filteredCount === 0 ? (
             <EmptyState
               icon={BookOpen}

@@ -16,7 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useAdminUsers, queryKeys } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
@@ -123,7 +123,7 @@ export default function AdminUsersPage() {
       {usersQuery.error ? (
         <ErrorState error={usersQuery.error} onRetry={() => usersQuery.refetch()} />
       ) : usersQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : users.length === 0 ? (
         <EmptyState icon={Users} title={t('admin.usersEmptyTitle')} description={t('admin.usersEmptyBody')} />
       ) : (

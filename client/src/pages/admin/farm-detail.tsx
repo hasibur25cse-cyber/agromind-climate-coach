@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState , ListSkeleton } from '@/components/common/States';
 import { useAdminFarm } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDate, formatDateTime, formatNumber } from '@/lib/utils';
@@ -51,7 +51,7 @@ export default function AdminFarmDetailPage() {
       {farmQuery.error ? (
         <ErrorState error={farmQuery.error} onRetry={() => farmQuery.refetch()} />
       ) : farmQuery.isPending || !detail || !farm ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton rows={4} />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           <Card>

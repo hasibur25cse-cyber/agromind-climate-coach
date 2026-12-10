@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useAdminStats, useAdminUsers, queryKeys } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
@@ -90,7 +90,7 @@ export default function AdminOfficersPage() {
       {officersQuery.error ? (
         <ErrorState error={officersQuery.error} onRetry={() => officersQuery.refetch()} />
       ) : officersQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : officers.length === 0 ? (
         <EmptyState
           icon={UserCheck}

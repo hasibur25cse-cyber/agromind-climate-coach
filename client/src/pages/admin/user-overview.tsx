@@ -4,7 +4,7 @@ import { ArrowLeft, LifeBuoy, MessageSquareText, Sprout, UserRound } from 'lucid
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState , ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
 import { useAdminUserOverview } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -37,7 +37,7 @@ export default function AdminUserOverviewPage() {
       {overviewQuery.error ? (
         <ErrorState error={overviewQuery.error} onRetry={() => overviewQuery.refetch()} />
       ) : overviewQuery.isPending || !data || !user ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton rows={4} />
       ) : (
         <>
           <Card className="mb-5">

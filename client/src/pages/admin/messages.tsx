@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { useAdminMessageThread, useAdminMessageThreads } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn, formatDateTime } from '@/lib/utils';
@@ -41,7 +41,7 @@ export default function AdminMessagesPage() {
       {threadsQuery.error ? (
         <ErrorState error={threadsQuery.error} onRetry={() => threadsQuery.refetch()} />
       ) : threadsQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : threads.length === 0 ? (
         <EmptyState
           icon={MessagesSquare}
@@ -109,7 +109,7 @@ export default function AdminMessagesPage() {
               ) : threadQuery.error ? (
                 <ErrorState error={threadQuery.error} onRetry={() => threadQuery.refetch()} compact />
               ) : threadQuery.isPending || !thread ? (
-                <div className="h-48 animate-pulse rounded-lg bg-muted" aria-hidden="true" />
+                <ListSkeleton rows={3} />
               ) : (
                 <ul className="space-y-3">
                   {thread.messages.map((message) => (

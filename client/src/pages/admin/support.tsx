@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useAdminSupportReports, queryKeys } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
@@ -173,7 +173,7 @@ export default function AdminSupportPage() {
       {reportsQuery.error ? (
         <ErrorState error={reportsQuery.error} onRetry={() => reportsQuery.refetch()} />
       ) : reportsQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : reports.length === 0 ? (
         <EmptyState
           icon={LifeBuoy}

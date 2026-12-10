@@ -29,7 +29,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { Select } from '@/components/ui/input';
-import { PageHeader, ErrorState, EmptyState, StatsSkeleton } from '@/components/common/States';
+import { PageHeader, ErrorState, EmptyState, StatsSkeleton, ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
 import {
   useAdminAuditLog,
@@ -434,7 +434,7 @@ export default function AdminDashboardPage() {
           {auditQuery.error ? (
             <ErrorState error={auditQuery.error} onRetry={() => auditQuery.refetch()} compact />
           ) : auditQuery.isPending ? (
-            <div className="h-56 animate-pulse rounded-lg bg-muted" aria-hidden="true" />
+            <ListSkeleton rows={4} />
           ) : (audit?.data.length ?? 0) === 0 ? (
             <EmptyState
               icon={Activity}

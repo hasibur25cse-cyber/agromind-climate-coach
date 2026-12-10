@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useAdminCommunityPosts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
@@ -167,7 +167,7 @@ export default function AdminCommunityPage() {
       {postsQuery.error ? (
         <ErrorState error={postsQuery.error} onRetry={() => postsQuery.refetch()} />
       ) : postsQuery.isPending ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton />
       ) : posts.length === 0 ? (
         <EmptyState
           icon={UsersRound}

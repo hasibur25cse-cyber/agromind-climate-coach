@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { PageHeader, ErrorState } from '@/components/common/States';
+import { PageHeader, ErrorState, ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
 import { useAdminMarketOverview } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -41,7 +41,7 @@ export default function AdminMarketPage() {
       {overviewQuery.error ? (
         <ErrorState error={overviewQuery.error} onRetry={() => overviewQuery.refetch()} />
       ) : overviewQuery.isPending || !overview ? (
-        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <ListSkeleton rows={4} />
       ) : (
         <>
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
