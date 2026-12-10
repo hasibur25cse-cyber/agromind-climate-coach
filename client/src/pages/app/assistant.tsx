@@ -9,10 +9,16 @@ import { Label } from '@/components/ui/label';
 import { ErrorState, PageSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useFarms } from '@/api/hooks';
-import type { AdvisorSource, Farm } from '@/api/types';
+import type { AdvisorSource, Farm, FertilizerDoseSeason, FertilizerSoilLevel } from '@/api/types';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useToast } from '@/providers/ToastProvider';
-import { buildCareSchedule, seasonKeyForDate, summarizeRisks } from '@/lib/assistant';
+import {
+  buildCareSchedule,
+  doseNutrientSummary,
+  doseProductSummary,
+  seasonKeyForDate,
+  summarizeRisks,
+} from '@/lib/assistant';
 import { displayCrops } from '@/lib/crops';
 import { cn } from '@/lib/utils';
 
@@ -63,7 +69,10 @@ export default function AssistantPage() {
   const askAdvisor = async (question: string, cropKey?: string) => {
     setBusyAction('ask');
     try {
-      const result = await api.advisor.ask({ question, language, cropKey });
+      // The selected farm travels with the question so the server can route
+      // to the farm's own data (dose tables, risk snapshots, care tasks)
+      // and answer directly in this chat.
+      const result = await api.advisor.ask({ question, language, cropKey, farmId: selectedFarm?.id });
       push({ role: 'assistant', text: result.answer, sources: result.sources });
     } catch {
       fail();
@@ -96,21 +105,38 @@ export default function AssistantPage() {
         }
       } else if (action === 'fertilizer') {
         push({ role: 'user', text: t('assistant.actions.fertilizer') });
-        const dose = await api.farms.fertilizerDosage(selectedFarm.id);
-        if (!dose.available) {
+        // Direct answer: fetch the verified dose for every soil-test level
+        // and state the numbers here in the chat. The tab link below is
+        // only garnish for the full table — never the answer itself.
+        const doseSeason: FertilizerDoseSeason = {
+          kharif1: 'aus',
+          kharif2: 'aman',
+          rabi: 'boro',
+        }[seasonKeyForDate(new Date())] as FertilizerDoseSeason;
+        const levels: FertilizerSoilLevel[] = ['optimum', 'medium', 'low', 'very_low'];
+        const results = await Promise.all(
+          levels.map((soilLevel) => api.farms.fertilizerDosage(selectedFarm.id, { soilLevel, season: doseSeason })),
+        );
+        const available = levels
+          .map((soilLevel, index) => ({ soilLevel, dose: results[index] }))
+          .filter(({ dose }) => dose.available && doseNutrientSummary(dose));
+        if (available.length === 0) {
           push({
             role: 'assistant',
             text: t('assistant.fertilizerUnavailable'),
             link: { label: t('assistant.openFertilizerTab'), to: `/app/farms/${selectedFarm.id}?tab=fertilizer` },
           });
         } else {
-          const rows = (dose.nutrientTargets ? Object.entries(dose.nutrientTargets) : [])
-            .filter(([, value]) => typeof value === 'number')
-            .map(([key, value]) => `• ${key}: ${value}`)
+          const first = available[0].dose;
+          const lines = available
+            .map(({ soilLevel, dose }) => `• ${t(`fertilizer.dose.soil.${soilLevel}`)}: ${doseNutrientSummary(dose)}`)
             .join('\n');
+          const products = doseProductSummary(first, language);
           push({
             role: 'assistant',
-            text: `${t('assistant.fertilizerIntro', { crop: dose.cropNameBn ?? dose.cropNameEn ?? selectedFarm.crop.name })}\n${rows}`,
+            text:
+              `${t('assistant.fertilizerIntro', { crop: first.cropNameBn ?? first.cropNameEn ?? selectedFarm.crop.name })}\n${lines}` +
+              (products ? `\n${t('fertilizer.dose.productEquivalent')}: ${products}` : ''),
             link: { label: t('assistant.openFertilizerTab'), to: `/app/farms/${selectedFarm.id}?tab=fertilizer` },
           });
         }
