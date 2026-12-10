@@ -22,11 +22,12 @@ const buttonVariants = cva(
         link: 'text-accent underline-offset-4 hover:text-accent/80 hover:underline',
       },
       size: {
-        sm: 'h-9 px-3 text-xs',
-        default: 'h-11 px-5 text-sm',
+        // Every size keeps a ≥44px tap target for elderly farmers.
+        sm: 'min-h-11 px-3.5 text-[0.8125rem]',
+        default: 'min-h-11 px-5 text-sm',
         lg: 'min-h-[3.25rem] px-7 text-base',
         icon: 'h-11 w-11',
-        'icon-sm': 'h-9 w-9',
+        'icon-sm': 'h-11 w-11',
       },
     },
     defaultVariants: { variant: 'default', size: 'default' },

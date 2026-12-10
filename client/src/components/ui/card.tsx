@@ -24,7 +24,15 @@ Card.displayName = 'Card';
 
 const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn('flex flex-col gap-2 p-5 sm:p-6', className)} {...props} />
+    <div
+      ref={ref}
+      className={cn(
+        // Soft green-tinted header strip, uniform across farmer/officer/admin.
+        'flex flex-col gap-2 rounded-t-[inherit] border-b border-primary/10 bg-primary-soft/30 p-5 sm:p-6',
+        className,
+      )}
+      {...props}
+    />
   ),
 );
 CardHeader.displayName = 'CardHeader';
