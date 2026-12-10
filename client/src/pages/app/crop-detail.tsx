@@ -26,6 +26,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { useToast } from '@/providers/ToastProvider';
 import { daysUntil, formatDate } from '@/lib/utils';
 import { cropEntryId } from '@/lib/crops';
+import { cropImagePath } from '@/components/domain/CropImage';
 import { countdownText } from './MyCropsSections';
 
 const CARE_TYPES: CareLogType[] = ['fertilizer', 'irrigation', 'pesticide', 'observation', 'other'];
@@ -116,6 +117,7 @@ export default function CropDetailPage() {
 
   const harvestDays = daysUntil(entry.expectedHarvestDate);
   const harvestText = harvestDays !== null ? countdownText(t, harvestDays) : null;
+  const cropBanner = cropImagePath(null, entry.name);
 
   const submitCareLog = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -148,6 +150,13 @@ export default function CropDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         {t('cropDetail.backToFarm')}
       </Link>
+      {cropBanner ? (
+        <img
+          src={cropBanner}
+          alt={entry.name}
+          className="h-40 w-full rounded-2xl object-cover shadow-sm sm:h-52"
+        />
+      ) : null}
       <PageHeader
         title={entry.name}
         description={t('cropDetail.subtitle', { farm: farm.name })}

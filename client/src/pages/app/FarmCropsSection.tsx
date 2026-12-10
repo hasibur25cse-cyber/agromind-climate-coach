@@ -17,6 +17,7 @@ import {
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { CropImage } from '@/components/domain/CropImage';
 import { useArchiveCrop, useUpdateFarm } from '@/api/hooks';
 import type { CropStage, CropTaskType, Farm, FarmCropEntry, FarmCropInput } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
@@ -411,9 +412,7 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
             const body = (
               <>
                 <div className="flex items-start gap-3">
-                  <span className="icon-tile h-11 w-11 shrink-0 bg-tab-advice-soft text-tab-advice ring-1 ring-tab-advice/15">
-                    <Sprout className="h-5 w-5" aria-hidden="true" />
-                  </span>
+                  <CropImage cropName={entry.name} alt={entry.name} className="h-11 w-11" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-base font-bold">
                       {entry.name}

@@ -7,11 +7,12 @@ import {
   ClipboardCheck,
   ClipboardList,
   CloudSun,
+  FlaskConical,
   MapPin,
   PlusCircle,
   RefreshCw,
+  RotateCcw,
   Settings2,
-  ShieldAlert,
   Sparkles,
   Sprout,
 } from 'lucide-react';
@@ -41,29 +42,30 @@ function BmdWarningBanner() {
 function QuickActions({ farmId }: { farmId?: string }) {
   const { t } = useTranslation();
   const cards = [
-    { icon: ShieldAlert, tone: 'border-tab-risk/25 bg-tab-risk-soft/40', tile: 'bg-tab-risk-soft text-tab-risk ring-tab-risk/15', label: t('dashboard.quick.risk'), to: farmId ? `/app/farms/${farmId}?tab=risk` : '/app/farms/new' },
     { icon: ClipboardList, tone: 'border-tab-advice/25 bg-tab-advice-soft/40', tile: 'bg-tab-advice-soft text-tab-advice ring-tab-advice/15', label: t('dashboard.quick.actions'), to: farmId ? `/app/farms/${farmId}?tab=advice` : '/app/farms/new' },
-    { icon: CloudSun, tone: 'border-tab-rotation/25 bg-tab-rotation-soft/40', tile: 'bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/15', label: t('dashboard.quick.weather'), to: farmId ? `/app/farms/${farmId}?tab=risk` : '/app/farms/new' },
-];
+    { icon: CloudSun, tone: 'border-tab-risk/25 bg-tab-risk-soft/40', tile: 'bg-tab-risk-soft text-tab-risk ring-tab-risk/15', label: t('dashboard.quick.weather'), to: farmId ? `/app/farms/${farmId}?tab=risk` : '/app/farms/new' },
+    { icon: RotateCcw, tone: 'border-tab-rotation/25 bg-tab-rotation-soft/40', tile: 'bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/15', label: t('dashboard.quick.rotation'), to: farmId ? `/app/farms/${farmId}?tab=rotation` : '/app/farms/new' },
+    { icon: FlaskConical, tone: 'border-tab-fertilizer/25 bg-tab-fertilizer-soft/40', tile: 'bg-tab-fertilizer-soft text-tab-fertilizer ring-tab-fertilizer/15', label: t('dashboard.quick.fertilizer'), to: farmId ? `/app/farms/${farmId}?tab=fertilizer` : '/app/farms/new' },
+  ];
   return (
     <section aria-label={t('dashboard.quick.label')}>
       <h2 className="sr-only">{t('dashboard.quick.label')}</h2>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((card) => (
-      <Link
-        key={card.label}
-        to={card.to}
-        className={cn('flex min-h-[5.5rem] items-center gap-3 rounded-2xl border p-4 shadow-xs transition hover:shadow-md', card.tone)}>
-        <span className={cn('icon-tile h-11 w-11', card.tile)}>
-          <card.icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <span className="text-lg font-bold">{card.label}</span>
-      </Link>
-      ))}
-        
+          <Link
+            key={card.label}
+            to={card.to}
+            className={cn('flex min-h-[5.5rem] items-center gap-3 rounded-2xl border p-4 shadow-xs transition hover:shadow-md', card.tone)}
+          >
+            <span className={cn('icon-tile h-11 w-11', card.tile)}>
+              <card.icon className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="text-lg font-bold">{card.label}</span>
+          </Link>
+        ))}
       </div>
     </section>
-    );
+  );
 }
 export default function DashboardPage() {
   const { t, i18n } = useTranslation();
@@ -132,13 +134,13 @@ export default function DashboardPage() {
   if (farms.length === 0) {
     return (
       <>
+        <QuickActions />
         <PageHeader
           title={t('dashboard.title')}
           description={t('dashboard.subtitle')}
           eyebrow={user ? `${t('dashboard.greeting')}, ${user.name}` : undefined}
         />
         <BmdWarningBanner />
-        <QuickActions />
         <EmptyState
           icon={Sprout}
           title={t('dashboard.noFarmTitle')}
@@ -176,6 +178,7 @@ export default function DashboardPage() {
 
   return (
     <>
+      <QuickActions farmId={selectedFarm?.id} />
       <PageHeader
         eyebrow={user ? `${t('dashboard.greeting')}, ${user.name}` : undefined}
         title={t('dashboard.title')}
@@ -198,8 +201,7 @@ export default function DashboardPage() {
         }
       />
       <BmdWarningBanner />
-      <QuickActions farmId={selectedFarm?.id} />
-<TodayActivitiesSection farms={farms} />
+      <TodayActivitiesSection farms={farms} />
       <MyCropsSection farms={farms} />
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-sand/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
