@@ -24,6 +24,16 @@
 
 export type MarketLevel = 'retail' | 'wholesale';
 export type DemandLevel = 'high' | 'moderate' | 'low' | 'seasonal';
+
+export type ImportLevel = 'high' | 'partial' | 'low' | 'none';
+
+/**
+ * Import notes are QUALITATIVE summaries of Bangladesh's well-established
+ * trade pattern per crop (Bangladesh Bank import statistics / BBS trade
+ * reporting). No live per-crop tonnage or value is asserted anywhere.
+ */
+export const IMPORT_SOURCE =
+  'General trade pattern for Bangladesh, summarised from Bangladesh Bank import statistics and BBS trade reporting — qualitative only; no live per-crop trade figures are asserted.';
 export type EstimateDirection = 'up' | 'down' | 'flat' | 'mixed';
 export type EstimateConfidence = 'low' | 'medium';
 
@@ -91,6 +101,8 @@ export interface MarketCrop {
   demandNow: { level: DemandLevel; note: BilingualText };
   regionalDemand: BilingualText;
   nationalDemand: BilingualText;
+  /** How much Bangladesh depends on imports for this crop (qualitative). */
+  importInfo: { level: ImportLevel; note: BilingualText };
   exportGroup: string | null;
   costAnchorAvailable: boolean;
   dataNotes: BilingualText[];
@@ -357,6 +369,13 @@ export const MARKET_CROPS: MarketCrop[] = [
       en: 'Rice demand is nationwide and year-round; the government also buys paddy/rice each season at announced procurement prices (Boro 2026: paddy Tk 36/kg), which supports farm-gate demand in producing districts.',
       bn: 'চালের চাহিদা সারা দেশে সারা বছরই থাকে; সরকারও প্রতি মৌসুমে ঘোষিত সংগ্রহ মূল্যে ধান/চাল কেনে (বোরো ২০২৬: ধান ৩৬ টাকা/কেজি), যা উৎপাদনকারী জেলাগুলোতে খামার-পর্যায়ের চাহিদা ধরে রাখে।',
     },
+    importInfo: {
+      level: 'low',
+      note: {
+        en: 'Bangladesh is broadly self-sufficient in rice. The government imports rice only in shortfall years — for example after major floods — to stabilise prices; it is not a routine, every-year import.',
+        bn: 'বাংলাদেশ চালে মোটামুটি স্বয়ংসম্পূর্ণ। ঘাটতির বছরেই — যেমন বড় বন্যার পর — দাম স্থিতিশীল রাখতে সরকার চাল আমদানি করে; এটি প্রতি বছরের নিয়মিত আমদানি নয়।',
+      },
+    },
     exportGroup: null,
     costAnchorAvailable: true,
     dataNotes: [],
@@ -404,6 +423,13 @@ export const MARKET_CROPS: MarketCrop[] = [
     nationalDemand: {
       en: 'Government procurement is a major paddy buyer each season (Boro 2026: Tk 36/kg; Aman 2026: Tk 35/kg), alongside rice millers nationwide.',
       bn: 'প্রতি মৌসুমে সরকারি সংগ্রহ ধানের বড় ক্রেতা (বোরো ২০২৬: ৩৬ টাকা/কেজি; আমন ২০২৬: ৩৫ টাকা/কেজি), পাশাপাশি সারা দেশের চালকলগুলোও কেনে।',
+    },
+    importInfo: {
+      level: 'none',
+      note: {
+        en: 'Paddy itself is not imported at all — whenever rice is imported, it arrives as milled rice. The paddy a farmer sells always comes from domestic harvests.',
+        bn: 'ধান নিজে মোটেও আমদানি হয় না — চাল আমদানি হলেও তা আসে মিলের চাল হিসেবে। কৃষকের বিক্রি করা ধান সবসময় দেশের ফসল থেকেই আসে।',
+      },
     },
     exportGroup: null,
     costAnchorAvailable: true,
@@ -457,6 +483,13 @@ export const MARKET_CROPS: MarketCrop[] = [
       en: 'Atta is a daily staple across the country; FPMU tracks Dhaka atta prices fortnightly alongside rice as a national food-price indicator.',
       bn: 'আটা সারা দেশের দৈনন্দিন প্রধান খাদ্য; FPMU জাতীয় খাদ্য-দামের সূচক হিসেবে পাক্ষিকভাবে চালের পাশাপাশি ঢাকার আটার দাম অনুসরণ করে।',
     },
+    importInfo: {
+      level: 'high',
+      note: {
+        en: 'Bangladesh grows only a small fraction of the wheat it consumes — the large majority is imported every year. That is why local atta prices follow international wheat prices and the exchange rate so closely.',
+        bn: 'বাংলাদেশ তার প্রয়োজনীয় গমের খুব সামান্য অংশই নিজে উৎপাদন করে — বেশিরভাগই প্রতি বছর আমদানি হয়। তাই স্থানীয় আটার দাম আন্তর্জাতিক গমের দাম ও ডলারের হারের সঙ্গে এত ঘনিষ্ঠভাবে ওঠানামা করে।',
+      },
+    },
     exportGroup: null,
     costAnchorAvailable: false,
     dataNotes: [],
@@ -495,6 +528,13 @@ export const MARKET_CROPS: MarketCrop[] = [
     nationalDemand: {
       en: 'No verified national demand figure for maize exists in the sources used here; none is asserted.',
       bn: 'এখানে ব্যবহৃত উৎসে ভুট্টার জাতীয় চাহিদার যাচাইকৃত কোনো সংখ্যা নেই; তাই কিছু দাবি করা হয়নি।',
+    },
+    importInfo: {
+      level: 'partial',
+      note: {
+        en: 'Domestic maize production has grown strongly with poultry and livestock-feed demand and now covers most of the need; imports still fill the gap in tight years.',
+        bn: 'পোল্ট্রি ও পশুখাদ্যের চাহিদায় দেশে ভুট্টার উৎপাদন অনেক বেড়েছে এবং এখন বেশিরভাগ চাহিদাই মেটে; তবে সংকটের বছরগুলোতে ঘাটতি পূরণে আমদানি হয়।',
+      },
     },
     exportGroup: null,
     costAnchorAvailable: false,
@@ -535,6 +575,13 @@ export const MARKET_CROPS: MarketCrop[] = [
     nationalDemand: {
       en: 'Lentil demand is nationwide and steady; it is one of the few foods with a long monthly price record (World Bank RTFP, estimate-based), reflecting its staple status.',
       bn: 'মসুরের চাহিদা সারা দেশে স্থির; অল্প কয়েকটি খাদ্যের একটি যার দীর্ঘ মাসিক দাম-রেকর্ড আছে (World Bank RTFP, অনুমান-ভিত্তিক) — যা এর প্রধান-খাদ্য মর্যাদাই দেখায়।',
+    },
+    importInfo: {
+      level: 'high',
+      note: {
+        en: 'Pulses are among Bangladesh\'s major food imports — a large share of the lentils eaten here is imported, mainly from Canada and Australia, so retail lentil prices track import prices closely.',
+        bn: 'ডাল বাংলাদেশের প্রধান খাদ্য-আমদানিগুলোর একটি — এখানে খাওয়া মসুর ডালের বড় অংশই আমদানি হয়, প্রধানত কানাডা ও অস্ট্রেলিয়া থেকে; তাই খুচরা দাম আমদানি দামের সঙ্গে ঘনিষ্ঠভাবে ওঠানামা করে।',
+      },
     },
     exportGroup: null,
     costAnchorAvailable: false,
@@ -581,6 +628,13 @@ export const MARKET_CROPS: MarketCrop[] = [
     nationalDemand: {
       en: 'Demand is nationwide and steady, with mung dal priced at a premium over masur in both DAM and TCB lists.',
       bn: 'চাহিদা সারা দেশে স্থির; DAM ও TCB দুই তালিকাতেই মুগ ডালের দাম মসুরের চেয়ে বেশি থাকে।',
+    },
+    importInfo: {
+      level: 'partial',
+      note: {
+        en: 'Part of the mungbean supply is imported — including from Myanmar and Australia — especially in years when the local harvest falls short.',
+        bn: 'মুগ ডালের সরবরাহের একটি অংশ আমদানি হয় — মিয়ানমার ও অস্ট্রেলিয়াসহ — বিশেষ করে যেসব বছর স্থানীয় ফলন কম হয়।',
+      },
     },
     exportGroup: null,
     costAnchorAvailable: false,
@@ -636,6 +690,13 @@ MARKET_CROPS.push(
       en: 'Potato demand is nationwide and year-round; cold-storage capacity in producing districts decides how much of the harvest reaches later months.',
       bn: 'আলুর চাহিদা সারা দেশে সারা বছর থাকে; উৎপাদনকারী জেলাগুলোর হিমাগার ধারণক্ষমতাই ঠিক করে ফসলের কতটা পরের মাসগুলোতে পৌঁছাবে।',
     },
+    importInfo: {
+      level: 'none',
+      note: {
+        en: 'Bangladesh grows more potatoes than it eats and exports the surplus — there is no import need for table potatoes.',
+        bn: 'বাংলাদেশ খাওয়ার চেয়ে বেশি আলু উৎপাদন করে এবং উদ্বৃত্ত রপ্তানি করে — খাওয়ার আলুর কোনো আমদানির প্রয়োজন নেই।',
+      },
+    },
     exportGroup: 'vegetables',
     costAnchorAvailable: false,
     dataNotes: [],
@@ -685,6 +746,13 @@ MARKET_CROPS.push(
     nationalDemand: {
       en: 'Demand is nationwide and inelastic for this essential; year-to-year price levels vary sharply with harvest size and imports (BBS/snapshot notes).',
       bn: 'এই অপরিহার্য পণ্যের চাহিদা সারা দেশে এবং অনমনীয়; বছরভেদে দামের মাত্রা ফসলের আকার ও আমদানির ওপর তীব্রভাবে বদলায় (BBS/স্ন্যাপশট নোট)।',
+    },
+    importInfo: {
+      level: 'partial',
+      note: {
+        en: 'The local harvest covers most of the year, but onions are regularly imported — mainly from India — in the lean season and whenever local prices spike.',
+        bn: 'স্থানীয় ফসল বছরের বেশিরভাগ সময় চাহিদা মেটায়, তবে সংকটের মৌসুমে এবং স্থানীয় দাম হঠাৎ বেড়ে গেলে নিয়মিত পেঁয়াজ আমদানি হয় — প্রধানত ভারত থেকে।',
+      },
     },
     exportGroup: null,
     costAnchorAvailable: false,
@@ -767,6 +835,13 @@ MARKET_CROPS.push(
       en: 'Mustard oil is a traditional cooking oil nationwide; EPB also records oilseeds among export product groups (US$24.06M in FY2024-25).',
       bn: 'সরিষার তেল সারা দেশের ঐতিহ্যবাহী রান্নার তেল; EPB রপ্তানি পণ্য-গ্রুপের মধ্যেও তৈলবীজ রাখে (২০২৪-২৫ অর্থবছরে US$24.06M)।',
     },
+    importInfo: {
+      level: 'partial',
+      note: {
+        en: 'Mustard seed itself is mostly grown locally, but Bangladesh\'s edible-oil supply as a whole depends heavily on imported soybean and palm oil — and those import prices strongly influence what farmers receive for mustard seed.',
+        bn: 'সরিষার বীজ বেশিরভাগই দেশে উৎপন্ন হয়, তবে বাংলাদেশের মোট ভোজ্যতেলের সরবরাহ আমদানি করা সয়াবিন ও পাম তেলের ওপর বেশি নির্ভরশীল — আর সেই আমদানি দামই কৃষকের সরিষার দামে বড় প্রভাব ফেলে।',
+      },
+    },
     exportGroup: 'oilseeds',
     costAnchorAvailable: false,
     dataNotes: [],
@@ -809,6 +884,13 @@ MARKET_CROPS.push(
       en: 'Jute is one of Bangladesh\u2019s signature export earners: jute & jute goods were ≈ US$820M in FY2024-25 (EPB), reported separately from agricultural products.',
       bn: 'পাট বাংলাদেশের অন্যতম স্বাক্ষর রপ্তানি আয়ের উৎস: পাট ও পাটজাত পণ্য ২০২৪-২৫ অর্থবছরে ≈ US$820M (EPB), কৃষিপণ্য থেকে আলাদাভাবে হিসাব করা হয়।',
     },
+    importInfo: {
+      level: 'none',
+      note: {
+        en: 'Bangladesh is one of the world\'s leading jute producers and a major exporter of raw jute — there is no import need.',
+        bn: 'বাংলাদেশ বিশ্বের অন্যতম শীর্ষ পাট উৎপাদক এবং কাঁচা পাটের বড় রপ্তানিকারক — আমদানির কোনো প্রয়োজন নেই।',
+      },
+    },
     exportGroup: 'jute',
     costAnchorAvailable: false,
     dataNotes: [],
@@ -847,6 +929,13 @@ MARKET_CROPS.push(
     nationalDemand: {
       en: 'Demand is nationwide as a daily vegetable; vegetables as a group earned US$81.12M in exports in FY2024-25 (EPB).',
       bn: 'দৈনন্দিন সবজি হিসেবে চাহিদা সারা দেশে; সবজি গ্রুপ হিসেবে ২০২৪-২৫ অর্থবছরে রপ্তানি আয় US$81.12M (EPB)।',
+    },
+    importInfo: {
+      level: 'none',
+      note: {
+        en: 'Brinjal is highly perishable and is grown and eaten locally throughout the year — imports are negligible.',
+        bn: 'বেগুন অত্যন্ত পচনশীল এবং সারা বছর স্থানীয়ভাবে উৎপন্ন ও খাওয়া হয় — আমদানি নগণ্য।',
+      },
     },
     exportGroup: 'vegetables',
     costAnchorAvailable: false,
@@ -896,6 +985,13 @@ MARKET_CROPS.push(
       en: 'Demand is nationwide and steady for this daily essential; prices, not demand, are what swing. Vegetables as a group earned US$81.12M in exports in FY2024-25 (EPB).',
       bn: 'এই দৈনন্দিন অপরিহার্য পণ্যের চাহিদা সারা দেশে স্থির; ওঠানামা করে দাম, চাহিদা নয়। সবজি গ্রুপ হিসেবে ২০২৪-২৫ অর্থবছরে রপ্তানি আয় US$81.12M (EPB)।',
     },
+    importInfo: {
+      level: 'partial',
+      note: {
+        en: 'Green chilli is supplied locally, but dried chilli is imported in significant quantities in some years — mainly from India and China — especially when local prices rise.',
+        bn: 'কাঁচা মরিচ স্থানীয়ভাবেই মেলে, তবে শুকনো মরিচ কোনো কোনো বছর উল্লেখযোগ্য পরিমাণে আমদানি হয় — প্রধানত ভারত ও চীন থেকে — বিশেষ করে স্থানীয় দাম বেড়ে গেলে।',
+      },
+    },
     exportGroup: 'vegetables',
     costAnchorAvailable: false,
     dataNotes: [],
@@ -939,6 +1035,13 @@ MARKET_CROPS.push(
     nationalDemand: {
       en: 'Demand is nationwide as a daily vegetable; vegetables as a group earned US$81.12M in exports in FY2024-25 (EPB).',
       bn: 'দৈনন্দিন সবজি হিসেবে চাহিদা সারা দেশে; সবজি গ্রুপ হিসেবে ২০২৪-২৫ অর্থবছরে রপ্তানি আয় US$81.12M (EPB)।',
+    },
+    importInfo: {
+      level: 'low',
+      note: {
+        en: 'Tomatoes are seasonal and highly perishable; nearly all supply is domestic, with only small off-season imports in some years.',
+        bn: 'টমেটো মৌসুমি ও অত্যন্ত পচনশীল; প্রায় পুরো সরবরাহই দেশীয়, কোনো কোনো বছর অফ-সিজনে সামান্য আমদানি হয় মাত্র।',
+      },
     },
     exportGroup: 'vegetables',
     costAnchorAvailable: false,
@@ -1032,6 +1135,7 @@ export interface MarketCropDetail {
     source: string;
     generalNote: BilingualText;
   };
+  importInfo: { level: ImportLevel; note: BilingualText; source: string };
   costAnchor: {
     available: boolean;
     anchors: CostAnchor[];
@@ -1200,6 +1304,7 @@ export function getMarketCropDetail(key: string): MarketCropDetail | null {
       source: EXPORT_HIGHLIGHTS.source,
       generalNote: EXPORT_HIGHLIGHTS.generalNote,
     },
+    importInfo: { level: crop.importInfo.level, note: crop.importInfo.note, source: IMPORT_SOURCE },
     costAnchor: {
       available: crop.costAnchorAvailable,
       anchors: crop.costAnchorAvailable ? PADDY_COST_ANCHORS : [NO_COST_ANCHOR],
