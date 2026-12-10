@@ -25,6 +25,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
 import { PageHeader } from '@/components/common/States';
 import MapView from '@/components/domain/MapView';
+import { CropPlanningInsights } from './CropPlanningInsights';
 import { useCreateFarm, useCropCatalog, useDistricts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -207,6 +208,22 @@ export default function NewFarmPage() {
 
   const selectedDistrictName = form.watch('district');
   const selectedDistrict: DistrictRef | undefined = districts.find((item) => item.district === selectedDistrictName);
+
+  // Round 2, Phase B2 (point 9): resolve the typed primary-crop name to a
+  // catalog key so the planning step can show that crop's market outlook and
+  // pest/weather risks. Matches the English name, Bangla name, or an alias.
+  const cropNameValue = form.watch('cropName');
+  const selectedCatalogCrop = useMemo(() => {
+    const typed = (cropNameValue ?? '').trim();
+    if (!typed) return undefined;
+    const lowered = typed.toLowerCase();
+    return (cropsQuery.data ?? []).find(
+      (crop) =>
+        crop.nameEn.toLowerCase() === lowered ||
+        crop.nameBn === typed ||
+        (crop.aliases ?? []).some((alias) => alias.toLowerCase() === lowered),
+    );
+  }, [cropsQuery.data, cropNameValue]);
   const upazilas = useMemo(
     () => sortUpazilasByName(selectedDistrict?.upazilas ?? [], resolveDistrictLang(i18n.language)),
     [selectedDistrict, i18n.language],
@@ -837,6 +854,9 @@ export default function NewFarmPage() {
               
 
  
+          {selectedCatalogCrop ? (
+                    <CropPlanningInsights cropKey={selectedCatalogCrop.key} />
+                  ) : null}
           <div className="max-w-xs">
                     <Label htmlFor="size">{t('wizard.sizeLabel')}</Label>
                     <Input

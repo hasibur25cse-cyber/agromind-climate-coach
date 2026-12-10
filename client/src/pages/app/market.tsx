@@ -1,0 +1,481 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Banknote,
+  Globe2,
+  Info,
+  LineChart,
+  MapPin,
+  Scale,
+  Sprout,
+  TrendingUp,
+} from 'lucide-react';
+import { PageHeader } from '@/components/common/States';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useMarketCrop, useMarketCrops } from '@/api/hooks';
+import type {
+  MarketBilingualText,
+  MarketCropDetail,
+  MarketCropSummary,
+  MarketPriceEntry,
+} from '@/api/types';
+import { cn, formatDate, formatNumber } from '@/lib/utils';
+
+/**
+ * Crop Market tab (Round 2, Phase B1 — plan point 1).
+ *
+ * Honesty rules enforced by the API and kept by this UI:
+ * - every price is shown with its source, the date printed by the source,
+ *   its unit and its market level;
+ * - crops with no published board price show "no price" plus seasonal
+ *   notes — never an invented number;
+ * - the 2–3 month outlook is always badged as an ESTIMATE with the
+ *   disclaimer next to it.
+ */
+
+function pick(text: MarketBilingualText, language: string): string {
+  return language === 'en' ? text.en : text.bn;
+}
+
+function cropName(crop: { nameEn: string; nameBn: string }, language: string): string {
+  return language === 'en' ? crop.nameEn : crop.nameBn;
+}
+
+function unitLabel(unit: string, language: string): string {
+  if (unit === 'litre') return language === 'en' ? 'litre' : 'লিটার';
+  if (unit === 'kg') return language === 'en' ? 'kg' : 'কেজি';
+  return unit;
+}
+
+function PriceRange({
+  low,
+  high,
+  unit,
+  language,
+  className,
+}: {
+  low: number;
+  high: number;
+  unit: string;
+  language: string;
+  className?: string;
+}) {
+  return (
+    <span className={cn('font-bold', className)}>
+      ৳{formatNumber(low, language)}–{formatNumber(high, language)}
+      <span className="ms-1 text-xs font-medium text-muted-foreground">
+        / {unitLabel(unit, language)}
+      </span>
+    </span>
+  );
+}
+
+function DemandBadge({ level }: { level: MarketCropSummary['demandNow']['level'] }) {
+  const { t } = useTranslation();
+  return (
+    <Badge variant={level === 'high' ? 'default' : 'secondary'}>
+      {t('market.tab.demandNow')}: {t(`market.tab.demandLevel.${level}`)}
+    </Badge>
+  );
+}
+
+function PriceEntryRow({ entry, language }: { entry: MarketPriceEntry; language: string }) {
+  const { t } = useTranslation();
+  return (
+    <li className="border-b border-border/60 py-3 last:border-b-0">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-sm font-semibold">{language === 'en' ? entry.item : entry.itemBn}</span>
+        <PriceRange low={entry.priceLow} high={entry.priceHigh} unit={entry.unit} language={language} />
+      </div>
+      <p className="mt-1 text-xs leading-5 text-muted-foreground">
+        <Badge variant="outline" className="me-1.5">
+          {t(`market.tab.${entry.marketLevel}`)}
+        </Badge>
+        {entry.market} · {t('market.tab.priceAsOf')}: {formatDate(entry.priceDate, language)} ·{' '}
+        <a
+          href={entry.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-dotted underline-offset-2"
+        >
+          {entry.source}
+        </a>
+      </p>
+      {entry.note ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{entry.note}</p> : null}
+    </li>
+  );
+}
+
+function CropCard({
+  crop,
+  onSelect,
+}: {
+  crop: MarketCropSummary;
+  onSelect: (key: string) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  return (
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        onClick={() => onSelect(crop.key)}
+        className="block w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={`${cropName(crop, language)} — ${t('market.tab.viewDetails')}`}
+      >
+        {crop.imageSlug ? (
+          <img
+            src={`/images/crops/${crop.imageSlug}.jpg`}
+            alt={cropName(crop, language)}
+            className="h-36 w-full object-cover"
+            loading="lazy"
+          />
+        ) : null}
+        <CardHeader className="pb-2">
+          <CardTitle className="flex items-center justify-between gap-2 text-base">
+            {cropName(crop, language)}
+            <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-2.5">
+          {crop.latestPrice ? (
+            <>
+              <PriceRange
+                low={crop.latestPrice.low}
+                high={crop.latestPrice.high}
+                unit={crop.latestPrice.unit}
+                language={language}
+                className="text-lg"
+              />
+              <p className="text-xs leading-5 text-muted-foreground">
+                {t(`market.tab.${crop.latestPrice.marketLevel}`)} · {crop.latestPrice.market} ·{' '}
+                {formatDate(crop.latestPrice.priceDate, language)}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm font-semibold text-muted-foreground">{t('market.tab.noPrice')}</p>
+          )}
+          <DemandBadge level={crop.demandNow.level} />
+        </CardContent>
+      </button>
+    </Card>
+  );
+}
+
+function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () => void }) {
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
+  const price = detail.latestPrice;
+  const estimate = detail.estimate;
+
+  return (
+    <div>
+      <Button type="button" variant="ghost" size="sm" onClick={onBack} className="mb-4 -ms-2">
+        <ArrowLeft className="me-1.5 h-4 w-4" aria-hidden="true" />
+        {t('market.tab.backToList')}
+      </Button>
+
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
+        {detail.imageSlug ? (
+          <img
+            src={`/images/crops/${detail.imageSlug}.jpg`}
+            alt={cropName(detail, language)}
+            className="h-32 w-full rounded-2xl object-cover sm:w-48"
+          />
+        ) : null}
+        <div>
+          <h2 className="text-2xl font-bold">{cropName(detail, language)}</h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <DemandBadge level={detail.demandNow.level} />
+            {estimate ? (
+              <Badge variant="outline">
+                <LineChart className="me-1 h-3.5 w-3.5" aria-hidden="true" />
+                {t('market.tab.estimateBadge')}
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      {/* Current price — always visible when a published price exists */}
+      <Card className="mb-4">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Banknote className="h-5 w-5 text-primary" aria-hidden="true" />
+            {t('market.tab.currentPrice')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {price ? (
+            <>
+              <PriceRange low={price.low} high={price.high} unit={price.unit} language={language} className="text-2xl" />
+              <p className="text-sm leading-6 text-muted-foreground">
+                {language === 'en' ? price.item : price.itemBn} · {t(`market.tab.${price.marketLevel}`)} ·{' '}
+                {price.market} · {t('market.tab.priceAsOf')}: {formatDate(price.priceDate, language)} ·{' '}
+                <a href={price.sourceUrl} target="_blank" rel="noreferrer" className="underline decoration-dotted underline-offset-2">
+                  {price.source}
+                </a>
+              </p>
+            </>
+          ) : (
+            <p className="text-sm font-semibold">{t('market.tab.noPrice')}</p>
+          )}
+          {detail.priceFormNote ? (
+            <Alert variant="info">
+              <p className="text-sm leading-6">{pick(detail.priceFormNote, language)}</p>
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      {/* Estimate — prominently labelled, never presented as a forecast */}
+      {estimate ? (
+        <Card className="mb-4 border-warning/40">
+          <CardHeader>
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+              <TrendingUp className="h-5 w-5 text-warning" aria-hidden="true" />
+              {t('market.tab.estimateTitle')}
+              <Badge variant="warning">{t('market.tab.estimateBadge')}</Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <Alert variant="warning">
+              <p className="text-sm leading-6">{t('market.tab.estimateDisclaimer')}</p>
+            </Alert>
+            <p className="text-xs text-muted-foreground">
+              {t('market.tab.estimateBase', { date: formatDate(estimate.basePrice.priceDate, language) })} ·{' '}
+              {t('market.tab.confidence')}:{' '}
+              {t(estimate.confidence === 'medium' ? 'market.tab.confidenceMedium' : 'market.tab.confidenceLow')}
+            </p>
+            <ul className="divide-y divide-border/60">
+              {estimate.horizons.map((horizon) => (
+                <li key={horizon.monthsAhead} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <span className="text-sm font-semibold">
+                    {t('market.tab.monthsAhead', { count: horizon.monthsAhead })}
+                    <span className="ms-2 text-xs font-medium text-muted-foreground">
+                      {t(`market.tab.direction.${horizon.direction}`)}
+                    </span>
+                  </span>
+                  <PriceRange low={horizon.low} high={horizon.high} unit={horizon.unit} language={language} />
+                </li>
+              ))}
+            </ul>
+            <CollapsibleSection
+              title={t('market.tab.methodTitle')}
+              icon={<Info className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+            >
+              <p className="text-sm leading-6 text-muted-foreground">{estimate.methodNote}</p>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">{estimate.seasonalBasis}</p>
+            </CollapsibleSection>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {/* Demand now + availability */}
+      <Card className="mb-4">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <MapPin className="h-5 w-5 text-primary" aria-hidden="true" />
+            {t('market.tab.demandNow')} · {t('market.tab.availability')}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm leading-6">
+          <p>{pick(detail.demandNow.note, language)}</p>
+          <p className="text-muted-foreground">{pick(detail.availabilityNote, language)}</p>
+        </CardContent>
+      </Card>
+
+      <div className="space-y-3">
+        {detail.priceEntries.length > 0 || detail.relatedEntries.length > 0 ? (
+          <CollapsibleSection
+            title={t('market.tab.priceHistory')}
+            description={t('market.tab.priceHistoryDesc')}
+            icon={<Banknote className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+          >
+            {detail.priceEntries.length > 0 ? (
+              <ul>
+                {detail.priceEntries.map((entry, index) => (
+                  <PriceEntryRow key={`${entry.item}-${entry.marketLevel}-${entry.priceDate}-${index}`} entry={entry} language={language} />
+                ))}
+              </ul>
+            ) : null}
+            {detail.relatedEntries.length > 0 ? (
+              <div className="mt-4">
+                <h3 className="text-sm font-semibold">{t('market.tab.relatedProducts')}</h3>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{t('market.tab.relatedNote')}</p>
+                <ul>
+                  {detail.relatedEntries.map((entry, index) => (
+                    <PriceEntryRow key={`${entry.item}-${entry.marketLevel}-${index}`} entry={entry} language={language} />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {detail.excludedEntriesNote ? (
+              <Alert variant="warning" className="mt-4">
+                <p className="text-sm font-semibold">{t('market.tab.excludedNote')}</p>
+                <p className="mt-1 text-sm leading-6">{pick(detail.excludedEntriesNote, language)}</p>
+              </Alert>
+            ) : null}
+          </CollapsibleSection>
+        ) : null}
+
+        <CollapsibleSection
+          title={t('market.tab.demandSection')}
+          icon={<MapPin className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+        >
+          <h3 className="text-sm font-semibold">{t('market.tab.regionalDemand')}</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{pick(detail.regionalDemand, language)}</p>
+          <h3 className="mt-4 text-sm font-semibold">{t('market.tab.nationalDemand')}</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">{pick(detail.nationalDemand, language)}</p>
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={t('market.tab.exportTitle')}
+          icon={<Globe2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+        >
+          {detail.exportInfo.group ? (
+            <p className="text-sm leading-6">
+              <span className="font-semibold">{t('market.tab.exportGroup')}:</span> {detail.exportInfo.group} —{' '}
+              {t('market.tab.exportGroupValue', { year: detail.exportInfo.fiscalYear })}: US$
+              {detail.exportInfo.groupValueUSD != null
+                ? formatNumber(detail.exportInfo.groupValueUSD, language)
+                : '—'}
+            </p>
+          ) : null}
+          <h3 className="mt-3 text-sm font-semibold">{t('market.tab.exportGeneral')}</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {pick(detail.exportInfo.generalNote, language)}
+          </p>
+          <h3 className="mt-4 text-sm font-semibold">{t('market.tab.exportDestinations')}</h3>
+          <ul className="mt-1 list-disc space-y-1 ps-5 text-sm leading-6 text-muted-foreground">
+            {detail.exportInfo.topDestinations.map((destination) => (
+              <li key={destination.country}>
+                {destination.country}
+                {destination.valueUSD != null ? ` — US$${formatNumber(destination.valueUSD, language)}` : ''}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            {t('market.tab.exportSource')}: {detail.exportInfo.source}
+          </p>
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={t('market.tab.costTitle')}
+          icon={<Scale className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+        >
+          {detail.costAnchor.available ? (
+            <>
+              {detail.costAnchor.indicativeMargin ? (
+                <div className="mb-4 rounded-xl border border-border/70 bg-muted/40 p-3">
+                  <p className="text-sm font-semibold">{t('market.tab.profitTitle')}</p>
+                  <p className="mt-1 text-sm leading-6">{detail.costAnchor.indicativeMargin.figure}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    {detail.costAnchor.indicativeMargin.source} · {detail.costAnchor.indicativeMargin.yearLabel}.{' '}
+                    {detail.costAnchor.indicativeMargin.caution}
+                  </p>
+                </div>
+              ) : null}
+              <h3 className="text-sm font-semibold">{t('market.tab.anchorsTitle')}</h3>
+              <ul className="mt-2 space-y-3">
+                {detail.costAnchor.anchors.map((anchor) => (
+                  <li key={anchor.item} className="text-sm leading-6">
+                    <span className="font-semibold">{anchor.item}</span>
+                    {anchor.yearLabel ? <span className="text-muted-foreground"> ({anchor.yearLabel})</span> : null}
+                    <br />
+                    {anchor.figure}
+                    <br />
+                    <span className="text-xs text-muted-foreground">
+                      {anchor.source}. {anchor.caution}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <>
+              <p className="text-sm leading-6 text-muted-foreground">{t('market.tab.costNone')}</p>
+              {detail.costAnchor.anchors.map((anchor) => (
+                <p key={anchor.item} className="mt-2 text-xs leading-5 text-muted-foreground">
+                  {anchor.figure} ({anchor.source})
+                </p>
+              ))}
+            </>
+          )}
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={t('market.tab.seasonalityTitle')}
+          icon={<Sprout className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+        >
+          <p className="text-sm leading-6">{pick(detail.seasonality.direction, language)}</p>
+          {detail.seasonality.verifiedSeries ? (
+            <>
+              <h3 className="mt-4 text-sm font-semibold">{t('market.tab.verifiedSeries')}</h3>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">{detail.seasonality.verifiedSeries}</p>
+            </>
+          ) : null}
+          <p className="mt-4 text-xs leading-5 text-muted-foreground">{detail.seasonality.basis}</p>
+        </CollapsibleSection>
+      </div>
+    </div>
+  );
+}
+
+export default function MarketPage() {
+  const { t, i18n } = useTranslation();
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const listQuery = useMarketCrops();
+  const detailQuery = useMarketCrop(selectedKey);
+
+  return (
+    <div className="mx-auto w-full max-w-5xl">
+      <PageHeader title={t('market.tab.title')} description={t('market.tab.subtitle')} />
+
+      {selectedKey === null ? (
+        <>
+          {listQuery.data ? (
+            <Alert variant="info" className="mb-5">
+              <p className="text-sm leading-6">
+                {t('market.tab.snapshotNote', { date: formatDate(listQuery.data.retrievedAt, i18n.language) })}
+              </p>
+            </Alert>
+          ) : null}
+          {listQuery.isLoading ? (
+            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          ) : listQuery.isError ? (
+            <Alert variant="danger">
+              <p className="text-sm">{t('market.tab.loadError')}</p>
+            </Alert>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {(listQuery.data?.crops ?? []).map((crop) => (
+                <CropCard key={crop.key} crop={crop} onSelect={setSelectedKey} />
+              ))}
+            </div>
+          )}
+        </>
+      ) : detailQuery.isLoading ? (
+        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+      ) : detailQuery.isError || !detailQuery.data ? (
+        <div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedKey(null)} className="mb-4 -ms-2">
+            <ArrowLeft className="me-1.5 h-4 w-4" aria-hidden="true" />
+            {t('market.tab.backToList')}
+          </Button>
+          <Alert variant="danger">
+            <p className="text-sm">{t('market.tab.detailLoadError')}</p>
+          </Alert>
+        </div>
+      ) : (
+        <CropDetail detail={detailQuery.data} onBack={() => setSelectedKey(null)} />
+      )}
+    </div>
+  );
+}
