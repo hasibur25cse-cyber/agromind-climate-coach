@@ -22,6 +22,10 @@
  *   confidence label. They are NOT measured forecasts.
  */
 
+import { getPriceHistory, type MarketPriceHistoryPoint } from './marketHistory.js';
+
+export type { MarketPriceHistoryPoint };
+
 export type MarketLevel = 'retail' | 'wholesale';
 export type DemandLevel = 'high' | 'moderate' | 'low' | 'seasonal';
 
@@ -1111,6 +1115,11 @@ export interface MarketCropDetail {
   catalogKey: string | null;
   priceFormNote: BilingualText | null;
   latestPrice: MarketCropSummary['latestPrice'];
+  /**
+   * Dated headline-price history points, oldest first (see
+   * marketHistory.ts). Empty for crops with no published board price.
+   */
+  priceHistory: MarketPriceHistoryPoint[];
   priceEntries: MarketPriceEntry[];
   relatedEntries: MarketPriceEntry[];
   excludedEntriesNote: BilingualText | null;
@@ -1280,6 +1289,7 @@ export function getMarketCropDetail(key: string): MarketCropDetail | null {
     catalogKey: crop.catalogKey,
     priceFormNote: crop.priceFormNote,
     latestPrice: summary.latestPrice,
+    priceHistory: getPriceHistory(crop.key),
     priceEntries: crop.priceEntries,
     relatedEntries: crop.relatedEntries,
     excludedEntriesNote: crop.excludedEntriesNote,
