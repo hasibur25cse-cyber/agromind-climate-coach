@@ -579,6 +579,7 @@ export interface AdminStats {
     chunkVerificationPercent: number | null;
   };
   backtests: { total: number };
+  support: { open: number; inProgress: number; total: number };
   weatherCache: {
     entries: number;
     staleEntries: number;
@@ -616,6 +617,171 @@ export interface AdminSystemHealth {
     staleEntries: number;
     newestFetchedAt: string | null;
   };
+}
+
+// Phase E (Round 2, point 14): super-admin expansion types.
+
+export interface AdminRefUser {
+  id: string;
+  name: string;
+  email?: string;
+  role?: UserRole;
+  phone?: string | null;
+  district?: string | null;
+}
+
+export interface AdminFarmListItem {
+  id: string;
+  name: string;
+  district: string;
+  upazila: string;
+  sizeInDecimal?: number | null;
+  crop: Crop;
+  crops?: FarmCropEntry[];
+  ownerName?: string;
+  ownerPhone?: string;
+  locationSource?: 'gps' | 'map' | 'district';
+  owner: AdminRefUser | null;
+  assignedOfficer: AdminRefUser | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminFarmDetail {
+  farm: Omit<Farm, 'owner' | 'assignedOfficer'> & {
+    owner: AdminRefUser | null;
+    assignedOfficer: AdminRefUser | null;
+  };
+  careSummary: {
+    total: number;
+    byType: Record<string, number>;
+    recent: {
+      id: string;
+      cropName: string;
+      type: string;
+      date: string;
+      note: string | null;
+    }[];
+  };
+  adviceCount: number;
+  latestRisks: {
+    riskType: string;
+    level: string;
+    score: number | null;
+    computedAt: string;
+  }[];
+}
+
+export interface AdminUserOverview {
+  user: AdminUser;
+  farms: {
+    id: string;
+    name: string;
+    district: string;
+    upazila: string;
+    sizeInDecimal?: number | null;
+    crop: Crop;
+    crops?: FarmCropEntry[];
+    createdAt: string;
+  }[];
+  counts: {
+    farms: number;
+    advice: number;
+    messages: number;
+    supportReports: number;
+  };
+}
+
+export interface AdminAdviceRecord {
+  id: string;
+  farm: {
+    id: string;
+    name: string;
+    district: string;
+    upazila: string;
+    ownerName?: string;
+    owner: AdminRefUser | null;
+  } | null;
+  riskSnapshot: {
+    id: string;
+    riskType: string;
+    level: string;
+    score: number | null;
+    computedAt: string;
+  } | null;
+  language: string;
+  actions: { text: string; sourceUrl?: string }[];
+  whyThisAdvice: string;
+  confidence: string;
+  escalatedToOfficer: boolean;
+  createdAt: string;
+}
+
+export interface AdminMessageThreadSummary {
+  farm: { id: string; name: string | null; district: string | null; upazila: string | null };
+  farmer: { id: string; name: string; role: UserRole } | null;
+  officer: { id: string; name: string; role: UserRole } | null;
+  messageCount: number;
+  lastMessage: { body: string; senderRole: string; createdAt: string };
+}
+
+export interface AdminMessageThread {
+  farm: {
+    id: string;
+    name: string;
+    district: string;
+    upazila: string;
+    farmer: AdminRefUser | null;
+  };
+  messages: {
+    id: string;
+    senderRole: string;
+    senderName: string | null;
+    body: string;
+    createdAt: string;
+  }[];
+}
+
+export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
+
+export interface AdminSupportReport {
+  id: string;
+  user: AdminRefUser | null;
+  category: 'app' | 'advice' | 'weather' | 'other';
+  message: string;
+  status: SupportReportStatus;
+  adminNote?: string;
+  handledBy?: string;
+  handledAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminCommunityPost {
+  id: string;
+  author: AdminRefUser | null;
+  authorRole: string;
+  authorDistrict?: string;
+  section: 'general' | 'officer-advice';
+  scope: 'all' | 'region';
+  district?: string;
+  text: string;
+  media: { type: 'photo' | 'video'; url: string | null } | null;
+  isDisasterReport: boolean;
+  incentiveStatus: 'none' | 'requested' | 'reviewing' | 'arranged';
+  commentCount: number;
+  createdAt: string;
+}
+
+export interface AdminMarketOverview {
+  retrievedAt: string;
+  source: string;
+  items: number;
+  pricedItems: number;
+  unpricedItems: number;
+  sources: { name: string; url: string }[];
+  priceDates: { earliest: string | null; latest: string | null };
+  crops: { key: string; nameEn: string; nameBn: string; priced: boolean; entries: number }[];
 }
 
 export type RotationPriority = 'max_yield' | 'save_water' | 'improve_soil' | 'reduce_cost';

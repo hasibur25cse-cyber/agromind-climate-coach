@@ -7,10 +7,19 @@ import {
 import { api } from './endpoints';
 import { withOfflineFallback } from '@/lib/offlineCache';
 import type {
+  AdminAdviceRecord,
   AdminAuditEntry,
+  AdminCommunityPost,
+  AdminFarmDetail,
+  AdminFarmListItem,
+  AdminMarketOverview,
+  AdminMessageThread,
+  AdminMessageThreadSummary,
   AdminStats,
+  AdminSupportReport,
   AdminSystemHealth,
   AdminUser,
+  AdminUserOverview,
   AdviceRecord,
   AreaRiskOverview,
   CreateFarmInput,
@@ -92,6 +101,19 @@ export const queryKeys = {
   adminHealth: ['admin', 'system-health'] as const,
   adminAuditLog: (page = 1, action?: string) =>
     ['admin', 'audit-log', page, action ?? 'all'] as const,
+  adminFarms: (page = 1, search = '', district = '') =>
+    ['admin', 'farms', page, search, district] as const,
+  adminFarm: (id: string) => ['admin', 'farms', 'detail', id] as const,
+  adminUserOverview: (id: string) => ['admin', 'users', 'overview', id] as const,
+  adminAdvice: (page = 1, escalatedOnly = false, district = '') =>
+    ['admin', 'advice', page, escalatedOnly ? 'escalated' : 'all', district] as const,
+  adminThreads: (page = 1) => ['admin', 'messages', 'threads', page] as const,
+  adminThread: (farmId: string) => ['admin', 'messages', 'thread', farmId] as const,
+  adminSupport: (page = 1, status = '', category = '') =>
+    ['admin', 'support', page, status, category] as const,
+  adminCommunity: (page = 1, disasterOnly = false) =>
+    ['admin', 'community', page, disasterOnly ? 'disaster' : 'all'] as const,
+  adminMarket: ['admin', 'market-overview'] as const,
   communityPosts: (scope: string) => ['community', 'posts', scope] as const,
   communityComments: (postId: string) => ['community', 'comments', postId] as const,
 };
@@ -242,6 +264,99 @@ export function useAdminAuditLog(page = 1, limit = 20, action?: string) {
     queryFn: () => api.admin.auditLog({ page, limit, action }),
     ...queryDefaults,
     placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminFarms(
+  page = 1,
+  limit = 20,
+  params: { search?: string; district?: string } = {},
+) {
+  return useQuery<Paginated<AdminFarmListItem>>({
+    queryKey: queryKeys.adminFarms(page, params.search ?? '', params.district ?? ''),
+    queryFn: () => api.admin.farms({ page, limit, ...params }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminFarm(id: string) {
+  return useQuery<AdminFarmDetail>({
+    queryKey: queryKeys.adminFarm(id),
+    queryFn: () => api.admin.farm(id),
+    ...queryDefaults,
+    enabled: Boolean(id),
+  });
+}
+
+export function useAdminUserOverview(id: string) {
+  return useQuery<AdminUserOverview>({
+    queryKey: queryKeys.adminUserOverview(id),
+    queryFn: () => api.admin.userOverview(id),
+    ...queryDefaults,
+    enabled: Boolean(id),
+  });
+}
+
+export function useAdminAdvice(
+  page = 1,
+  limit = 20,
+  params: { escalatedOnly?: boolean; district?: string } = {},
+) {
+  return useQuery<Paginated<AdminAdviceRecord>>({
+    queryKey: queryKeys.adminAdvice(page, params.escalatedOnly ?? false, params.district ?? ''),
+    queryFn: () => api.admin.advice({ page, limit, ...params }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminMessageThreads(page = 1, limit = 20) {
+  return useQuery<Paginated<AdminMessageThreadSummary>>({
+    queryKey: queryKeys.adminThreads(page),
+    queryFn: () => api.admin.messageThreads({ page, limit }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminMessageThread(farmId: string | null) {
+  return useQuery<AdminMessageThread>({
+    queryKey: queryKeys.adminThread(farmId ?? ''),
+    queryFn: () => api.admin.messageThread(farmId as string),
+    ...queryDefaults,
+    enabled: Boolean(farmId),
+  });
+}
+
+export function useAdminSupportReports(
+  page = 1,
+  limit = 20,
+  params: { status?: string; category?: string } = {},
+) {
+  return useQuery<Paginated<AdminSupportReport>>({
+    queryKey: queryKeys.adminSupport(page, params.status ?? '', params.category ?? ''),
+    queryFn: () => api.admin.supportReports({ page, limit, ...params }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminCommunityPosts(page = 1, limit = 20, disasterOnly = false) {
+  return useQuery<Paginated<AdminCommunityPost>>({
+    queryKey: queryKeys.adminCommunity(page, disasterOnly),
+    queryFn: () => api.admin.communityPosts({ page, limit, disasterOnly }),
+    ...queryDefaults,
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function useAdminMarketOverview() {
+  return useQuery<AdminMarketOverview>({
+    queryKey: queryKeys.adminMarket,
+    queryFn: api.admin.marketOverview,
+    ...queryDefaults,
+    staleTime: 30_000,
   });
 }
 

@@ -1,6 +1,15 @@
 import { apiRequest } from '@/lib/api';
 import type {
+  AdminAdviceRecord,
   AdminAuditEntry,
+  AdminCommunityPost,
+  AdminFarmDetail,
+  AdminFarmListItem,
+  AdminMarketOverview,
+  AdminMessageThread,
+  AdminMessageThreadSummary,
+  AdminSupportReport,
+  AdminUserOverview,
   MarketCropDetail,
   MarketCropSummary,
   AdminStats,
@@ -276,6 +285,103 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     },
     approveOfficer: (id: string) =>
       apiRequest<{ user: AdminUser }>(`/admin/users/${id}/approve-officer`, { method: 'PATCH' }),
+    revokeOfficer: (id: string) =>
+      apiRequest<{ user: AdminUser }>(`/admin/users/${id}/revoke-officer`, { method: 'PATCH' }),
+    changeUserRole: (id: string, role: string) =>
+      apiRequest<{ user: AdminUser }>(`/admin/users/${id}/role`, {
+        method: 'PATCH',
+        body: { role },
+      }),
+    userOverview: (id: string) => apiRequest<AdminUserOverview>(`/admin/users/${id}/overview`),
+    farms: (params: { page?: number; limit?: number; search?: string; district?: string } = {}) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.search) search.set('search', params.search);
+      if (params.district) search.set('district', params.district);
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminFarmListItem>>(`/admin/farms${qs ? `?${qs}` : ''}`, {
+        unwrap: false,
+      });
+    },
+    farm: (id: string) => apiRequest<AdminFarmDetail>(`/admin/farms/${id}`),
+    advice: (
+      params: { page?: number; limit?: number; escalatedOnly?: boolean; district?: string } = {},
+    ) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.escalatedOnly) search.set('escalatedOnly', 'true');
+      if (params.district) search.set('district', params.district);
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminAdviceRecord>>(`/admin/advice${qs ? `?${qs}` : ''}`, {
+        unwrap: false,
+      });
+    },
+    messageThreads: (params: { page?: number; limit?: number } = {}) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminMessageThreadSummary>>(
+        `/admin/messages/threads${qs ? `?${qs}` : ''}`,
+        { unwrap: false },
+      );
+    },
+    messageThread: (farmId: string) =>
+      apiRequest<AdminMessageThread>(`/admin/messages/threads/${farmId}`),
+    supportReports: (
+      params: { page?: number; limit?: number; status?: string; category?: string } = {},
+    ) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.status) search.set('status', params.status);
+      if (params.category) search.set('category', params.category);
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminSupportReport>>(
+        `/admin/support-reports${qs ? `?${qs}` : ''}`,
+        { unwrap: false },
+      );
+    },
+    updateSupportReport: (
+      id: string,
+      input: { status?: string; adminNote?: string },
+    ) =>
+      apiRequest<AdminSupportReport>(`/admin/support-reports/${id}`, {
+        method: 'PATCH',
+        body: input,
+      }),
+    communityPosts: (
+      params: {
+        page?: number;
+        limit?: number;
+        disasterOnly?: boolean;
+        section?: string;
+        scope?: string;
+        district?: string;
+        search?: string;
+      } = {},
+    ) => {
+      const search = new URLSearchParams();
+      if (params.page) search.set('page', String(params.page));
+      if (params.limit) search.set('limit', String(params.limit));
+      if (params.disasterOnly) search.set('disasterOnly', 'true');
+      if (params.section) search.set('section', params.section);
+      if (params.scope) search.set('scope', params.scope);
+      if (params.district) search.set('district', params.district);
+      if (params.search) search.set('search', params.search);
+      const qs = search.toString();
+      return apiRequest<Paginated<AdminCommunityPost>>(
+        `/admin/community/posts${qs ? `?${qs}` : ''}`,
+        { unwrap: false },
+      );
+    },
+    deleteCommunityPost: (id: string) =>
+      apiRequest<{ id: string; deletedComments: number }>(`/admin/community/posts/${id}`, {
+        method: 'DELETE',
+      }),
+    marketOverview: () => apiRequest<AdminMarketOverview>('/admin/market/overview'),
   },
   geo: {
     districts: () =>
