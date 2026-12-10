@@ -130,6 +130,22 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
     expect(getMarketCropDetail('rice')!.exportInfo.group).toBeNull();
     expect(getMarketCropDetail('rice')!.exportInfo.totalAgriculturalUSD).toBe(988_620_000);
   });
+
+  it('gives every crop an honest, bilingual import-needs note (plan point 1)', () => {
+    for (const crop of MARKET_CROPS) {
+      const detail = getMarketCropDetail(crop.key)!;
+      expect(['high', 'partial', 'low', 'none'], crop.key).toContain(detail.importInfo.level);
+      expect(detail.importInfo.note.en.length, crop.key).toBeGreaterThan(0);
+      expect(detail.importInfo.note.bn.length, crop.key).toBeGreaterThan(0);
+      expect(detail.importInfo.source.length, crop.key).toBeGreaterThan(0);
+    }
+    // Spot-check the well-established trade patterns.
+    expect(getMarketCropDetail('wheat')!.importInfo.level).toBe('high');
+    expect(getMarketCropDetail('lentil')!.importInfo.level).toBe('high');
+    expect(getMarketCropDetail('potato')!.importInfo.level).toBe('none');
+    expect(getMarketCropDetail('jute')!.importInfo.level).toBe('none');
+    expect(getMarketCropDetail('onion')!.importInfo.level).toBe('partial');
+  });
 });
 
 describe('GET /api/market routes', () => {
