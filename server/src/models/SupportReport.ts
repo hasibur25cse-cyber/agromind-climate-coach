@@ -1,9 +1,12 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 import { ISupportReport } from '@agromind/shared';
 
-export interface ISupportReportDocument extends Omit<ISupportReport, 'id' | '_id' | 'user'>, Document {
+export interface ISupportReportDocument
+  extends Omit<ISupportReport, 'id' | '_id' | 'user' | 'handledBy'>,
+    Document {
   _id: Types.ObjectId;
   user: Types.ObjectId;
+  handledBy?: Types.ObjectId | null;
 }
 
 const supportReportSchema = new Schema<ISupportReportDocument>(
@@ -28,8 +31,21 @@ const supportReportSchema = new Schema<ISupportReportDocument>(
     },
     status: {
       type: String,
-      enum: ['open'],
+      enum: ['open', 'in_progress', 'resolved'],
       default: 'open',
+      index: true,
+    },
+    adminNote: {
+      type: String,
+      trim: true,
+      maxlength: [1000, 'Admin note cannot exceed 1000 characters'],
+    },
+    handledBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    handledAt: {
+      type: Date,
     },
   },
   {
