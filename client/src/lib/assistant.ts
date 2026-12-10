@@ -1,4 +1,4 @@
-import type { FarmCropEntry, RiskItem, RiskSnapshot } from '@/api/types';
+import type { FarmCropEntry, FertilizerDoseResponse, RiskItem, RiskSnapshot } from '@/api/types';
 
 export type SeasonKey = 'kharif1' | 'kharif2' | 'rabi';
 
@@ -43,6 +43,38 @@ export function buildCareSchedule(crops: FarmCropEntry[], now: Date = new Date()
     });
   }
   return items.sort((a, b) => a.daysUntil - b.daysUntil);
+}
+
+/**
+ * Direct-answer composition for the fertilizer quick action (Phase C):
+ * the dose is stated IN the chat — "N 120–140, P 20–30" style nutrient
+ * ranges in kg/ha from the verified dose table — never just a pointer to
+ * the Fertilizer tab. Returns null when the dose row has no nutrients.
+ */
+export function doseNutrientSummary(dose: FertilizerDoseResponse): string | null {
+  const nutrients = dose.nutrientTargets?.nutrients;
+  if (!dose.available || !nutrients) return null;
+  const parts = Object.entries(nutrients)
+    .filter(([, range]) => Boolean(range))
+    .map(([symbol, range]) => `${symbol} ${range!.min === range!.max ? range!.min : `${range!.min}–${range!.max}`}`);
+  return parts.length > 0 ? parts.join(', ') : null;
+}
+
+/** Product equivalents (e.g. Urea 261–304 kg/ha) for one dose response. */
+export function doseProductSummary(
+  dose: FertilizerDoseResponse,
+  language: 'bn' | 'en',
+): string | null {
+  if (!dose.available || !dose.productEquivalents || dose.productEquivalents.length === 0) return null;
+  const parts = dose.productEquivalents.map((item) => {
+    const name = language === 'bn' ? item.productNameBn : item.productName;
+    const amount =
+      item.minKgPerHa === item.maxKgPerHa
+        ? `${item.minKgPerHa}`
+        : `${item.minKgPerHa}–${item.maxKgPerHa}`;
+    return `${name} ${amount}`;
+  });
+  return parts.join(', ');
 }
 
 export interface RiskSummaryItem {
