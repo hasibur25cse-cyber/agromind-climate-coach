@@ -10,6 +10,8 @@ import type {
   FertilizerProductsResponse,
 } from '@/api/types';
 import { changeAppLanguage } from '@/i18n';
+import bn from '@/i18n/bn.json';
+import en from '@/i18n/en.json';
 import { FertilizerTab } from '@/pages/app/tabs/FertilizerTab';
 
 const mockUseFertilizerProducts = vi.fn();
@@ -233,6 +235,33 @@ describe('Fertilizer tab', () => {
     });
   });
 
+  it('shows the FRG guidance block collapsed by default and expands it on click', async () => {
+    renderTab();
+
+    const trigger = screen.getByRole('button', {
+      name: /Fertilizer timing & spraying safety/,
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(trigger);
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText(/Do not apply fertilizer at midday/)).toBeInTheDocument();
+    expect(screen.getByText(/Never spray against the wind/)).toBeInTheDocument();
+    expect(screen.getByText(/Dispose of empty pesticide containers safely/)).toBeInTheDocument();
+  });
+
+  it('shows the guidance block header in Bangla when the language is Bangla', async () => {
+    await act(async () => {
+      await changeAppLanguage('bn');
+    });
+    renderTab();
+
+    expect(
+      screen.getByRole('button', { name: /সার দেওয়ার সময় ও স্প্রের সতর্কতা/ }),
+    ).toBeInTheDocument();
+  });
+
   it('shows not verified instead of compatible for an unmatched pair', async () => {
     mockCheck.mockResolvedValue(unknownResult);
     renderTab();
@@ -244,5 +273,33 @@ describe('Fertilizer tab', () => {
     expect(await screen.findByText('Some pairs could not be verified')).toBeInTheDocument();
     expect(screen.getByText('No verified rule')).toBeInTheDocument();
     expect(screen.queryByText('Compatible')).not.toBeInTheDocument();
+  });
+});
+
+describe('FRG guidance locale strings (point 10)', () => {
+  const enGuidance = (en as { fertilizer: { guidance: Record<string, string> } }).fertilizer
+    .guidance;
+  const bnGuidance = (bn as { fertilizer: { guidance: Record<string, string> } }).fertilizer
+    .guidance;
+
+  it('has identical, non-empty guidance keys in Bangla and English', () => {
+    expect(Object.keys(bnGuidance).sort()).toEqual(Object.keys(enGuidance).sort());
+    for (const value of [...Object.values(enGuidance), ...Object.values(bnGuidance)]) {
+      expect(typeof value).toBe('string');
+      expect(value.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it('carries the key timing, precaution and spraying strings in both locales', () => {
+    expect(enGuidance.timingNoMidday).toContain('midday');
+    expect(bnGuidance.timingNoMidday).toContain('দুপুর');
+    expect(enGuidance.timingRain).toContain('heavy rain');
+    expect(bnGuidance.timingRain).toContain('বৃষ্টি');
+    expect(enGuidance.precautionStorage).toContain('children');
+    expect(bnGuidance.precautionStorage).toContain('শিশু');
+    expect(enGuidance.sprayWind).toContain('against the wind');
+    expect(bnGuidance.sprayWind).toContain('বাতাসের বিপরীতে');
+    expect(enGuidance.sprayContainers).toContain('never reuse them for food or water');
+    expect(bnGuidance.sprayContainers).toContain('কখনো খাবার বা পানির জন্য ব্যবহার করবেন না');
   });
 });
