@@ -41,13 +41,41 @@ function cropWords(cropKey?: string): string[] {
   return [crop.key, ...crop.aliases];
 }
 
-function scoreChunk(chunk: {
+/**
+ * Contextual RAG (Phase C, Round 2): retrieval is scored against the farm
+ * context — district, season and crop growth stage — not just the raw
+ * question text. A chunk that matches the farmer's district, the current
+ * season, or the crop's actual growth stage outranks a generic text match;
+ * a chunk written for a different growth stage is softly demoted.
+ */
+export interface QaRetrievalContext {
+  district?: string;
+  districtBn?: string;
+  season?: 'kharif1' | 'kharif2' | 'rabi';
+  stage?: string | null;
+}
+
+const SEASON_WORDS: Record<NonNullable<QaRetrievalContext['season']>, string[]> = {
+  kharif1: ['kharif 1', 'kharif-1', 'খরিফ ১', 'aus', 'আউস'],
+  kharif2: ['kharif 2', 'kharif-2', 'খরিফ ২', 'aman', 'আমন'],
+  rabi: ['rabi', 'রবি', 'boro', 'বোরো', 'winter', 'শীতকাল'],
+};
+
+function includesWord(haystack: string, word: string): boolean {
+  if (word.length <= 4 && /^[a-z ]+$/.test(word)) {
+    return new RegExp(`(^|[^a-z])${word.replace(/[.*+?^${'{}'}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(haystack);
+  }
+  return haystack.includes(word);
+}
+
+export function scoreQaChunk(chunk: {
   text: string;
   topic?: string;
   tags?: string[];
   metadata?: Record<string, unknown>;
   crop?: string;
-}, terms: string[], cropKey?: string): number {
+  cropStage?: string | null;
+}, terms: string[], cropKey?: string, context?: QaRetrievalContext): number {
   const haystack = `${chunk.text} ${chunk.topic ?? ''} ${(chunk.tags ?? []).join(' ')} ${chunk.crop ?? ''}`.toLowerCase();
   let score = 0;
   for (const term of terms) {
@@ -58,6 +86,17 @@ function scoreChunk(chunk: {
     if (metadataCrop === cropKey || chunk.crop === cropKey) score += 4;
     if (cropWords(cropKey).some((word) => haystack.includes(word.toLowerCase()))) score += 1;
   }
+  // Contextual RAG boosts: same district, same season, same growth stage.
+  if (context?.district) {
+    if (haystack.includes(context.district.toLowerCase())) score += 2;
+    if (context.districtBn && haystack.includes(context.districtBn)) score += 2;
+  }
+  if (context?.season) {
+    if (SEASON_WORDS[context.season].some((word) => includesWord(haystack, word))) score += 2;
+  }
+  if (context?.stage && chunk.cropStage) {
+    score += chunk.cropStage === context.stage ? 3 : -2;
+  }
   return score;
 }
 
@@ -65,8 +104,13 @@ export async function retrieveVerifiedChunksForQuestion(options: {
   question: string;
   cropKey?: string;
   limit?: number;
+  /** Contextual RAG: farm context used in chunk scoring. */
+  context?: QaRetrievalContext;
+  /** Corrective RAG: extra terms added by the retry in advisorQa. */
+  extraTerms?: string[];
 }): Promise<RetrievedQaChunk[]> {
-  const terms = tokenize(options.question);
+  const extra = (options.extraTerms ?? []).map((term) => term.trim().toLowerCase()).filter(Boolean);
+  const terms = [...new Set([...tokenize(options.question), ...extra])];
   if (terms.length === 0) return [];
 
   const chunks = await KnowledgeChunk.find({ status: 'verified' })
@@ -93,16 +137,18 @@ export async function retrieveVerifiedChunksForQuestion(options: {
     const text = typeof record.text === 'string' ? record.text : '';
     if (!text) continue;
 
-    const score = scoreChunk(
+    const score = scoreQaChunk(
       {
         text,
         topic: record.topic,
         tags: record.tags,
         metadata: record.metadata,
         crop: record.crop,
+        cropStage: record.cropStage ?? null,
       },
       terms,
       options.cropKey,
+      options.context,
     );
     if (score <= 0) continue;
 

@@ -121,6 +121,7 @@ function buildAnswerPrompt(options: {
   cropKey?: string;
   chunks: RetrievedChunk[];
   escalate: boolean;
+  strictGrounding?: boolean;
 }): string {
   const numberedChunks = options.chunks
     .map((chunk, index) => `[${index}] (${chunk.publisher}) ${chunk.text}`)
@@ -130,6 +131,7 @@ function buildAnswerPrompt(options: {
 Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}.
 Use ONLY the verified source excerpts below. Do not add pesticide names, fertilizer doses, product names, numbers, varieties, or claims that are not present in the excerpts.
 If the excerpts do not contain the answer, say clearly that no verified source was found and advise asking the local agriculture officer. Do not guess.
+${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. If a helpful detail has no matching excerpt text, leave it out instead of approximating it.' : ''}
 ${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Tell the farmer to ask the local agriculture officer and follow the product label.' : ''}
 Crop: ${options.cropKey ?? 'not specified'}
 Question: ${options.question}
@@ -167,6 +169,8 @@ export async function generateGroundedAnswer(options: {
   cropKey?: string;
   chunks: RetrievedChunk[];
   escalate: boolean;
+  /** Self-check retry: regenerate with the strict grounding instruction. */
+  strictGrounding?: boolean;
 }): Promise<GroundedAnswerResult> {
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
   if (options.chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };

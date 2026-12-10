@@ -1,9 +1,35 @@
-import type { IAdvisorAskResult, IAdvisorSource, SupportedLanguage } from '@agromind/shared';
-import { generateGroundedAnswer, isLlmConfigured } from './llm.js';
-import { retrieveVerifiedChunksForQuestion, type RetrievedQaChunk } from './qaRetrieval.js';
+import type {
+  AdvisorIntent,
+  CropStage,
+  FertilizerSoilLevel,
+  IAdvisorAskResult,
+  IAdvisorSource,
+  RiskLevel,
+  RiskType,
+  SupportedLanguage,
+} from '@agromind/shared';
+import mongoose from 'mongoose';
+import { generateGroundedAnswer, isLlmConfigured, type GroundedAnswerDraft } from './llm.js';
+import { retrieveVerifiedChunksForQuestion, type QaRetrievalContext, type RetrievedQaChunk } from './qaRetrieval.js';
+import { buildExpansionTerms, classifyAdvisorIntent } from './advisorIntent.js';
+import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingCheck.js';
+import { recommendCrops, seasonKeyForDate, type SeasonKey } from './cropRecommend.js';
+import { evaluateFertilizerDose } from '../risk/fertilizerDose.js';
+import { inferCropKeyFromText } from '../data/crops.js';
+import { BANGLADESH_DISTRICTS } from '../data/districts.js';
+import { Farm } from '../models/Farm.js';
+import { RiskSnapshot } from '../models/RiskSnapshot.js';
+import { logger } from '../config/logger.js';
 
 const CHEMICAL_DOSE_PATTERN =
   /pesticide|insecticide|fungicide|herbicide|chemical|spray|dose|dosage|কীটনাশক|ছত্রাকনাশক|আগাছানাশক|রাসায়নিক|মাত্রা|স্প্রে/i;
+
+/**
+ * Corrective RAG threshold: a lone keyword hit scores 2 and a crop-only
+ * match scores 5 in qaRetrieval, so a best score below 4 means retrieval
+ * found nothing substantial and the expanded retry is worth running.
+ */
+const WEAK_MATCH_SCORE = 4;
 
 export const ADVISOR_QA_DISCLAIMER = {
   en: 'This answer is limited to the verified excerpts shown. It is not a pesticide or chemical dose recommendation. Check the product label and ask your local agriculture officer before acting.',
@@ -38,31 +64,435 @@ function fallbackAnswer(language: SupportedLanguage, chunks: RetrievedQaChunk[])
     : `An automatic answer could not be generated. Below are the verified excerpts; confirm with your local agriculture officer before acting.\n${excerpts}`;
 }
 
+/* ------------------------------------------------------------------ */
+/* Farm context (selected farm on the assistant page)                  */
+/* ------------------------------------------------------------------ */
+
+interface FarmContext {
+  farmId: string;
+  district: string;
+  districtBn: string;
+  cropName: string;
+  cropKey?: string;
+  stage: CropStage | null;
+  crops: Array<{
+    name: string;
+    nextTask?: { type: string; date: Date | string; note?: string } | null;
+  }>;
+}
+
+async function resolveFarmContext(farmId?: string, farmerId?: string): Promise<FarmContext | null> {
+  if (!farmId || !farmerId || !mongoose.isValidObjectId(farmId)) return null;
+  try {
+    const farm = await Farm.findById(farmId).lean();
+    if (!farm || farm.owner.toString() !== farmerId) return null;
+
+    const districtBn =
+      BANGLADESH_DISTRICTS.find((entry) => entry.district === farm.district)?.districtBn ?? farm.district;
+    const cropName = farm.crop?.name ?? '';
+    const entries = farm.crops && farm.crops.length > 0
+      ? farm.crops.map((entry) => ({
+          name: entry.name,
+          nextTask: entry.nextTask
+            ? { type: entry.nextTask.type, date: entry.nextTask.date, note: entry.nextTask.note }
+            : null,
+        }))
+      : cropName
+        ? [{ name: cropName, nextTask: null }]
+        : [];
+
+    return {
+      farmId,
+      district: farm.district,
+      districtBn,
+      cropName,
+      cropKey: inferCropKeyFromText(cropName) ?? undefined,
+      stage: (farm.crop?.stage as CropStage | undefined) ?? null,
+      crops: entries,
+    };
+  } catch (error) {
+    logger.warn({ err: error, farmId }, 'Advisor farm context could not be loaded; continuing without it');
+    return null;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Agentic routing: direct answers from the owning data source.        */
+/* Every routed answer is composed HERE, in the chat — never a          */
+/* "go to another tab" pointer.                                        */
+/* ------------------------------------------------------------------ */
+
+const SEASON_LABEL: Record<SeasonKey, { bn: string; en: string }> = {
+  kharif1: { bn: 'খরিফ ১', en: 'Kharif 1' },
+  kharif2: { bn: 'খরিফ ২', en: 'Kharif 2' },
+  rabi: { bn: 'রবি', en: 'Rabi' },
+};
+
+function routedResult(
+  partial: Pick<IAdvisorAskResult, 'answer' | 'grounded' | 'dataGaps'> & Partial<IAdvisorAskResult>,
+  language: SupportedLanguage,
+  intent: AdvisorIntent,
+): IAdvisorAskResult {
+  return {
+    language,
+    escalated: false,
+    sources: [],
+    disclaimer: ADVISOR_QA_DISCLAIMER,
+    ...partial,
+    intent,
+  };
+}
+
+function cropAdviceAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
+  const season = seasonKeyForDate(new Date());
+  const result = recommendCrops({ district: context.district, season });
+
+  if (!result.matched || result.crops.length === 0) {
+    return routedResult(
+      {
+        answer:
+          language === 'bn'
+            ? `${context.districtBn} জেলার এই মৌসুমের জন্য যাচাইকৃত ফসল সুপারিশ পাওয়া যায়নি। স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।`
+            : `No verified crop recommendation was found for ${context.district} this season. Please ask your local agriculture officer.`,
+        grounded: false,
+        dataGaps: ['NO_CROP_RECOMMENDATION'],
+      },
+      language,
+      'crop_advice',
+    );
+  }
+
+  const lines = result.crops
+    .slice(0, 12)
+    .map((entry) => {
+      const timing = [entry.transplant, entry.harvest].filter(Boolean).join(' → ');
+      return timing ? `• ${entry.crop} — ${timing}` : `• ${entry.crop}`;
+    })
+    .join('\n');
+  const intro =
+    language === 'bn'
+      ? `${context.districtBn} জেলায় ${SEASON_LABEL[season].bn} মৌসুমের জন্য উপযুক্ত ফসল:`
+      : `Suitable crops for ${result.district} in the ${SEASON_LABEL[season].en} season:`;
+
+  return routedResult(
+    { answer: `${intro}\n${lines}`, grounded: true, dataGaps: [] },
+    language,
+    'crop_advice',
+  );
+}
+
+const SOIL_LEVELS: FertilizerSoilLevel[] = ['optimum', 'medium', 'low', 'very_low'];
+const SOIL_LEVEL_LABEL: Record<FertilizerSoilLevel, { bn: string; en: string }> = {
+  optimum: { bn: 'সর্বোত্তম উর্বরতা', en: 'optimum fertility' },
+  medium: { bn: 'মাঝারি উর্বরতা', en: 'medium fertility' },
+  low: { bn: 'কম উর্বরতা', en: 'low fertility' },
+  very_low: { bn: 'খুব কম উর্বরতা', en: 'very low fertility' },
+};
+const DOSE_SEASON: Record<SeasonKey, 'aus' | 'aman' | 'boro'> = {
+  kharif1: 'aus',
+  kharif2: 'aman',
+  rabi: 'boro',
+};
+
+function formatRange(range: { min: number; max: number }): string {
+  return range.min === range.max ? `${range.min}` : `${range.min}–${range.max}`;
+}
+
+function fertilizerAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
+  const season = DOSE_SEASON[seasonKeyForDate(new Date())];
+  const probe = evaluateFertilizerDose({ cropName: context.cropName, season });
+
+  if (!probe.available && probe.reason !== 'SOIL_LEVEL_REQUIRED') {
+    return routedResult(
+      {
+        answer:
+          language === 'bn'
+            ? `${context.cropName}-এর জন্য যাচাইকৃত সার-মাত্রার ছক এখনো আমাদের কাছে নেই, তাই আন্দাজে কোনো মাত্রা দেওয়া হচ্ছে না। মাটি পরীক্ষার ফল থাকলে সেই অনুযায়ী স্থানীয় কৃষি কর্মকর্তা সঠিক মাত্রা নির্ধারণ করে দিতে পারবেন।`
+            : `There is no verified fertilizer dose table for ${context.cropName} yet, so no dose is being guessed. If you have a soil test result, your local agriculture officer can set the exact dose from it.`,
+        grounded: false,
+        dataGaps: ['CROP_DOSE_NOT_AVAILABLE'],
+      },
+      language,
+      'fertilizer',
+    );
+  }
+
+  const cropLabel =
+    language === 'bn' ? (probe.cropNameBn ?? context.cropName) : (probe.cropNameEn ?? context.cropName);
+  const lines: string[] = [
+    language === 'bn'
+      ? `${cropLabel}-এর জন্য যাচাইকৃত পুষ্টি মাত্রা (কেজি/হেক্টর):`
+      : `Verified nutrient doses for ${cropLabel} (kg/ha):`,
+  ];
+
+  let equivalentsLine = '';
+  let stages: typeof probe.stages;
+  let source: typeof probe.source;
+  for (const level of SOIL_LEVELS) {
+    const dose = evaluateFertilizerDose({ cropName: context.cropName, season, soilLevel: level });
+    if (!dose.available || !dose.nutrientTargets) continue;
+    const nutrients = Object.entries(dose.nutrientTargets.nutrients)
+      .filter(([, range]) => Boolean(range))
+      .map(([symbol, range]) => `${symbol} ${formatRange(range!)}`)
+      .join(', ');
+    lines.push(`• ${SOIL_LEVEL_LABEL[level][language]}: ${nutrients}`);
+    if (level === 'optimum') {
+      stages = dose.stages;
+      source = dose.source;
+      if (dose.productEquivalents && dose.productEquivalents.length > 0) {
+        equivalentsLine = dose.productEquivalents
+          .map((item) => {
+            const name = language === 'bn' ? item.productNameBn : item.productName;
+            const amount =
+              item.minKgPerHa === item.maxKgPerHa
+                ? `${item.minKgPerHa}`
+                : `${item.minKgPerHa}–${item.maxKgPerHa}`;
+            return `${name} ${amount}`;
+          })
+          .join(', ');
+      }
+    }
+  }
+
+  if (equivalentsLine) {
+    lines.push(
+      language === 'bn'
+        ? `সর্বোত্তম উর্বরতায় পণ্য হিসেবে: ${equivalentsLine} কেজি/হেক্টর`
+        : `As products at optimum fertility: ${equivalentsLine} kg/ha`,
+    );
+  }
+  for (const stage of stages ?? []) {
+    lines.push(`• ${language === 'bn' ? stage.timingBn : stage.timingEn}`);
+  }
+  if (source) {
+    lines.push(
+      language === 'bn' ? `সূত্র: ${source.title} (${source.publisher})` : `Source: ${source.title} (${source.publisher})`,
+    );
+  }
+
+  return routedResult({ answer: lines.join('\n'), grounded: true, dataGaps: [] }, language, 'fertilizer');
+}
+
+const RISK_TYPE_LABEL: Record<RiskType, { bn: string; en: string }> = {
+  heat: { bn: 'তাপপ্রবাহ', en: 'Heat' },
+  heavy_rain: { bn: 'ভারী বৃষ্টি', en: 'Heavy rain' },
+  drought: { bn: 'খরা', en: 'Drought' },
+  cold_wave: { bn: 'শৈত্যপ্রবাহ', en: 'Cold wave' },
+};
+const RISK_LEVEL_LABEL: Record<RiskLevel, { bn: string; en: string }> = {
+  high: { bn: 'উচ্চ', en: 'high' },
+  moderate: { bn: 'মাঝারি', en: 'moderate' },
+  low: { bn: 'কম', en: 'low' },
+  unknown: { bn: 'অজানা', en: 'unknown' },
+};
+const LEVEL_ORDER: Record<RiskLevel, number> = { high: 0, moderate: 1, low: 2, unknown: 3 };
+
+async function weatherRiskAnswer(context: FarmContext, language: SupportedLanguage): Promise<IAdvisorAskResult> {
+  const snapshots = await RiskSnapshot.find({ farm: context.farmId }).sort({ computedAt: -1 }).limit(60);
+  const latestByType = new Map<RiskType, (typeof snapshots)[number]>();
+  for (const snapshot of snapshots) {
+    if (!latestByType.has(snapshot.riskType)) latestByType.set(snapshot.riskType, snapshot);
+  }
+  const latest = [...latestByType.values()].sort(
+    (a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level],
+  );
+
+  if (latest.length === 0) {
+    return routedResult(
+      {
+        answer:
+          language === 'bn'
+            ? 'এই খামারের জন্য এখনো কোনো আবহাওয়া-ঝুঁকি মূল্যায়ন সংরক্ষিত নেই। খামারের পেজ থেকে ঝুঁকি যাচাই চালালে এখানে সরাসরি ফলাফল জানাতে পারব।'
+            : 'No weather-risk assessment has been recorded for this farm yet. Once a risk check has run for the farm, I can report the result here directly.',
+        grounded: false,
+        dataGaps: ['NO_RISK_SNAPSHOT'],
+      },
+      language,
+      'weather_risk',
+    );
+  }
+
+  const lines = latest.map((snapshot) => {
+    const label = `${RISK_TYPE_LABEL[snapshot.riskType][language]} (${RISK_LEVEL_LABEL[snapshot.level][language]})`;
+    return snapshot.explanation ? `• ${label}: ${snapshot.explanation}` : `• ${label}`;
+  });
+  const intro =
+    language === 'bn'
+      ? 'আপনার খামারের সর্বশেষ আবহাওয়া-ঝুঁকি মূল্যায়ন:'
+      : 'Latest recorded weather-risk assessment for your farm:';
+
+  return routedResult(
+    { answer: `${intro}\n${lines.join('\n')}`, grounded: true, dataGaps: [] },
+    language,
+    'weather_risk',
+  );
+}
+
+const TASK_LABEL: Record<string, { bn: string; en: string }> = {
+  irrigation: { bn: 'সেচ', en: 'Irrigation' },
+  fertilizer: { bn: 'সার প্রয়োগ', en: 'Fertilizer application' },
+  pesticide: { bn: 'বালাই দমন', en: 'Pest control' },
+  observation: { bn: 'পর্যবেক্ষণ', en: 'Observation' },
+  other: { bn: 'অন্যান্য কাজ', en: 'Other task' },
+};
+
+function careScheduleAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
+  const today = new Date();
+  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const items = context.crops
+    .filter((crop) => crop.nextTask?.date)
+    .map((crop) => {
+      const date = new Date(crop.nextTask!.date);
+      const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      return {
+        cropName: crop.name,
+        type: crop.nextTask!.type,
+        note: crop.nextTask!.note,
+        daysUntil: Math.round((day.getTime() - startOfToday.getTime()) / 86_400_000),
+      };
+    })
+    .filter((item) => !Number.isNaN(item.daysUntil))
+    .sort((a, b) => a.daysUntil - b.daysUntil);
+
+  if (items.length === 0) {
+    return routedResult(
+      {
+        answer:
+          language === 'bn'
+            ? 'আপনার ফসলের জন্য এখনো কোনো আসন্ন পরিচর্যার কাজ সংরক্ষিত নেই। ফসলের পেজে পরবর্তী কাজ যোগ করলে এখানে সময়সূচি জানাতে পারব।'
+            : 'No upcoming care tasks are saved for your crops yet. Once a next task is added for a crop, I can list the schedule here.',
+        grounded: false,
+        dataGaps: ['NO_CARE_TASKS'],
+      },
+      language,
+      'care_schedule',
+    );
+  }
+
+  const lines = items.map((item) => {
+    const when =
+      item.daysUntil === 0
+        ? language === 'bn' ? 'আজ' : 'today'
+        : item.daysUntil > 0
+          ? language === 'bn' ? `${item.daysUntil} দিন পর` : `in ${item.daysUntil} days`
+          : language === 'bn' ? `${-item.daysUntil} দিন দেরি হয়ে গেছে` : `${-item.daysUntil} days overdue`;
+    const task = TASK_LABEL[item.type]?.[language] ?? item.type;
+    return `• ${item.cropName} — ${task} · ${when}${item.note ? ` (${item.note})` : ''}`;
+  });
+
+  return routedResult({ answer: lines.join('\n'), grounded: true, dataGaps: [] }, language, 'care_schedule');
+}
+
+/* ------------------------------------------------------------------ */
+/* Self-check (Self-RAG style): verify the LLM draft's concrete        */
+/* claims against the retrieved chunks; regenerate once with strict    */
+/* grounding, then strip any sentence that is still unsupported.       */
+/* ------------------------------------------------------------------ */
+
+async function generateCheckedAnswer(options: {
+  question: string;
+  language: SupportedLanguage;
+  cropKey?: string;
+  chunks: Parameters<typeof generateGroundedAnswer>[0]['chunks'];
+}): Promise<GroundedAnswerDraft | null> {
+  const chunkTexts = options.chunks.map((chunk) => chunk.text);
+
+  const first = await generateGroundedAnswer({ ...options, escalate: false });
+  if (!first.draft) return null;
+  if (findUnsupportedClaims(first.draft.answer, chunkTexts).length === 0) return first.draft;
+
+  logger.info('Advisor self-check rejected a draft with unsupported claims; regenerating with strict grounding');
+  const second = await generateGroundedAnswer({ ...options, escalate: false, strictGrounding: true });
+  if (second.draft) {
+    const unsupported = findUnsupportedClaims(second.draft.answer, chunkTexts);
+    if (unsupported.length === 0) return second.draft;
+    const stripped = stripUnsupportedSentences(second.draft.answer, unsupported);
+    if (stripped) return { ...second.draft, answer: stripped };
+  }
+
+  const unsupported = findUnsupportedClaims(first.draft.answer, chunkTexts);
+  const stripped = stripUnsupportedSentences(first.draft.answer, unsupported);
+  return stripped ? { ...first.draft, answer: stripped } : null;
+}
+
+/* ------------------------------------------------------------------ */
+/* Main entry                                                          */
+/* ------------------------------------------------------------------ */
+
 export async function askAdvisor(options: {
   question: string;
   language: SupportedLanguage;
   cropKey?: string;
+  farmId?: string;
+  farmerId?: string;
 }): Promise<IAdvisorAskResult> {
-  const escalated = CHEMICAL_DOSE_PATTERN.test(options.question);
-  const chunks = await retrieveVerifiedChunksForQuestion({
+  const language = options.language;
+
+  // Agentic routing: classify first; the chemical-dose safety guard below
+  // still runs before any routed or generated answer.
+  const intent = classifyAdvisorIntent(options.question);
+  const farmContext = await resolveFarmContext(options.farmId, options.farmerId);
+  const cropKey =
+    options.cropKey ?? farmContext?.cropKey ?? inferCropKeyFromText(options.question) ?? undefined;
+
+  // Contextual RAG: the farm's district, current season and the crop's
+  // growth stage take part in chunk scoring, not just the question text.
+  const retrievalContext: QaRetrievalContext = {
+    district: farmContext?.district,
+    districtBn: farmContext?.districtBn,
+    season: seasonKeyForDate(new Date()),
+    stage: farmContext?.stage ?? null,
+  };
+
+  let chunks = await retrieveVerifiedChunksForQuestion({
     question: options.question,
-    cropKey: options.cropKey,
+    cropKey,
+    context: retrievalContext,
   });
 
+  const escalated = CHEMICAL_DOSE_PATTERN.test(options.question);
   if (escalated) {
     return {
       answer:
-        options.language === 'bn'
+        language === 'bn'
           ? 'এই প্রশ্নটি কীটনাশক বা রাসায়নিক মাত্রা সম্পর্কিত। নিরাপত্তার জন্য কোনো মাত্রা দেওয়া হচ্ছে না। পণ্যের লেবেল পড়ুন এবং স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
           : 'This question asks about a pesticide or chemical dose. For safety, no dose is given. Read the product label and ask your local agriculture officer.',
-      language: options.language,
+      language,
       grounded: chunks.length > 0,
       escalated: true,
       escalationReason: 'CHEMICAL_DOSE_ESCALATED',
+      intent,
       sources: chunks.map(toSource),
       dataGaps: ['CHEMICAL_DOSE_NOT_PROVIDED'],
       disclaimer: ADVISOR_QA_DISCLAIMER,
     };
+  }
+
+  // Agentic routing: farm-data intents are answered directly from their own
+  // data source when the selected farm is known.
+  if (farmContext) {
+    if (intent === 'crop_advice') return cropAdviceAnswer(farmContext, language);
+    if (intent === 'fertilizer') return fertilizerAnswer(farmContext, language);
+    if (intent === 'weather_risk') return weatherRiskAnswer(farmContext, language);
+    if (intent === 'care_schedule') return careScheduleAnswer(farmContext, language);
+  }
+
+  // Corrective RAG: a weak first pass (no chunks, or a best score under the
+  // threshold) is retried once with an expanded query — crop aliases and
+  // risk-type synonyms — before giving the honest no-knowledge answer.
+  if (chunks.length === 0 || chunks[0].score < WEAK_MATCH_SCORE) {
+    const extraTerms = buildExpansionTerms(options.question, cropKey);
+    if (extraTerms.length > 0) {
+      const retry = await retrieveVerifiedChunksForQuestion({
+        question: options.question,
+        cropKey,
+        context: retrievalContext,
+        extraTerms,
+      });
+      if (retry.length > 0 && (chunks.length === 0 || retry[0].score > chunks[0].score)) {
+        chunks = retry;
+      }
+    }
   }
 
   const contextChunks = chunks.map((chunk) => ({
@@ -76,23 +506,23 @@ export async function askAdvisor(options: {
   }));
 
   if (isLlmConfigured() && contextChunks.length > 0) {
-    const result = await generateGroundedAnswer({
+    const draft = await generateCheckedAnswer({
       question: options.question,
-      language: options.language,
-      cropKey: options.cropKey,
+      language,
+      cropKey,
       chunks: contextChunks,
-      escalate: false,
     });
 
-    if (result.draft) {
-      const selected = result.draft.sourceIndexes
+    if (draft) {
+      const selected = draft.sourceIndexes
         .map((index) => chunks[index])
         .filter((chunk): chunk is RetrievedQaChunk => Boolean(chunk));
       return {
-        answer: result.draft.answer,
-        language: options.language,
+        answer: draft.answer,
+        language,
         grounded: true,
         escalated: false,
+        intent,
         sources: selected.map(toSource),
         dataGaps: [],
         disclaimer: ADVISOR_QA_DISCLAIMER,
@@ -101,10 +531,11 @@ export async function askAdvisor(options: {
   }
 
   return {
-    answer: fallbackAnswer(options.language, chunks),
-    language: options.language,
+    answer: fallbackAnswer(language, chunks),
+    language,
     grounded: chunks.length > 0,
     escalated: false,
+    intent,
     sources: chunks.map(toSource),
     dataGaps: chunks.length === 0 ? ['NO_VERIFIED_SOURCES'] : ['LLM_ANSWER_NOT_GENERATED'],
     disclaimer: ADVISOR_QA_DISCLAIMER,
