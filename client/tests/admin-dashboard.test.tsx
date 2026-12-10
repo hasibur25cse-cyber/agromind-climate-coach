@@ -40,6 +40,7 @@ const stats: AdminStats = {
     chunkVerificationPercent: 83,
   },
   backtests: { total: 3 },
+  support: { open: 2, inProgress: 1, total: 3 },
   weatherCache: { entries: 5, staleEntries: 1, newestFetchedAt: '2026-01-02T09:00:00.000Z' },
 };
 
