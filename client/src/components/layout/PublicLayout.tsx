@@ -168,7 +168,7 @@ export function PublicFooter() {
           <div>
             <h3 className="text-sm font-semibold">{t('landing.footer.legal')}</h3>
             <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link className="hover:text-foreground" to="/app/settings">{t('landing.footer.privacy')}</Link></li>
+              <li><Link className="hover:text-foreground" to="/about-ai#privacy">{t('landing.footer.privacy')}</Link></li>
               <li><Link className="hover:text-foreground" to="/about-ai">{t('aboutAi.privacyTitle')}</Link></li>
             </ul>
           </div>
