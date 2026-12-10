@@ -246,6 +246,56 @@ export interface IOfficerMessageThread {
   lastMessage: IOfficerMessage | null;
 }
 
+export type CommunitySection = 'general' | 'officer-advice';
+export type CommunityScope = 'all' | 'region';
+export type CommunityMediaType = 'photo' | 'video';
+export type IncentiveStatus = 'none' | 'requested' | 'reviewing' | 'arranged';
+
+export interface ICommunityMedia {
+  type: CommunityMediaType;
+  /** Photos are stored as base64 data URLs (validated server-side, ~2 MB cap). */
+  dataUrl?: string;
+  /** Videos are never stored as binaries — only an external link. */
+  url?: string;
+}
+
+export interface ICommunityAuthor {
+  id: string;
+  name: string;
+  role: UserRole;
+  district?: string;
+}
+
+export interface ICommunityPost {
+  id?: string;
+  _id?: string;
+  author: string | ICommunityAuthor;
+  authorRole: UserRole;
+  authorDistrict?: string;
+  section: CommunitySection;
+  scope: CommunityScope;
+  /** Canonical district for region-scoped posts (= author's district). */
+  district?: string;
+  text: string;
+  media?: ICommunityMedia | null;
+  isDisasterReport: boolean;
+  incentiveStatus: IncentiveStatus;
+  commentCount?: number;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface ICommunityComment {
+  id?: string;
+  _id?: string;
+  post: string;
+  author: string | ICommunityAuthor;
+  authorRole: UserRole;
+  text: string;
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
 export interface IBacktestAlert {
   date: string;
   riskType: RiskType;
