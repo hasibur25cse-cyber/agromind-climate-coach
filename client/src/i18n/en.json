@@ -104,6 +104,8 @@
     "settings": "Settings",
     "help": "Help",
     "assistant": "AI Assistant",
+    "market": "Crop Market",
+    "community": "Agri Community",
     "officer": "Officer portal",
     "knowledge": "Knowledge base",
     "users": "Users",
@@ -1918,6 +1920,59 @@
       "attackWindow": "When it attacks",
       "officerNote": "This is awareness information only. For control measures, consult your local agriculture officer — do not apply chemicals based on this list alone.",
       "unavailable": "Risk information could not be loaded right now."
+    }
+  },
+  "community": {
+    "title": "Agri Community",
+    "subtitle": "Share experience, photos and advice with farmers and agriculture officers across the country.",
+    "tabs": {
+      "label": "Community sections",
+      "all": "For everyone",
+      "region": "My region",
+      "advice": "Officer advice"
+    },
+    "composer": {
+      "title": "New post",
+      "placeholder": "Write your experience, problem or question…",
+      "addPhoto": "Add a photo",
+      "removePhoto": "Remove photo",
+      "photoTooLarge": "The photo is larger than 2 MB. Please choose a smaller one.",
+      "videoLabel": "Video link (optional)",
+      "videoPlaceholder": "YouTube or Facebook video link",
+      "disaster": "Disaster report",
+      "disasterHint": "Turn this on if crops were damaged by flood, drought or storm — your district officer will review it for government incentive support.",
+      "submit": "Post",
+      "success": "Your post has been published.",
+      "error": "Could not publish the post. Please try again.",
+      "adviceOnly": "Only agriculture officers can post advice in this section. You can read the posts and comment on them."
+    },
+    "feed": {
+      "loading": "Loading posts…",
+      "loadError": "Could not load posts.",
+      "emptyAll": "No posts yet. Be the first to post!",
+      "emptyRegion": "No posts from your region yet.",
+      "emptyAdvice": "No officer has posted advice yet.",
+      "noDistrict": "Add your district in Settings first to see region posts."
+    },
+    "post": {
+      "disasterBadge": "Disaster report",
+      "watchVideo": "Watch the video",
+      "comments": "Comments",
+      "commentCount": "{{count}} comments",
+      "noComments": "No comments yet.",
+      "commentPlaceholder": "Write a comment…",
+      "commentSend": "Send",
+      "commentError": "Could not send the comment.",
+      "commentsLoadError": "Could not load comments."
+    },
+    "incentive": {
+      "label": "Government incentive",
+      "requested": "Requested",
+      "reviewing": "Under review",
+      "arranged": "Arranged",
+      "startReview": "Start review",
+      "markArranged": "Incentive arranged",
+      "updateError": "Could not update the incentive status."
     }
   }
 }
