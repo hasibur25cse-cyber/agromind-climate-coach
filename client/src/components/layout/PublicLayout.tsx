@@ -67,7 +67,7 @@ export function PublicLayout() {
                   <Link to="/login">{t('nav.login')}</Link>
                 </Button>
                 <Button asChild size="sm">
-                  <Link to="/register">{t('nav.register')}</Link>
+                  <Link to="/register">{t('landing.nav.getStarted')}</Link>
                 </Button>
               </div>
             )}
@@ -115,7 +115,7 @@ export function PublicLayout() {
                       </Button>
                       <Button asChild>
                         <Link to="/register" onClick={() => setOpen(false)}>
-                          {t('nav.register')}
+                          {t('landing.nav.getStarted')}
                         </Link>
                       </Button>
                     </>
@@ -137,45 +137,45 @@ export function PublicFooter() {
   const { t } = useTranslation();
   const year = new Date().getFullYear();
   return (
-    <footer className="mt-12 border-t-2 border-primary/25 bg-sand/50">
+    <footer className="mt-12 bg-primary text-primary-foreground">
       <div className="container py-12">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2 lg:col-span-1">
-            <Logo />
-            <p className="mt-3 max-w-xs text-sm leading-7 text-muted-foreground">{t('landing.footer.tagline')}</p>
-            <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Sprout className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <Logo className="[&_span]:text-primary-foreground" />
+            <p className="mt-3 max-w-xs text-sm leading-7 text-primary-foreground/75">{t('landing.footer.tagline')}</p>
+            <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-primary-foreground/75">
+              <Sprout className="h-3.5 w-3.5" aria-hidden="true" />
               {t('landing.footer.madeFor')}
             </p>
           </div>
           <div>
             <h3 className="text-sm font-semibold">{t('landing.footer.platform')}</h3>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link className="hover:text-foreground" to="/register">{t('nav.register')}</Link></li>
-              <li><Link className="hover:text-foreground" to="/login">{t('nav.login')}</Link></li>
-              <li><Link className="hover:text-foreground" to="/officer">{t('nav.officer')}</Link></li>
+            <ul className="mt-3 space-y-2 text-sm text-primary-foreground/75">
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/register">{t('nav.register')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/login">{t('nav.login')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/officer">{t('nav.officer')}</Link></li>
             </ul>
           </div>
           <div>
             <h3 className="text-sm font-semibold">{t('landing.footer.learn')}</h3>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link className="hover:text-foreground" to="/about-ai">{t('nav.aboutAi')}</Link></li>
-              <li><Link className="hover:text-foreground" to="/#sources">{t('landing.nav.sources')}</Link></li>
-              <li><Link className="hover:text-foreground" to="/#faq">{t('landing.nav.faq')}</Link></li>
-              <li><Link className="hover:text-foreground" to="/design">{t('landing.footer.design')}</Link></li>
+            <ul className="mt-3 space-y-2 text-sm text-primary-foreground/75">
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai">{t('nav.aboutAi')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/#sources">{t('landing.nav.sources')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/#faq">{t('landing.nav.faq')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/design">{t('landing.footer.design')}</Link></li>
             </ul>
           </div>
           <div>
             <h3 className="text-sm font-semibold">{t('landing.footer.legal')}</h3>
-            <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
-              <li><Link className="hover:text-foreground" to="/about-ai#privacy">{t('landing.footer.privacy')}</Link></li>
-              <li><Link className="hover:text-foreground" to="/about-ai">{t('aboutAi.privacyTitle')}</Link></li>
+            <ul className="mt-3 space-y-2 text-sm text-primary-foreground/75">
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai#privacy">{t('landing.footer.privacy')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai">{t('aboutAi.privacyTitle')}</Link></li>
             </ul>
           </div>
         </div>
-        <div className="mt-10 flex flex-col gap-4 border-t border-border/70 pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-10 flex flex-col gap-4 border-t border-primary-foreground/20 pt-6 text-xs text-primary-foreground/70 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} {t('brand.full')}. {t('landing.footer.rights')}</p>
-          <p className="max-w-lg sm:text-end">{t('landing.footer.dataNotice')}</p>
+          <p className="max-w-lg sm:text-end">{t('landing.footer.dataNotice')} {t('landing.footer.photoCredit')}</p>
         </div>
       </div>
     </footer>

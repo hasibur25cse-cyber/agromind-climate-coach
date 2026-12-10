@@ -26,7 +26,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
         });
       }}
       className={cn(
-        'inline-flex h-10 w-10 items-center justify-center gap-1.5 rounded-lg border border-border bg-card/70 px-0 text-xs font-semibold text-foreground transition hover:border-primary/30 hover:bg-primary-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:justify-start sm:px-3',
+        'inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-card/70 px-0 text-xs font-semibold text-foreground transition hover:border-primary/30 hover:bg-primary-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:justify-start sm:px-3',
         className,
       )}
       aria-label={`${t('common.language')}: ${current === 'bn' ? 'বাংলা' : 'English'}`}
@@ -49,7 +49,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       type="button"
       onClick={toggleTheme}
       className={cn(
-        'inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card/70 text-foreground transition hover:border-primary/30 hover:bg-primary-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        'inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card/70 text-foreground transition hover:border-primary/30 hover:bg-primary-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         className,
       )}
       aria-label={t('common.theme')}

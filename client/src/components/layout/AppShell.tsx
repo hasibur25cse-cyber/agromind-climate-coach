@@ -183,9 +183,12 @@ function Sidebar() {
   };
 
   return (
-    <aside className="fixed inset-y-0 start-0 z-30 hidden w-[var(--sidebar-width)] flex-col border-e border-border/80 bg-gradient-to-b from-card via-card to-paper shadow-[8px_0_32px_-28px_hsl(var(--shadow-color)/0.35)] lg:flex">
-      <div className="flex h-[4.75rem] items-center border-b border-primary/15 bg-primary-soft/40 px-5">
-        <Logo to={user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app'} />
+    <aside className="fixed inset-y-0 start-0 z-30 hidden w-[var(--sidebar-width)] flex-col border-e border-border/80 bg-card shadow-[8px_0_32px_-28px_hsl(var(--shadow-color)/0.35)] lg:flex">
+      <div className="flex h-[4.75rem] items-center border-b-4 border-accent/70 bg-banner px-5">
+        <Logo
+          tone="onDark"
+          to={user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app'}
+        />
       </div>
       <nav className="flex-1 space-y-1 overflow-y-auto p-3" aria-label={t('nav.menu')}>
         {items.map((item) => {
@@ -196,7 +199,7 @@ function Sidebar() {
               key={item.to}
               to={item.to}
               className={cn(
-                'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                'group relative flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
                 active
                   ? 'bg-primary-soft/85 text-primary shadow-xs ring-1 ring-primary/10'
                   : 'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
@@ -214,8 +217,8 @@ function Sidebar() {
         })}
       </nav>
       <div className="border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-xl border border-primary/15 bg-gradient-to-br from-primary-soft/60 to-card p-3 shadow-xs">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-primary to-primary/85 text-xs font-bold text-primary-foreground shadow-sm">
+        <div className="flex items-center gap-3 rounded-xl border border-primary/15 bg-primary-soft/40 p-3 shadow-xs">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-sm">
             {user ? initials(user.name) : <Sprout className="h-4 w-4" aria-hidden="true" />}
           </span>
           <div className="min-w-0 flex-1">
@@ -226,7 +229,7 @@ function Sidebar() {
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-destructive-soft hover:text-destructive"
+          className="mt-2 flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-destructive-soft hover:text-destructive"
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
           {t('common.logout')}
@@ -314,7 +317,7 @@ export function AppShell() {
               <ThemeToggle />
               <Link
                 to="/app/settings"
-                className="hidden items-center gap-2 rounded-full border border-border/80 bg-card/70 py-1 pe-3 ps-1 text-start shadow-xs transition hover:border-primary/30 hover:bg-card sm:flex"
+                className="hidden min-h-11 items-center gap-2 rounded-full border border-border/80 bg-card/70 py-1 pe-3 ps-1 text-start shadow-xs transition hover:border-primary/30 hover:bg-card sm:flex"
                 aria-label={t('nav.accountMenu')}
               >
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-primary text-2xs font-bold text-primary-foreground">
