@@ -132,18 +132,62 @@
       "sources": "Sources",
       "honesty": "Honesty",
       "forOfficers": "For officers",
-      "faq": "FAQ"
+      "faq": "FAQ",
+      "getStarted": "Get started"
     },
     "hero": {
       "eyebrow": "Built for fields in Bangladesh",
-      "title": "See today's risk. Take the right step today.",
-      "subtitle": "Understand climate risk in plain language, get step-by-step guidance from trusted agricultural research, and verify the source behind every recommendation.",
-      "primaryCta": "Start for free",
+      "title": "Smart crop advice for Bangladesh's farmers",
+      "subtitle": "See which crops suit your district and season, get early weather-risk warnings, and check market prices before you sell — in Bangla or English, always with sources.",
+      "primaryCta": "Get started",
       "secondaryCta": "See how it works",
       "trustLine": "No guesses — only sourced, real data. Your farm, your control.",
       "badgeOne": "NASA POWER weather",
       "badgeTwo": "Verified agronomy sources",
-      "badgeThree": "Plain-Bangla guidance"
+      "badgeThree": "Plain-Bangla guidance",
+      "photoAlt": "A farmer walking through a green paddy field"
+    },
+    "recommend": {
+      "title": "Which crops suit your district this season?",
+      "subtitle": "Pick a district and season to see recommendations from 64-district crop data — no account needed.",
+      "districtLabel": "District",
+      "districtPlaceholder": "Choose a district",
+      "seasonLabel": "Season",
+      "button": "See recommendations",
+      "loading": "Searching…",
+      "resultTitle": "Recommended crops",
+      "resultIntro": "Crops grown in {{district}} district in the {{season}} season:",
+      "transplant": "Sow/transplant: {{value}}",
+      "harvest": "Harvest: {{value}}",
+      "moreCrops": "{{count}} more crops — create an account for the full list and care schedule.",
+      "note": "Source: SPAS-Dataset-BD (crop lists for all 64 districts). Check your own soil and water before deciding.",
+      "selectDistrict": "Please choose a district first.",
+      "districtsError": "The district list did not load — please reload the page and try again.",
+      "error": "We could not fetch the data just now. Check your connection and try again, or log in to continue.",
+      "loginLink": "Log in",
+      "noData": "No data found for this district and season. Try another season."
+    },
+    "keyFeatures": {
+      "eyebrow": "What you get in one app",
+      "title": "Everything a field decision needs",
+      "weatherTitle": "Weather-risk warnings",
+      "weatherBody": "Early warnings for heat, heavy rain, drought and cold waves — with actions matched to your crop's age.",
+      "marketTitle": "Crop market",
+      "marketBody": "Dated government-board prices, demand and export scope — check before you sell.",
+      "assistantTitle": "AI agriculture assistant",
+      "assistantBody": "Ask about fertilizer, irrigation or pests in Bangla — answers come from verified agricultural sources.",
+      "communityTitle": "Agri community",
+      "communityBody": "Share experience with farmers in your area and get advice directly from officers."
+    },
+    "about": {
+      "eyebrow": "About AgroMind",
+      "title": "Advice grounded in real field data",
+      "body": "In AgroMind you can store your farm and crop information, plan cultivation, and receive timely warnings based on weather risk. Every recommendation rests on a verified source — no guesses, no invented data.",
+      "pointOne": "Season-wise recommendations from 64-district crop data",
+      "pointTwo": "Risk calculated from NASA POWER weather data",
+      "pointThree": "Government-board prices with date and source",
+      "cta": "Create a free account",
+      "photoAlt": "A farmer collecting rice seedlings in a paddy field"
     },
     "preview": {
       "label": "Interface preview",
@@ -361,7 +405,8 @@
       "design": "Design system (dev)",
       "dataNotice": "We use no fabricated results, sample farmers or invented testimonials.",
       "rights": "All rights reserved.",
-      "madeFor": "Made for the fields of Bangladesh"
+      "madeFor": "Made for the fields of Bangladesh",
+      "photoCredit": "Photos: Samdani.srabon and Frameofashik, Wikimedia Commons (CC BY-SA 4.0)"
     }
   },
   "aboutAi": {
@@ -484,6 +529,12 @@
       "weather": "Weather",
       "rotation": "Rotation",
       "fertilizer": "Fertilizer tools"
+    },
+    "market": {
+      "title": "Today's market",
+      "subtitle": "Latest official board prices, with dates — not live",
+      "viewAll": "All crop prices",
+      "loading": "Loading market prices…"
     },
     "noFarmTitle": "No farm added yet",
     "noFarmBody": "Add your first farm and we can show risk and actions for your area.",
@@ -892,6 +943,12 @@
       "methodTitle": "How this estimate is made",
       "priceHistory": "All published prices",
       "priceHistoryDesc": "Every price captured in the snapshot, with its source and date.",
+      "historyTitle": "Price history",
+      "historyDesc": "Published board price of the headline item over time.",
+      "historyRange": "Price range",
+      "historyMidpoint": "Midpoint",
+      "historySingleNote": "Only one published point so far — the line will grow as weekly board prices are added.",
+      "historyNote": "Each point is a published DAM/TCB board price with its own date — not an estimate. A new point is added every week when the boards are refreshed and reviewed.",
       "relatedProducts": "Related processed products",
       "relatedNote": "These are processed forms of the crop (for example atta or oil). They are shown for reference only — they are not the price of the raw crop.",
       "excludedNote": "Data quality note",
@@ -2067,7 +2124,8 @@
       "emptyAll": "No posts yet. Be the first to post!",
       "emptyRegion": "No posts from your region yet.",
       "emptyAdvice": "No officer has posted advice yet.",
-      "noDistrict": "Add your district in Settings first to see region posts."
+      "noDistrict": "Add your district in Settings first to see region posts.",
+      "emptySearch": "No posts match your search."
     },
     "post": {
       "disasterBadge": "Disaster report",
@@ -2078,7 +2136,18 @@
       "commentPlaceholder": "Write a comment…",
       "commentSend": "Send",
       "commentError": "Could not send the comment.",
-      "commentsLoadError": "Could not load comments."
+      "commentsLoadError": "Could not load comments.",
+      "pinned": "Pinned",
+      "pin": "Pin post",
+      "unpin": "Unpin post",
+      "pinError": "Could not update the pin. Please try again."
+    },
+    "badge": {
+      "verifiedOfficer": "Verified officer"
+    },
+    "search": {
+      "label": "Search posts",
+      "placeholder": "Search posts…"
     },
     "incentive": {
       "label": "Government incentive",
