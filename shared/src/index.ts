@@ -269,6 +269,12 @@ export interface ICommunityAuthor {
   name: string;
   role: UserRole;
   district?: string;
+  /**
+   * Live approval flag from the author account. The "verified officer"
+   * badge may only be shown when role is 'officer' AND this is true —
+   * an unapproved officer-role account must never be badged.
+   */
+  officerApproved?: boolean;
 }
 
 export interface ICommunityPost {
@@ -285,6 +291,10 @@ export interface ICommunityPost {
   media?: ICommunityMedia | null;
   isDisasterReport: boolean;
   incentiveStatus: IncentiveStatus;
+  /** Pinned by an approved officer or admin; pinned posts sort first. */
+  pinned?: boolean;
+  pinnedBy?: string | ICommunityAuthor | null;
+  pinnedAt?: Date | string | null;
   commentCount?: number;
   createdAt?: Date | string;
   updatedAt?: Date | string;
