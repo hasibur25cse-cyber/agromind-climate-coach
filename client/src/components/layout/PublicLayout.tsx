@@ -20,8 +20,8 @@ export function SkipLink() {
 const navItems = [
   { to: '/#how-it-works', labelKey: 'landing.nav.howItWorks' },
   { to: '/#sources', labelKey: 'landing.nav.sources' },
-  { to: '/#honesty', labelKey: 'landing.nav.honesty' },
   { to: '/#for-officers', labelKey: 'landing.nav.forOfficers' },
+  { to: '/#faq', labelKey: 'landing.nav.faq' },
   { to: '/about-ai', labelKey: 'nav.aboutAi' },
 ];
 
