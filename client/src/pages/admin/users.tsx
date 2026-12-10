@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronLeft, ChevronRight, Users } from 'lucide-react';
+import { CheckCircle2, ChevronLeft, ChevronRight, ShieldOff, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select } from '@/components/ui/input';
@@ -42,6 +42,29 @@ export default function AdminUsersPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
       queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
       toast({ description: t('admin.approveSuccess'), variant: 'success' });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
+
+  const revokeOfficer = useMutation({
+    mutationFn: (id: string) => api.admin.revokeOfficer(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
+      toast({ description: t('admin.revokeSuccess'), variant: 'success' });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
+
+  const changeRole = useMutation({
+    mutationFn: ({ id, nextRole }: { id: string; nextRole: string }) =>
+      api.admin.changeUserRole(id, nextRole),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
+      toast({ description: t('admin.roleChangeSuccess'), variant: 'success' });
     },
     onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
   });
@@ -120,7 +143,14 @@ export default function AdminUsersPage() {
               <TableBody>
                 {users.map((user) => (
                   <TableRow key={user.id}>
-                    <TableCell className="font-semibold">{user.name}</TableCell>
+                    <TableCell className="font-semibold">
+                      <Link
+                        to={`/admin/users/${user.id}/overview`}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        {user.name}
+                      </Link>
+                    </TableCell>
                     <TableCell className="text-xs">{user.email}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{t(`roles.${user.role}`)}</Badge>
@@ -128,26 +158,55 @@ export default function AdminUsersPage() {
                     <TableCell className="text-xs">{user.district ?? '—'}</TableCell>
                     <TableCell className="text-xs">{formatDateTime(user.createdAt, i18n.language)}</TableCell>
                     <TableCell className="text-end">
-                      {user.role === 'officer' ? (
-                        user.officerApproved ? (
-                          <Badge variant="success">
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            {t('admin.approvedOfficer')}
-                          </Badge>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => approveOfficer.mutate(user.id)}
-                            loading={approveOfficer.isPending && approveOfficer.variables === user.id}
+                      <div className="flex flex-col items-end gap-2">
+                        {user.role === 'officer' ? (
+                          user.officerApproved ? (
+                            <span className="flex items-center gap-2">
+                              <Badge variant="success">
+                                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                {t('admin.approvedOfficer')}
+                              </Badge>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => revokeOfficer.mutate(user.id)}
+                                loading={revokeOfficer.isPending && revokeOfficer.variables === user.id}
+                              >
+                                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                                {t('admin.revokeOfficer')}
+                              </Button>
+                            </span>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => approveOfficer.mutate(user.id)}
+                              loading={approveOfficer.isPending && approveOfficer.variables === user.id}
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              {t('admin.approveOfficer')}
+                            </Button>
+                          )
+                        ) : null}
+                        <span className="flex items-center gap-2">
+                          <Label htmlFor={`role-${user.id}`} className="text-2xs text-muted-foreground">
+                            {t('admin.changeRole')}
+                          </Label>
+                          <Select
+                            id={`role-${user.id}`}
+                            className="h-8 w-32 text-xs"
+                            value={user.role}
+                            disabled={changeRole.isPending && changeRole.variables?.id === user.id}
+                            onChange={(event) =>
+                              changeRole.mutate({ id: user.id, nextRole: event.target.value })
+                            }
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            {t('admin.approveOfficer')}
-                          </Button>
-                        )
-                      ) : (
-                        <span className="text-2xs text-muted-foreground">{t('common.naValue')}</span>
-                      )}
+                            <option value="farmer">{t('roles.farmer')}</option>
+                            <option value="officer">{t('roles.officer')}</option>
+                            <option value="admin">{t('roles.admin')}</option>
+                          </Select>
+                        </span>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

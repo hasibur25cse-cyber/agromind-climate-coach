@@ -1,0 +1,189 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Trash2, UsersRound } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Select } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { PageHeader, EmptyState, ErrorState } from '@/components/common/States';
+import { api } from '@/api/endpoints';
+import { useAdminCommunityPosts } from '@/api/hooks';
+import { useToast } from '@/providers/ToastProvider';
+import { usePageTitle } from '@/hooks/usePageTitle';
+import { getApiErrorMessage } from '@/lib/errors';
+import { formatDateTime } from '@/lib/utils';
+import type { AdminCommunityPost } from '@/api/types';
+import { AdminPager } from './pager';
+
+function CommunityPostCard({ post }: { post: AdminCommunityPost }) {
+  const { t, i18n } = useTranslation();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+
+  const deletePost = useMutation({
+    mutationFn: () => api.admin.deleteCommunityPost(post.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'community'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
+      toast({ description: t('admin.postDeleteSuccess'), variant: 'success' });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
+
+  return (
+    <Card>
+      <CardContent className="pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+              {post.author?.name ?? '—'}
+              <Badge variant="outline">{t(`roles.${post.authorRole}`)}</Badge>
+              <span className="text-xs font-normal text-muted-foreground">
+                {post.district ?? post.authorDistrict ?? ''}
+                {' · '}
+                {formatDateTime(post.createdAt, i18n.language)}
+              </span>
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {post.isDisasterReport ? (
+              <Badge variant="danger">
+                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                {t('admin.disasterBadge')}
+              </Badge>
+            ) : null}
+            <Badge variant="secondary">
+              {post.section === 'officer-advice'
+                ? t('admin.sectionOfficerAdvice')
+                : t('admin.sectionGeneral')}
+            </Badge>
+            <Badge variant="outline">
+              {post.scope === 'region' ? t('admin.scopeRegion') : t('admin.scopeAll')}
+            </Badge>
+          </div>
+        </div>
+
+        {post.text ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{post.text}</p> : null}
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          {post.media ? (
+            <span>
+              {post.media.type === 'photo' ? t('admin.mediaPhoto') : t('admin.mediaVideo')}
+              {post.media.url ? (
+                <>
+                  {' · '}
+                  <a
+                    href={post.media.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline underline-offset-4"
+                  >
+                    {post.media.url}
+                  </a>
+                </>
+              ) : null}
+            </span>
+          ) : null}
+          <span>
+            {t('admin.commentsCount', { count: post.commentCount })}
+          </span>
+          {post.isDisasterReport ? (
+            <span>
+              {t('admin.incentiveLabel')}: {t(`admin.incentive_${post.incentiveStatus}`)}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {confirming ? (
+            <>
+              <span className="text-sm font-semibold text-destructive">{t('admin.deletePostConfirm')}</span>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => deletePost.mutate()}
+                loading={deletePost.isPending}
+              >
+                {t('common.delete')}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
+                {t('common.cancel')}
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('admin.deletePost')}
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function AdminCommunityPage() {
+  const { t } = useTranslation();
+  const [page, setPage] = useState(1);
+  const [disasterOnly, setDisasterOnly] = useState(false);
+  usePageTitle(t('admin.communityTitle'));
+
+  const postsQuery = useAdminCommunityPosts(page, 10, disasterOnly);
+  const posts = postsQuery.data?.data ?? [];
+  const pagination = postsQuery.data?.pagination;
+
+  return (
+    <>
+      <PageHeader
+        title={t('admin.communityTitle')}
+        description={t('admin.communitySubtitle')}
+        actions={
+          <Button variant="outline" asChild>
+            <Link to="/admin">{t('nav.admin')}</Link>
+          </Button>
+        }
+      />
+
+      <div className="mb-4 lg:max-w-xs">
+        <Label htmlFor="community-filter">{t('admin.disasterOnly')}</Label>
+        <Select
+          id="community-filter"
+          className="mt-1.5"
+          value={disasterOnly ? 'disaster' : 'all'}
+          onChange={(event) => {
+            setDisasterOnly(event.target.value === 'disaster');
+            setPage(1);
+          }}
+        >
+          <option value="all">{t('common.all')}</option>
+          <option value="disaster">{t('admin.disasterOnly')}</option>
+        </Select>
+      </div>
+
+      {postsQuery.error ? (
+        <ErrorState error={postsQuery.error} onRetry={() => postsQuery.refetch()} />
+      ) : postsQuery.isPending ? (
+        <div className="h-64 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+      ) : posts.length === 0 ? (
+        <EmptyState
+          icon={UsersRound}
+          title={t('admin.communityEmptyTitle')}
+          description={t('admin.communityEmptyBody')}
+        />
+      ) : (
+        <>
+          <div className="space-y-4">
+            {posts.map((post) => (
+              <CommunityPostCard key={post.id} post={post} />
+            ))}
+          </div>
+          <AdminPager pagination={pagination} page={page} onPageChange={setPage} />
+        </>
+      )}
+    </>
+  );
+}

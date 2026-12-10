@@ -13,11 +13,16 @@ import {
   CloudSun,
   Cpu,
   Database,
+  LifeBuoy,
   MessageSquareText,
+  MessagesSquare,
   RefreshCw,
   Server,
   Sprout,
+  Store,
+  UserCheck,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -47,6 +52,10 @@ const AUDIT_ACTIONS = [
   'advice_feedback',
   'fertilizer_compatibility_check',
   'officer_approve',
+  'officer_revoke',
+  'user_role_change',
+  'support_report_update',
+  'community_post_delete',
   'knowledge_source_create',
   'knowledge_source_update',
   'knowledge_source_delete',
@@ -198,6 +207,13 @@ export default function AdminDashboardPage() {
               value={formatNumber(stats.weatherCache.entries, i18n.language)}
               hint={`${t('admin.dashboard.staleEntries')}: ${formatNumber(stats.weatherCache.staleEntries, i18n.language)}`}
             />
+            <StatCard
+              icon={LifeBuoy}
+              tone={stats.support.open > 0 ? 'warning' : 'default'}
+              label={t('admin.dashboard.supportCard')}
+              value={formatNumber(stats.support.total, i18n.language)}
+              hint={`${t('admin.dashboard.supportOpenHint')}: ${formatNumber(stats.support.open, i18n.language)}`}
+            />
           </section>
         </>
       )}
@@ -314,6 +330,69 @@ export default function AdminDashboardPage() {
                 <span className="inline-flex items-center gap-2">
                   <Sprout className="h-4 w-4" aria-hidden="true" />
                   {t('admin.dashboard.openOfficer')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/officers">
+                <span className="inline-flex items-center gap-2">
+                  <UserCheck className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openOfficers')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/farms">
+                <span className="inline-flex items-center gap-2">
+                  <Sprout className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openFarms')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/advice">
+                <span className="inline-flex items-center gap-2">
+                  <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openAdvice')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/messages">
+                <span className="inline-flex items-center gap-2">
+                  <MessagesSquare className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openMessages')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/support">
+                <span className="inline-flex items-center gap-2">
+                  <LifeBuoy className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openSupport')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/community">
+                <span className="inline-flex items-center gap-2">
+                  <UsersRound className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openCommunity')}
+                </span>
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/admin/market">
+                <span className="inline-flex items-center gap-2">
+                  <Store className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.dashboard.openMarket')}
                 </span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </Link>
