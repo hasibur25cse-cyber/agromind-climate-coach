@@ -12,6 +12,7 @@ const askSchema = z.object({
   question: z.string().trim().min(3).max(500),
   language: z.enum(['bn', 'en']).default('bn'),
   cropKey: z.string().trim().max(40).optional(),
+  farmId: z.string().trim().max(40).optional(),
 });
 
 // POST /api/advisor/ask
@@ -23,7 +24,7 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = req.body as z.infer<typeof askSchema>;
-      const result = await askAdvisor(body);
+      const result = await askAdvisor({ ...body, farmerId: req.user!.id });
 
       await AuditLog.create({
         actor: req.user!.id,
@@ -32,6 +33,8 @@ router.post(
         meta: {
           language: body.language,
           cropKey: body.cropKey,
+          farmId: body.farmId,
+          intent: result.intent,
           questionLength: body.question.length,
           grounded: result.grounded,
           escalated: result.escalated,
