@@ -48,11 +48,11 @@
     --sky-soft: 143 62% 79%;
     --paper: 141 45% 96%;
     --line-strong: 141 22% 58%;
-    /* Deep-green portal banner (page headers, sidebar brand strip).
-       Same value in both modes so the banner reads as one product. */
-    --banner: 155 64% 11%;
-    --banner-foreground: 138 45% 97%;
-    --banner-soft: 146 55% 79%;
+    /* Light-green portal banner (page headers, sidebar brand strip) with
+       deep-green text — kept soft and pale per user feedback. */
+    --banner: 147 52% 87%;
+    --banner-foreground: 156 62% 15%;
+    --banner-soft: 152 58% 30%;
 
     --risk-low: 154 55% 25%;
     --risk-low-soft: 150 42% 90%;
@@ -119,9 +119,9 @@
     --sky-soft: 150 30% 17%;
     --paper: 158 18% 11%;
     --line-strong: 156 12% 30%;
-    --banner: 156 42% 13%;
-    --banner-foreground: 138 40% 95%;
-    --banner-soft: 150 40% 72%;
+    --banner: 152 38% 24%;
+    --banner-foreground: 140 45% 93%;
+    --banner-soft: 145 55% 76%;
 
     --risk-low: 150 48% 64%;
     --risk-low-soft: 150 30% 15%;
