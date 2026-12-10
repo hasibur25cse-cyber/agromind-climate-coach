@@ -205,13 +205,18 @@ export interface ICropCareLog { id?: string; _id?: string; farm: string; cropId:
 
 export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other';
 
+export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
+
 export interface ISupportReport {
   id?: string;
   _id?: string;
   user: string;
   category: SupportReportCategory;
   message: string;
-  status: 'open';
+  status: SupportReportStatus;
+  adminNote?: string;
+  handledBy?: string;
+  handledAt?: Date | string;
   createdAt?: Date | string;
   updatedAt?: Date | string;
 }
