@@ -15,6 +15,16 @@ import { AdviceRecord } from '../models/AdviceRecord.js';
 import { AdviceFeedback } from '../models/AdviceFeedback.js';
 import { BacktestRun } from '../models/BacktestRun.js';
 import { WeatherCache } from '../models/WeatherCache.js';
+import { SupportReport } from '../models/SupportReport.js';
+import { OfficerMessage } from '../models/OfficerMessage.js';
+import { CommunityPost } from '../models/CommunityPost.js';
+import { CommunityComment } from '../models/CommunityComment.js';
+import { CropCareLog } from '../models/CropCareLog.js';
+import {
+  MARKET_CROPS,
+  MARKET_DATA_SOURCE,
+  MARKET_SNAPSHOT_RETRIEVED_AT,
+} from '../data/marketData.js';
 import { env } from '../config/env.js';
 import { getDbStatus, isDbConnected } from '../config/db.js';
 import { isLlmConfigured } from '../services/llm.js';
@@ -87,6 +97,38 @@ function withChunkId(record: LeanRecord): Record<string, unknown> {
       : record.source;
   return { ...withId(record), source };
 }
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Convert a populated user reference (lean object) into a plain ref with `id`. */
+function refUser(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object') return null;
+  return withId(value as LeanRecord);
+}
+
+/** Map a lean farm record, converting populated owner/assignedOfficer refs. */
+function withFarmRefs(record: LeanRecord): Record<string, unknown> {
+  return {
+    ...withId(record),
+    owner: refUser(record.owner),
+    assignedOfficer: refUser(record.assignedOfficer),
+  };
+}
+
+const supportUpdateSchema = z
+  .object({
+    status: z.enum(['open', 'in_progress', 'resolved']).optional(),
+    adminNote: z.string().trim().max(1000).optional(),
+  })
+  .refine((body) => body.status !== undefined || body.adminNote !== undefined, {
+    message: 'Provide a status and/or an admin note',
+  });
+
+const roleChangeSchema = z.object({
+  role: z.enum(['farmer', 'officer', 'admin']),
+});
 
 router.get(
   '/knowledge',
@@ -430,6 +472,9 @@ router.get(
         cacheEntries,
         cacheStale,
         newestCache,
+        supportOpen,
+        supportInProgress,
+        supportTotal,
       ] = await Promise.all([
         User.aggregate<{ _id: string; count: number }>([
           { $group: { _id: '$role', count: { $sum: 1 } } },
@@ -467,6 +512,9 @@ router.get(
         WeatherCache.countDocuments({}),
         WeatherCache.countDocuments({ fetchedAt: { $lt: staleBefore } }),
         WeatherCache.findOne({}).sort({ fetchedAt: -1 }).select('fetchedAt').lean(),
+        SupportReport.countDocuments({ status: 'open' }),
+        SupportReport.countDocuments({ status: 'in_progress' }),
+        SupportReport.countDocuments({}),
       ]);
 
       const roleCount = (role: string) =>
@@ -534,6 +582,11 @@ router.get(
               chunkTotal > 0 ? Math.round((chunkVerified / chunkTotal) * 100) : null,
           },
           backtests: { total: backtestTotal },
+          support: {
+            open: supportOpen,
+            inProgress: supportInProgress,
+            total: supportTotal,
+          },
           weatherCache: {
             entries: cacheEntries,
             staleEntries: cacheStale,
@@ -664,6 +717,806 @@ router.get(
             newestFetchedAt:
               (newestCache as { fetchedAt?: Date } | null)?.fetchedAt ?? null,
           },
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// ---------------------------------------------------------------------------
+// Phase E (Round 2, point 14): super-admin expansion — farms, farmer overview,
+// role management, advice/message browsers, support inbox, community
+// moderation and a read-only market snapshot overview. All routes stay behind
+// authenticate + roleGuard('admin'); officer endpoints are never reused here
+// because they are district-scoped by design while admin is global.
+// ---------------------------------------------------------------------------
+
+router.get(
+  '/farms',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { page, limit, skip } = pagination(req);
+      const search =
+        typeof req.query.search === 'string' ? req.query.search.trim() : '';
+      const district =
+        typeof req.query.district === 'string' ? req.query.district.trim() : '';
+
+      const filter: Record<string, unknown> = {};
+      if (district) filter.district = district;
+      if (search) {
+        const rx = new RegExp(escapeRegExp(search), 'i');
+        const matchedOwners = await User.find({ name: rx }).select('_id').lean();
+        filter.$or = [
+          { name: rx },
+          { ownerName: rx },
+          { owner: { $in: matchedOwners.map((owner) => owner._id) } },
+        ];
+      }
+
+      const [farms, total] = await Promise.all([
+        Farm.find(filter)
+          .select(
+            'name district upazila sizeInDecimal crop crops ownerName ownerPhone locationSource createdAt updatedAt',
+          )
+          .populate('owner', 'name email phone district role')
+          .populate('assignedOfficer', 'name email phone district role')
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        Farm.countDocuments(filter),
+      ]);
+
+      res.status(200).json({
+        success: true,
+        data: farms.map((farm) => withFarmRefs(farm as unknown as LeanRecord)),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          hasMore: skip + farms.length < total,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/farms/:farmId',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('farmId'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.farmId)
+        .populate('owner', 'name email phone district role')
+        .populate('assignedOfficer', 'name email phone district role')
+        .lean();
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+
+      const [careTotal, careByType, recentCare, adviceCount, riskRows] =
+        await Promise.all([
+          CropCareLog.countDocuments({ farm: farm._id }),
+          CropCareLog.aggregate<{ _id: string; count: number }>([
+            { $match: { farm: farm._id } },
+            { $group: { _id: '$type', count: { $sum: 1 } } },
+          ]),
+          CropCareLog.find({ farm: farm._id })
+            .sort({ date: -1 })
+            .limit(10)
+            .lean(),
+          AdviceRecord.countDocuments({ farm: farm._id }),
+          RiskSnapshot.find({ farm: farm._id })
+            .sort({ computedAt: -1 })
+            .limit(40)
+            .lean(),
+        ]);
+
+      const byType: Record<string, number> = {
+        fertilizer: 0,
+        irrigation: 0,
+        pesticide: 0,
+        observation: 0,
+        other: 0,
+      };
+      for (const row of careByType) {
+        byType[row._id] = row.count;
+      }
+
+      const seenRiskTypes = new Set<string>();
+      const latestRisks: Array<Record<string, unknown>> = [];
+      for (const row of riskRows) {
+        if (seenRiskTypes.has(row.riskType)) continue;
+        seenRiskTypes.add(row.riskType);
+        latestRisks.push({
+          riskType: row.riskType,
+          level: row.level,
+          score: row.score ?? null,
+          computedAt: row.computedAt,
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          farm: withFarmRefs(farm as unknown as LeanRecord),
+          careSummary: {
+            total: careTotal,
+            byType,
+            recent: recentCare.map((entry) => ({
+              id: String(entry._id),
+              cropName: entry.cropName,
+              type: entry.type,
+              date: entry.date,
+              note: entry.note ?? null,
+            })),
+          },
+          adviceCount,
+          latestRisks,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/users/:id/overview',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = await User.findById(req.params.id)
+        .select('name email role language phone district consent officerApproved createdAt')
+        .lean();
+      if (!user) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      const farms = await Farm.find({ owner: user._id })
+        .select('name district upazila sizeInDecimal crop crops createdAt')
+        .sort({ createdAt: -1 })
+        .lean();
+      const farmIds = farms.map((farm) => farm._id);
+
+      const [adviceCount, messageCount, supportCount] = await Promise.all([
+        farmIds.length > 0
+          ? AdviceRecord.countDocuments({ farm: { $in: farmIds } })
+          : Promise.resolve(0),
+        OfficerMessage.countDocuments({
+          $or: [{ farmer: user._id }, { officer: user._id }],
+        }),
+        SupportReport.countDocuments({ user: user._id }),
+      ]);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          user: withId(user as unknown as LeanRecord),
+          farms: farms.map((farm) => withId(farm as unknown as LeanRecord)),
+          counts: {
+            farms: farms.length,
+            advice: adviceCount,
+            messages: messageCount,
+            supportReports: supportCount,
+          },
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  '/users/:id/revoke-officer',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = await User.findById(req.params.id);
+      if (!user) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+      if (user.role !== 'officer') {
+        throw new AppError('Only officer accounts can be revoked', 400, 'INVALID_ROLE');
+      }
+
+      if (!user.officerApproved) {
+        res.status(200).json({
+          success: true,
+          data: { user: user.toJSON() },
+          message: 'Officer is not approved',
+        });
+        return;
+      }
+
+      user.officerApproved = false;
+      await user.save();
+
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'officer_revoke',
+        entity: 'user',
+        entityId: user.id,
+        meta: { email: user.email, district: user.district ?? null },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: { user: user.toJSON() },
+        message: 'Officer approval revoked',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  '/users/:id/role',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  validate({ body: roleChangeSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = req.body as z.infer<typeof roleChangeSchema>;
+      const user = await User.findById(req.params.id);
+      if (!user) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      if (user.role === body.role) {
+        res.status(200).json({
+          success: true,
+          data: { user: user.toJSON() },
+          message: 'User already has this role',
+        });
+        return;
+      }
+
+      // Safeguard: the platform must always keep at least one admin. This
+      // also covers an admin demoting themselves while they are the last one.
+      if (user.role === 'admin' && body.role !== 'admin') {
+        const adminCount = await User.countDocuments({ role: 'admin' });
+        if (adminCount <= 1) {
+          throw new AppError(
+            'Cannot demote the last remaining admin',
+            400,
+            'LAST_ADMIN',
+          );
+        }
+      }
+
+      const previousRole = user.role;
+      user.role = body.role;
+      if (body.role !== 'officer') {
+        user.officerApproved = false;
+      }
+      await user.save();
+
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'user_role_change',
+        entity: 'user',
+        entityId: user.id,
+        meta: { email: user.email, from: previousRole, to: body.role },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: { user: user.toJSON() },
+        message: 'User role updated',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/advice',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { page, limit, skip } = pagination(req);
+      const filter: Record<string, unknown> = {};
+
+      if (req.query.escalatedOnly === 'true') filter.escalatedToOfficer = true;
+
+      const district =
+        typeof req.query.district === 'string' ? req.query.district.trim() : '';
+      if (district) {
+        const farmIds = await Farm.find({ district }).distinct('_id');
+        filter.farm = { $in: farmIds };
+      }
+
+      const from =
+        typeof req.query.from === 'string' ? new Date(req.query.from) : null;
+      const to = typeof req.query.to === 'string' ? new Date(req.query.to) : null;
+      if ((from && !Number.isNaN(from.getTime())) || (to && !Number.isNaN(to.getTime()))) {
+        const createdAt: Record<string, Date> = {};
+        if (from && !Number.isNaN(from.getTime())) createdAt.$gte = from;
+        if (to && !Number.isNaN(to.getTime())) createdAt.$lte = to;
+        filter.createdAt = createdAt;
+      }
+
+      const [records, total] = await Promise.all([
+        AdviceRecord.find(filter)
+          .populate({
+            path: 'farm',
+            select: 'name district upazila owner ownerName',
+            populate: { path: 'owner', select: 'name email phone district' },
+          })
+          .populate('riskSnapshot', 'riskType level score computedAt')
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        AdviceRecord.countDocuments(filter),
+      ]);
+
+      const data = records.map((record) => {
+        const lean = record as unknown as LeanRecord;
+        const base = withId(lean);
+        const farm =
+          lean.farm && typeof lean.farm === 'object'
+            ? { ...withId(lean.farm as LeanRecord), owner: refUser((lean.farm as LeanRecord).owner) }
+            : null;
+        const riskSnapshot =
+          lean.riskSnapshot && typeof lean.riskSnapshot === 'object'
+            ? withId(lean.riskSnapshot as LeanRecord)
+            : null;
+        return { ...base, farm, riskSnapshot };
+      });
+
+      res.status(200).json({
+        success: true,
+        data,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          hasMore: skip + records.length < total,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/messages/threads',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { page, limit, skip } = pagination(req);
+
+      const rows = await OfficerMessage.aggregate<{
+        _id: unknown;
+        messageCount: number;
+        lastBody: string;
+        lastSenderRole: string;
+        lastAt: Date;
+        farmer: unknown;
+        officer: unknown;
+      }>([
+        { $sort: { createdAt: 1 } },
+        {
+          $group: {
+            _id: '$farm',
+            messageCount: { $sum: 1 },
+            lastBody: { $last: '$body' },
+            lastSenderRole: { $last: '$senderRole' },
+            lastAt: { $last: '$createdAt' },
+            farmer: { $last: '$farmer' },
+            officer: { $last: '$officer' },
+          },
+        },
+        { $sort: { lastAt: -1 } },
+      ]);
+
+      const farmIds = rows.map((row) => row._id);
+      const userIds = [
+        ...new Set(
+          rows
+            .flatMap((row) => [row.farmer, row.officer])
+            .filter((value) => value != null)
+            .map((value) => String(value)),
+        ),
+      ];
+      const [farms, users] = await Promise.all([
+        farmIds.length > 0
+          ? Farm.find({ _id: { $in: farmIds } }).select('name district upazila').lean()
+          : Promise.resolve([]),
+        userIds.length > 0
+          ? User.find({ _id: { $in: userIds } }).select('name role district').lean()
+          : Promise.resolve([]),
+      ]);
+      const farmById = new Map(farms.map((farm) => [String(farm._id), farm]));
+      const userById = new Map(users.map((user) => [String(user._id), user]));
+
+      const all = rows.map((row) => {
+        const farm = farmById.get(String(row._id));
+        const farmer = row.farmer != null ? userById.get(String(row.farmer)) : undefined;
+        const officer = row.officer != null ? userById.get(String(row.officer)) : undefined;
+        return {
+          farm: farm
+            ? {
+                id: String(farm._id),
+                name: farm.name,
+                district: farm.district,
+                upazila: farm.upazila,
+              }
+            : { id: String(row._id), name: null, district: null, upazila: null },
+          farmer: farmer
+            ? { id: String(farmer._id), name: farmer.name, role: farmer.role }
+            : null,
+          officer: officer
+            ? { id: String(officer._id), name: officer.name, role: officer.role }
+            : null,
+          messageCount: row.messageCount,
+          lastMessage: {
+            body: row.lastBody,
+            senderRole: row.lastSenderRole,
+            createdAt: row.lastAt,
+          },
+        };
+      });
+
+      res.status(200).json({
+        success: true,
+        data: all.slice(skip, skip + limit),
+        pagination: {
+          total: all.length,
+          page,
+          limit,
+          totalPages: Math.ceil(all.length / limit),
+          hasMore: skip + limit < all.length,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/messages/threads/:farmId',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('farmId'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.farmId)
+        .select('name district upazila owner ownerName ownerPhone')
+        .populate('owner', 'name email phone district')
+        .lean();
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+
+      const messages = await OfficerMessage.find({ farm: farm._id })
+        .sort({ createdAt: 1 })
+        .lean();
+
+      const officerIds = [
+        ...new Set(
+          messages
+            .map((message) => message.officer)
+            .filter((value) => value != null)
+            .map((value) => String(value)),
+        ),
+      ];
+      const officers =
+        officerIds.length > 0
+          ? await User.find({ _id: { $in: officerIds } }).select('name').lean()
+          : [];
+      const officerById = new Map(
+        officers.map((officer) => [String(officer._id), officer]),
+      );
+      const owner = farm.owner as unknown as LeanRecord | null;
+
+      res.status(200).json({
+        success: true,
+        data: {
+          farm: {
+            id: String(farm._id),
+            name: farm.name,
+            district: farm.district,
+            upazila: farm.upazila,
+            farmer: refUser(farm.owner),
+          },
+          messages: messages.map((message) => ({
+            id: String(message._id),
+            senderRole: message.senderRole,
+            senderName:
+              message.senderRole === 'farmer'
+                ? ((owner?.name as string | undefined) ?? null)
+                : message.officer != null
+                  ? (officerById.get(String(message.officer))?.name ?? null)
+                  : null,
+            body: message.body,
+            createdAt: message.createdAt,
+          })),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/support-reports',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { page, limit, skip } = pagination(req);
+      const filter: Record<string, unknown> = {};
+      const status = typeof req.query.status === 'string' ? req.query.status : '';
+      if (status === 'open' || status === 'in_progress' || status === 'resolved') {
+        filter.status = status;
+      }
+      const category =
+        typeof req.query.category === 'string' ? req.query.category : '';
+      if (
+        category === 'app' ||
+        category === 'advice' ||
+        category === 'weather' ||
+        category === 'other'
+      ) {
+        filter.category = category;
+      }
+
+      const [reports, total] = await Promise.all([
+        SupportReport.find(filter)
+          .populate('user', 'name email role district')
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        SupportReport.countDocuments(filter),
+      ]);
+
+      const data = reports.map((report) => {
+        const lean = report as unknown as LeanRecord;
+        return { ...withId(lean), user: refUser(lean.user) };
+      });
+
+      res.status(200).json({
+        success: true,
+        data,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          hasMore: skip + reports.length < total,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  '/support-reports/:id',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  validate({ body: supportUpdateSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = req.body as z.infer<typeof supportUpdateSchema>;
+      const report = await SupportReport.findById(req.params.id);
+      if (!report) {
+        throw new AppError('Support report not found', 404, 'NOT_FOUND');
+      }
+
+      if (body.status !== undefined && body.status !== report.status) {
+        report.status = body.status;
+        report.handledBy = req.user!._id;
+        report.handledAt = new Date();
+      }
+      if (body.adminNote !== undefined) {
+        report.adminNote = body.adminNote;
+      }
+      await report.save();
+
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'support_report_update',
+        entity: 'support_report',
+        entityId: report.id,
+        meta: { status: report.status, category: report.category },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: report.toJSON(),
+        message: 'Support report updated',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/community/posts',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { page, limit, skip } = pagination(req);
+      const filter: Record<string, unknown> = {};
+
+      if (req.query.disasterOnly === 'true') filter.isDisasterReport = true;
+      const section = typeof req.query.section === 'string' ? req.query.section : '';
+      if (section === 'general' || section === 'officer-advice') filter.section = section;
+      const scope = typeof req.query.scope === 'string' ? req.query.scope : '';
+      if (scope === 'all' || scope === 'region') filter.scope = scope;
+      const district =
+        typeof req.query.district === 'string' ? req.query.district.trim() : '';
+      if (district) filter.district = district;
+      const search =
+        typeof req.query.search === 'string' ? req.query.search.trim() : '';
+      if (search) filter.text = new RegExp(escapeRegExp(search), 'i');
+
+      const [posts, total] = await Promise.all([
+        CommunityPost.find(filter)
+          .populate('author', 'name email role district')
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(limit)
+          .lean(),
+        CommunityPost.countDocuments(filter),
+      ]);
+
+      const postIds = posts.map((post) => post._id);
+      const commentRows =
+        postIds.length > 0
+          ? await CommunityComment.aggregate<{ _id: unknown; count: number }>([
+              { $match: { post: { $in: postIds } } },
+              { $group: { _id: '$post', count: { $sum: 1 } } },
+            ])
+          : [];
+      const commentCountByPost = new Map(
+        commentRows.map((row) => [String(row._id), row.count]),
+      );
+
+      const data = posts.map((post) => {
+        const lean = post as unknown as LeanRecord;
+        const base = withId(lean);
+        // Photo data URLs can be ~2 MB each — the moderation list only needs
+        // to know the media kind and any external video URL, not the payload.
+        const media =
+          post.media != null
+            ? { type: post.media.type, url: post.media.url ?? null }
+            : null;
+        return {
+          ...base,
+          author: refUser(lean.author),
+          media,
+          commentCount: commentCountByPost.get(String(post._id)) ?? 0,
+        };
+      });
+
+      res.status(200).json({
+        success: true,
+        data,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+          hasMore: skip + posts.length < total,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.delete(
+  '/community/posts/:id',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const post = await CommunityPost.findByIdAndDelete(req.params.id);
+      if (!post) {
+        throw new AppError('Community post not found', 404, 'NOT_FOUND');
+      }
+
+      const deletedComments = await CommunityComment.deleteMany({ post: post._id });
+
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'community_post_delete',
+        entity: 'community_post',
+        entityId: post.id,
+        meta: {
+          author: String(post.author),
+          isDisasterReport: post.isDisasterReport,
+          deletedComments: deletedComments.deletedCount ?? 0,
+        },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: { id: post.id, deletedComments: deletedComments.deletedCount ?? 0 },
+        message: 'Community post deleted',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/market/overview',
+  authenticate,
+  roleGuard('admin'),
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const sourceByName = new Map<string, string>();
+      const priceDates: string[] = [];
+      let pricedItems = 0;
+
+      for (const crop of MARKET_CROPS) {
+        if (crop.priceEntries.length > 0) pricedItems += 1;
+        for (const entry of [...crop.priceEntries, ...crop.relatedEntries]) {
+          if (!sourceByName.has(entry.source)) {
+            sourceByName.set(entry.source, entry.sourceUrl);
+          }
+          priceDates.push(entry.priceDate);
+        }
+      }
+      priceDates.sort();
+
+      res.status(200).json({
+        success: true,
+        data: {
+          retrievedAt: MARKET_SNAPSHOT_RETRIEVED_AT,
+          source: MARKET_DATA_SOURCE,
+          items: MARKET_CROPS.length,
+          pricedItems,
+          unpricedItems: MARKET_CROPS.length - pricedItems,
+          sources: [...sourceByName.entries()].map(([name, url]) => ({ name, url })),
+          priceDates: {
+            earliest: priceDates[0] ?? null,
+            latest: priceDates[priceDates.length - 1] ?? null,
+          },
+          crops: MARKET_CROPS.map((crop) => ({
+            key: crop.key,
+            nameEn: crop.nameEn,
+            nameBn: crop.nameBn,
+            priced: crop.priceEntries.length > 0,
+            entries: crop.priceEntries.length,
+          })),
         },
       });
     } catch (error) {
