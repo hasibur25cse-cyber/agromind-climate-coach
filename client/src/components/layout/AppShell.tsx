@@ -3,16 +3,21 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useTranslation } from 'react-i18next';
 import {
   BookOpenCheck,
+  Inbox,
   LayoutDashboard,
   LifeBuoy,
+  MessageSquareText,
   MessagesSquare,
   LogOut,
   MapPinned,
   PlusCircle,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Sprout,
   Store,
+  TrendingUp,
+  UserCheck,
   Users,
   UsersRound,
   type LucideIcon,
@@ -75,7 +80,49 @@ const navItems: NavItem[] = [
     icon: Users,
     roles: ['admin'],
   },
-  
+  {
+    to: '/admin/officers',
+    labelKey: 'nav.officers',
+    icon: UserCheck,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/farms',
+    labelKey: 'nav.adminFarms',
+    icon: Sprout,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/advice',
+    labelKey: 'nav.advice',
+    icon: MessageSquareText,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/messages',
+    labelKey: 'nav.messages',
+    icon: MessagesSquare,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/support',
+    labelKey: 'nav.supportInbox',
+    icon: Inbox,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/community',
+    labelKey: 'nav.moderation',
+    icon: ShieldAlert,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/market',
+    labelKey: 'nav.marketData',
+    icon: TrendingUp,
+    roles: ['admin'],
+  },
+
   {
     to: '/app/assistant',
     labelKey: 'nav.assistant',
