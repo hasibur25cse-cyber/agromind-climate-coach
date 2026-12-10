@@ -21,10 +21,13 @@ import {
   Languages,
   Link2,
   MapPinned,
+  MessagesSquare,
   Radar,
   Satellite,
+  Users,
   ShieldCheck,
   Sprout,
+  Store,
   Wheat,
   WifiOff,
 } from 'lucide-react';
@@ -33,8 +36,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { SectionHeading } from '@/components/common/States';
-import { HeroIllustration } from '@/components/landing/HeroIllustration';
-import { RiskPreview } from '@/components/landing/RiskPreview';
+import { RecommendCard } from '@/components/landing/RecommendCard';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn } from '@/lib/utils';
 import type { LucideIcon } from 'lucide-react';
@@ -109,6 +111,33 @@ function TopoLines({ className }: { className?: string }) {
   );
 }
 
+const keyFeatures: { icon: LucideIcon; titleKey: string; bodyKey: string; tone: string }[] = [
+  {
+    icon: CloudRain,
+    titleKey: 'landing.keyFeatures.weatherTitle',
+    bodyKey: 'landing.keyFeatures.weatherBody',
+    tone: 'bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/20',
+  },
+  {
+    icon: Store,
+    titleKey: 'landing.keyFeatures.marketTitle',
+    bodyKey: 'landing.keyFeatures.marketBody',
+    tone: 'bg-tab-fertilizer-soft text-tab-fertilizer ring-tab-fertilizer/20',
+  },
+  {
+    icon: MessagesSquare,
+    titleKey: 'landing.keyFeatures.assistantTitle',
+    bodyKey: 'landing.keyFeatures.assistantBody',
+    tone: 'bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/20',
+  },
+  {
+    icon: Users,
+    titleKey: 'landing.keyFeatures.communityTitle',
+    bodyKey: 'landing.keyFeatures.communityBody',
+    tone: 'bg-clay-soft text-clay ring-clay/20',
+  },
+];
+
 const features: { icon: LucideIcon; titleKey: string; bodyKey: string }[] = [
   { icon: Flame, titleKey: 'landing.features.oneTitle', bodyKey: 'landing.features.oneBody' },
   { icon: Link2, titleKey: 'landing.features.twoTitle', bodyKey: 'landing.features.twoBody' },
@@ -179,78 +208,165 @@ export default function LandingPage() {
 
   return (
     <>
-      <section className="relative isolate overflow-hidden border-b border-border/50 bg-gradient-to-b from-primary-soft/60 via-background/40 to-sand/70">
-        <div className="hero-aurora absolute inset-0 -z-10" aria-hidden="true" />
-        <div className="hero-grid absolute inset-0 -z-10" aria-hidden="true" />
-        <TopoLines className="-right-32 top-16 h-[520px] w-[720px]" />
-        <div className="container relative py-14 sm:py-20 lg:py-24">
-          <div className="grid items-center gap-12 lg:grid-cols-[1.02fr_0.98fr] lg:gap-14">
-            <Reveal immediate>
+      {/* Hero: real paddy-field photograph (Wikimedia Commons, CC BY-SA 4.0 —
+          credit in the footer) under a plain dark-green scrim for legibility. */}
+      <section className="relative isolate overflow-hidden bg-primary">
+        <img
+          src="/images/landing/hero-paddy-field.jpg"
+          alt={t('landing.hero.photoAlt')}
+          className="absolute inset-0 -z-10 h-full w-full object-cover"
+          fetchPriority="high"
+        />
+        <div className="absolute inset-0 -z-10 bg-[hsl(158_38%_7%/0.58)]" aria-hidden="true" />
+        <div className="container relative pb-32 pt-14 sm:pb-36 sm:pt-20 lg:pt-24">
+          <Reveal immediate>
+            <div className="max-w-2xl">
+              <Badge
+                variant="outline"
+                className="gap-2 border-white/30 bg-black/25 py-1.5 ps-2.5 pe-3.5 text-xs text-white"
+              >
+                <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-accent-foreground">
+                  <Sprout className="h-3 w-3" aria-hidden="true" />
+                </span>
+                {t('landing.hero.eyebrow')}
+              </Badge>
+              <h1 className="display-title mt-6 text-4xl font-bold leading-[1.15] text-white sm:text-5xl">
+                {t('landing.hero.title')}
+              </h1>
+              <p className="mt-5 max-w-xl text-base leading-8 text-white/90 sm:text-lg">
+                {t('landing.hero.subtitle')}
+              </p>
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <Button asChild size="lg" className="bg-accent text-accent-foreground hover:bg-accent/90">
+                  <Link to="/register">
+                    {t('landing.hero.primaryCta')}
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  size="lg"
+                  variant="outline"
+                  className="border-white/50 bg-transparent text-white hover:bg-white/10 hover:text-white"
+                >
+                  <a href="#how-it-works">{t('landing.hero.secondaryCta')}</a>
+                </Button>
+              </div>
+              <p className="mt-5 flex max-w-lg items-start gap-2 text-xs leading-6 text-white/85">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {t('landing.hero.trustLine')}
+              </p>
+              <div className="mt-7 flex flex-wrap gap-2">
+                {[
+                  { icon: Satellite, key: 'landing.hero.badgeOne' },
+                  { icon: BookOpenCheck, key: 'landing.hero.badgeTwo' },
+                  { icon: Languages, key: 'landing.hero.badgeThree' },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <span
+                      key={item.key}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/25 px-3 py-1.5 text-2xs font-semibold text-white"
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {t(item.key)}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Floating recommendation tool overlapping the hero. */}
+      <section className="container relative z-10 -mt-24 sm:-mt-28" aria-label={t('landing.recommend.title')}>
+        <Reveal immediate delay={0.1} className="mx-auto max-w-4xl">
+          <RecommendCard />
+        </Reveal>
+      </section>
+
+      <section id="features" className="cv-auto scroll-mt-24 py-14 sm:py-20">
+        <div className="container">
+          <Reveal>
+            <SectionHeading
+              eyebrow={t('landing.keyFeatures.eyebrow')}
+              title={t('landing.keyFeatures.title')}
+              align="center"
+            />
+          </Reveal>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {keyFeatures.map((feature, index) => {
+              const Icon = feature.icon;
+              return (
+                <Reveal key={feature.titleKey} delay={index * 0.05}>
+                  <Card className="premium-card-hover h-full p-6 text-center sm:text-start">
+                    <span
+                      className={cn(
+                        'mx-auto grid h-14 w-14 place-items-center rounded-full ring-1 sm:mx-0',
+                        feature.tone,
+                      )}
+                    >
+                      <Icon className="h-6 w-6" aria-hidden="true" />
+                    </span>
+                    <h3 className="mt-4 text-base">{t(feature.titleKey)}</h3>
+                    <p className="mt-2 text-sm leading-7 text-muted-foreground">{t(feature.bodyKey)}</p>
+                  </Card>
+                </Reveal>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section id="about" className="cv-auto scroll-mt-24 border-y border-border bg-primary-soft/40 py-14 sm:py-20">
+        <div className="container">
+          <div className="grid items-center gap-10 lg:grid-cols-2">
+            <Reveal>
+              <img
+                src="/images/landing/about-seedlings.jpg"
+                alt={t('landing.about.photoAlt')}
+                loading="lazy"
+                className="aspect-[4/3] w-full rounded-3xl border border-border object-cover shadow-premium"
+              />
+            </Reveal>
+            <Reveal delay={0.08}>
               <div>
-                <Badge variant="outline" className="gap-2 border-primary/20 bg-card/85 py-1.5 ps-2.5 pe-3.5 text-xs text-primary shadow-sm backdrop-blur">
-                  <span className="grid h-5 w-5 place-items-center rounded-full bg-primary-soft">
-                    <Sprout className="h-3 w-3" aria-hidden="true" />
-                  </span>
-                  {t('landing.hero.eyebrow')}
-                </Badge>
-                <h1 className="display-title mt-6 text-display">
-                  {t('landing.hero.title')}
-                </h1>
-                <p className="mt-5 max-w-xl text-base leading-8 text-muted-foreground sm:text-lg">
-                  {t('landing.hero.subtitle')}
+                <p className="mb-2 text-xs font-bold uppercase tracking-[0.18em] text-accent">
+                  {t('landing.about.eyebrow')}
                 </p>
-                <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <h2 className="text-3xl sm:text-4xl">{t('landing.about.title')}</h2>
+                <p className="mt-4 max-w-xl leading-8 text-muted-foreground">{t('landing.about.body')}</p>
+                <ul className="mt-6 space-y-3">
+                  {[
+                    t('landing.about.pointOne'),
+                    t('landing.about.pointTwo'),
+                    t('landing.about.pointThree'),
+                  ].map((point) => (
+                    <li key={point} className="flex items-start gap-2.5 text-sm">
+                      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary-soft text-primary">
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                      </span>
+                      {point}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-7 flex flex-wrap gap-3">
                   <Button asChild size="lg">
                     <Link to="/register">
-                      {t('landing.hero.primaryCta')}
+                      {t('landing.about.cta')}
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                   </Button>
                   <Button asChild size="lg" variant="outline">
-                    <a href="#how-it-works">{t('landing.hero.secondaryCta')}</a>
+                    <Link to="/about-ai">{t('landing.cta.secondary')}</Link>
                   </Button>
-                </div>
-                <p className="mt-5 flex max-w-lg items-start gap-2 text-xs leading-6 text-muted-foreground">
-                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                  {t('landing.hero.trustLine')}
-                </p>
-
-                <div className="mt-8 flex flex-wrap gap-2">
-                  {[
-                    { icon: Satellite, key: 'landing.hero.badgeOne' },
-                    { icon: BookOpenCheck, key: 'landing.hero.badgeTwo' },
-                    { icon: Languages, key: 'landing.hero.badgeThree' },
-                  ].map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <span
-                        key={item.key}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card/80 px-3 py-1.5 text-2xs font-semibold text-muted-foreground shadow-xs backdrop-blur"
-                      >
-                        <Icon className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                        {t(item.key)}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            </Reveal>
-
-            <Reveal immediate delay={0.12} className="relative mx-auto w-full max-w-md lg:max-w-none">
-              <div className="relative">
-                <div className="absolute -inset-6 -z-10 rounded-[2.5rem] bg-primary/[0.07] blur-2xl" aria-hidden="true" />
-                <div className="rounded-[2rem] border border-border/70 bg-gradient-to-br from-card/95 via-card/80 to-sand/50 p-2.5 shadow-premium ring-1 ring-white/40 dark:ring-white/5 sm:p-3">
-                  <HeroIllustration className="drop-shadow-sm" />
-                </div>
-                <div className="relative z-10 mx-auto mt-3 w-full max-w-[310px] sm:absolute sm:-bottom-7 sm:-start-6 sm:mx-0 sm:mt-0 sm:w-[74%] lg:-start-10">
-                  <RiskPreview />
                 </div>
               </div>
             </Reveal>
           </div>
         </div>
       </section>
-
       <section className="cv-auto border-y border-border bg-sand py-14 sm:py-20">
         <div className="container">
           <Reveal>
