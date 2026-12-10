@@ -130,7 +130,6 @@
     "nav": {
       "howItWorks": "How it works",
       "sources": "Sources",
-      "honesty": "Honesty",
       "forOfficers": "For officers",
       "faq": "FAQ",
       "getStarted": "Get started"
@@ -186,6 +185,8 @@
       "pointOne": "Season-wise recommendations from 64-district crop data",
       "pointTwo": "Risk calculated from NASA POWER weather data",
       "pointThree": "Government-board prices with date and source",
+      "whyLine": "Everyone tells you the weather. AgroMind tells you — on your land, for your crop, what to do today.",
+      "pointFour": "Your last advice stays close at hand offline, in simple Bangla",
       "cta": "Create a free account",
       "photoAlt": "A farmer collecting rice seedlings in a paddy field"
     },
@@ -205,17 +206,6 @@
       "placeholder": "—",
       "previewTag": "Preview"
     },
-    "problem": {
-      "eyebrow": "The problem",
-      "title": "Weather news exists. Field decisions do not.",
-      "body": "Television warns of a storm. But which crop, at which stage, needs what action? Farmers rarely receive reliable, location-specific, sourced guidance. Money is spent on irrigation, seed or fungicide at the wrong time.",
-      "pointOneTitle": "Generic forecasts",
-      "pointOneBody": "A district average describes the weather, not the conditions on your plot.",
-      "pointTwoTitle": "Inconsistent advice",
-      "pointTwoBody": "Advice circulating on social media is difficult to trace back to scientific evidence.",
-      "pointThreeTitle": "No proof",
-      "pointThreeBody": "There is no clean record of whether any recommendation actually worked."
-    },
     "steps": {
       "eyebrow": "Three steps",
       "title": "Risk → Action → Proof",
@@ -227,27 +217,12 @@
       "threeTitle": "3. See real proof",
       "threeBody": "Replay past seasons with real historical weather, and use your own feedback to see which advice helped."
     },
-    "features": {
-      "eyebrow": "Features",
-      "title": "Only what the field needs.",
-      "subtitle": "Not a complex dashboard — arranged for a decision on a busy morning.",
-      "oneTitle": "Farm-level risk",
-      "oneBody": "Separate risk, source and timestamp for each farm's district, upazila and crop stage.",
-      "twoTitle": "Sourced guidance",
-      "twoBody": "Every action carries its knowledge-base source. If confidence is low, we say that too.",
-      "threeTitle": "Historical back-test",
-      "threeBody": "See which alerts would have fired in a past season using real weather — no simulated outcomes.",
-      "fourTitle": "Officer support",
-      "fourBody": "A path to your local extension officer when a situation is complex or uncertain.",
-      "fiveTitle": "Plain Bangla",
-      "fiveBody": "Simple Bangla written for farmers, with large type and clear labels — not technology jargon.",
-      "sixTitle": "Your data stays yours",
-      "sixBody": "Download everything in one click, and delete your account completely whenever you choose."
+    "trust": {
+      "eyebrow": "Sources and honesty",
+      "title": "What we rely on, and where the limits are",
+      "subtitle": "Every source comes with its job and its limits stated openly — no guesses, no invented data."
     },
     "sources": {
-      "eyebrow": "Sources",
-      "title": "The data we build on.",
-      "subtitle": "Not just names — we state what each source does and where its limits are.",
       "limitLabel": "Limitation",
       "nasaName": "NASA POWER",
       "nasaBody": "Daily reanalysis weather data for temperature, rainfall and humidity.",
@@ -282,88 +257,10 @@
     "officers": {
       "eyebrow": "For officers and partners",
       "title": "A whole district's risk, at a glance.",
-      "body": "See your area's farms together, sort by risk, export CSV, and help a farmer quickly. Everything comes from real farm records — never sample farmers.",
-      "pointOne": "Area farm list and map",
-      "pointTwo": "Filter and export by risk",
-      "pointThree": "Hand a farmer over for direct advice",
-      "cta": "Join as an officer",
-      "partnerTitle": "For partners",
-      "partnerBody": "Research institutions, NGOs and extension departments can contribute through verified knowledge sources and clean data exports."
+      "stripBody": "Area farms, the risk map and direct contact with farmers — in one place.",
+      "cta": "Join as an officer"
     },
-      "why": {
-        "eyebrow": "Why AgroMind?",
-        "title": "Why this, when Google/ChatGPT exist?",
-        "intro": "Everyone tells you the weather. AgroMind tells you — on your land, for your crop, what to do today.",
-      "colTopic": "Topic",
-        "colGoogle": "Google",
-        "colChatgpt": "ChatGPT / Gemini",
-        "colAgromind": "AgroMind",
-        "table": [
-          {
-            "topic": "Weather",
-            "google": "Only says \"it may rain\"",
-            "chatgpt": "Gives general information",
-            "agromind": "Says \"don't apply fertiliser tomorrow, the rain will wash it away — apply it the morning after tomorrow instead\""
-                },
-          {
-            "topic": "Your land",
-            "google": "Doesn't know it",
-            "chatgpt": "Doesn't know it",
-            "agromind": "Land size, soil and crop — all saved, and advice is based on them"
-          },
-          {
-            "topic": "Language",
-            "google": "English / complicated",
-            "chatgpt": "English / complicated",
-            "agromind": "Simple Bangla, big buttons, 1–2 clicks"
-          },
-          {
-            "topic": "Local contact",
-            "google": "None",
-            "chatgpt": "None",
-            "agromind": "Your local agriculture officer + Meteorological Department warnings"
-          },
-          {
-            "topic": "Offline",
-            "google": "Doesn't work",
-            "chatgpt": "Doesn't work",
-            "agromind": "Your last advice can be seen without the internet"
-          },
-          {
-            "topic": "Proof",
-            "google": "None",
-            "chatgpt": "None",
-            "agromind": "Back-test: see what would have happened last season if you had followed the advice"
-          }
-                  ],
-        "cards": [
-          {
-            "title": "Decisions, not just weather",
-            "body": "Not weather news — what to do for your crop."
-          },
-          {
-            "title": "Knows your farm",
-            "body": "Risk scores and fertiliser rates based on your land, soil and crop."
-          },
-          {
-            "title": "Simple Bangla",
-            "body": "No confusing information — answers in 1–2 clicks."
-          },
-          {
-            "title": "Matches official information",
-            "body": "Meteorological Department warnings and your upazila officer's contact."
-          },
-          {
-            "title": "Works offline too",
-            "body": "Your last advice is close at hand in remote areas."
-          },
-          {
-            "title": "With proof",
-            "body": "See last season's results in the back-test."
-          }
-        ]
-      },
-              "faq": {
+                "faq": {
       "title": "Common questions",
       "subtitle": "The things you want to know, first.",
       "items": [
