@@ -114,7 +114,7 @@ export const queryKeys = {
   adminCommunity: (page = 1, disasterOnly = false) =>
     ['admin', 'community', page, disasterOnly ? 'disaster' : 'all'] as const,
   adminMarket: ['admin', 'market-overview'] as const,
-  communityPosts: (scope: string) => ['community', 'posts', scope] as const,
+  communityPosts: (scope: string, q = '') => ['community', 'posts', scope, q] as const,
   communityComments: (postId: string) => ['community', 'comments', postId] as const,
 };
 
@@ -780,10 +780,10 @@ export function useOfficerFarmSummary(farmId: string | undefined, enabled = true
   });
 }
 
-export function useCommunityPosts(scope: CommunityFeedScope) {
+export function useCommunityPosts(scope: CommunityFeedScope, q = '') {
   return useQuery<CommunityPost[]>({
-    queryKey: queryKeys.communityPosts(scope),
-    queryFn: () => api.community.posts(scope),
+    queryKey: queryKeys.communityPosts(scope, q),
+    queryFn: () => api.community.posts(scope, q),
     ...queryDefaults,
   });
 }
@@ -823,6 +823,16 @@ export function useSetIncentiveStatus() {
   return useMutation({
     mutationFn: ({ postId, status }: { postId: string; status: 'reviewing' | 'arranged' }) =>
       api.community.setIncentiveStatus(postId, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
+    },
+  });
+}
+
+export function useTogglePinPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => api.community.togglePin(postId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
     },

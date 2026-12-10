@@ -291,6 +291,8 @@ export interface CommunityAuthor {
   name: string;
   role: UserRole;
   district?: string;
+  /** Live approval flag — verified-officer badge only when true + officer. */
+  officerApproved?: boolean;
 }
 
 export interface CommunityMedia {
@@ -311,6 +313,8 @@ export interface CommunityPost {
   media?: CommunityMedia | null;
   isDisasterReport: boolean;
   incentiveStatus: IncentiveStatus;
+  pinned: boolean;
+  pinnedAt?: string | null;
   commentCount: number;
   createdAt: string;
   updatedAt: string;
@@ -1409,6 +1413,27 @@ export interface MarketCropSummary {
   hasEstimate: boolean;
 }
 
+/**
+ * One dated headline-price history point (mirrors
+ * server/src/data/marketHistory.ts). Every point is a published board
+ * price with its own stamps; the list grows by one point per approved
+ * weekly refresh. Empty for crops with no published board price.
+ */
+export interface MarketPriceHistoryPoint {
+  item: string;
+  itemBn: string;
+  low: number;
+  high: number;
+  currency: 'BDT';
+  unit: string;
+  market: string;
+  marketLevel: 'retail' | 'wholesale';
+  source: string;
+  sourceUrl: string;
+  priceDate: string;
+  retrievedAt: string;
+}
+
 /** Raw board entry as served in detail.priceEntries — uses priceLow/priceHigh. */
 export interface MarketPriceEntry {
   item: string;
@@ -1468,6 +1493,7 @@ export interface MarketCropDetail {
   catalogKey: string | null;
   priceFormNote: MarketBilingualText | null;
   latestPrice: MarketLatestPrice | null;
+  priceHistory: MarketPriceHistoryPoint[];
   priceEntries: MarketPriceEntry[];
   relatedEntries: MarketPriceEntry[];
   excludedEntriesNote: MarketBilingualText | null;

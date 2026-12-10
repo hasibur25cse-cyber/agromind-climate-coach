@@ -201,8 +201,11 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<SupportReport>('/support/reports', { method: 'POST', body: input }),
   },
   community: {
-    posts: (scope: CommunityFeedScope) =>
-      apiRequest<CommunityPost[]>(`/community/posts?scope=${scope}`),
+    posts: (scope: CommunityFeedScope, q = '') => {
+      const params = new URLSearchParams({ scope });
+      if (q.trim()) params.set('q', q.trim());
+      return apiRequest<CommunityPost[]>(`/community/posts?${params.toString()}`);
+    },
     createPost: (input: CreateCommunityPostInput) =>
       apiRequest<CommunityPost>('/community/posts', { method: 'POST', body: input }),
     comments: (postId: string) =>
@@ -217,6 +220,8 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         method: 'PATCH',
         body: { status },
       }),
+    togglePin: (postId: string) =>
+      apiRequest<CommunityPost>(`/community/posts/${postId}/pin`, { method: 'PATCH' }),
   },
   advisor: {
     ask: (input: AdvisorAskInput) =>
