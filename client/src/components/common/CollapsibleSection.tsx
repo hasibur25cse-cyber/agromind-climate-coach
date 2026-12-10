@@ -33,7 +33,7 @@ export function CollapsibleSection({
       className={cn('rounded-2xl border border-border/80 bg-card px-4 shadow-xs', className)}
     >
       <AccordionItem value="details" className="border-b-0">
-        <AccordionTrigger className="py-3.5 text-sm hover:text-foreground">
+        <AccordionTrigger className="min-h-11 py-3.5 text-sm hover:text-foreground">
           <span className="flex min-w-0 items-center gap-2">
             {icon}
             <span className="min-w-0">

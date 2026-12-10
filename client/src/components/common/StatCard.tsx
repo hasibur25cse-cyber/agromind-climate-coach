@@ -57,12 +57,13 @@ export function StatCard({
       />
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
+          {/* No uppercase/letter-spacing: it breaks Bangla conjuncts. */}
+          <p className="text-sm font-semibold text-muted-foreground">{label}</p>
           <p className="metric-value mt-2.5 text-3xl leading-none">{value}</p>
         </div>
         {Icon ? (
-          <span className={cn('icon-tile h-10 w-10 ring-1', tones[tone])}>
-            <Icon className="h-[1.1rem] w-[1.1rem]" aria-hidden="true" />
+          <span className={cn('icon-tile h-11 w-11 rounded-full ring-1', tones[tone])}>
+            <Icon className="h-5 w-5" aria-hidden="true" />
           </span>
         ) : null}
       </div>

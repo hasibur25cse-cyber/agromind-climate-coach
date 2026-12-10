@@ -12,7 +12,7 @@ import {
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Skeleton, SkeletonText } from '@/components/ui/skeleton';
 import { ApiError, ERROR_CODE_MESSAGES } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
@@ -55,30 +55,57 @@ export function SectionHeading({
   );
 }
 
+/**
+ * Page header shared by every signed-in page — farmer, officer and admin
+ * alike. Deep-green portal banner with a large Bangla-first headline, as in
+ * the approved inner-page look; flat colour, no gradient or glow.
+ */
 export function PageHeader({
   title,
   description,
   actions,
   eyebrow,
+  icon: Icon,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
+  icon?: LucideIcon;
 }) {
   return (
-    <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow ? (
-          <p className="eyebrow mb-2 flex items-center gap-2.5">
-            <span className="h-px w-7 bg-accent/50" aria-hidden="true" />
-            {eyebrow}
-          </p>
-        ) : null}
-        <h1 className="text-title">{title}</h1>
-        {description ? <p className="mt-2.5 max-w-2xl leading-7 text-muted-foreground">{description}</p> : null}
+    <div className="relative mb-6 overflow-hidden rounded-3xl bg-banner text-banner-foreground shadow-md sm:mb-8">
+      {/* One quiet tonal shape, like a field edge — decoration stays restrained. */}
+      <span
+        className="pointer-events-none absolute -end-16 -top-24 h-56 w-56 rounded-full bg-banner-soft/10"
+        aria-hidden="true"
+      />
+      <span
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-accent/70"
+        aria-hidden="true"
+      />
+      <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
+        <div className="min-w-0">
+          {eyebrow ? (
+            <p className="eyebrow mb-2 flex items-center gap-2.5 text-banner-soft">
+              <span className="h-px w-7 bg-banner-soft/60" aria-hidden="true" />
+              {eyebrow}
+            </p>
+          ) : null}
+          <h1 className="flex items-center gap-3 text-title">
+            {Icon ? (
+              <span className="icon-tile h-11 w-11 shrink-0 rounded-full bg-banner-foreground/15 text-banner-soft ring-1 ring-banner-foreground/20">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+            ) : null}
+            {title}
+          </h1>
+          {description ? (
+            <p className="mt-2.5 max-w-2xl leading-7 text-banner-foreground/85">{description}</p>
+          ) : null}
+        </div>
+        {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
@@ -89,28 +116,35 @@ export function EmptyState({
   description,
   action,
   className,
+  compact = false,
 }: {
   icon?: LucideIcon;
   title: string;
   description?: string;
   action?: ReactNode;
   className?: string;
+  /** Smaller padding/icon for use inside a card rather than a whole page. */
+  compact?: boolean;
 }) {
   return (
     <div
       className={cn(
-        'relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-line-strong/60 bg-gradient-to-b from-muted/35 to-card/40 px-6 py-14 text-center',
+        'relative flex flex-col items-center justify-center overflow-hidden rounded-2xl border border-dashed border-line-strong/60 bg-muted/25 px-6 text-center',
+        compact ? 'py-8' : 'py-14',
         className,
       )}
     >
-      <div className="absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-primary/25 to-transparent" aria-hidden="true" />
-      <div className="relative mb-5">
-        <span className="absolute inset-0 -m-3 rounded-full border border-primary/10" aria-hidden="true" />
-        <span className="icon-tile h-14 w-14 rounded-2xl bg-gradient-to-br from-primary-soft to-card text-primary ring-1 ring-primary/15">
-          <Icon className="h-6 w-6" aria-hidden="true" />
+      <div className={cn('relative', compact ? 'mb-3' : 'mb-5')}>
+        <span
+          className={cn(
+            'icon-tile rounded-full bg-primary-soft/70 text-primary ring-1 ring-primary/15',
+            compact ? 'h-11 w-11' : 'h-14 w-14',
+          )}
+        >
+          <Icon className={compact ? 'h-5 w-5' : 'h-6 w-6'} aria-hidden="true" />
         </span>
       </div>
-      <h3 className="text-lg">{title}</h3>
+      <h3 className={compact ? 'text-base font-semibold' : 'text-lg'}>{title}</h3>
       {description ? <p className="mt-2 max-w-md text-sm leading-7 text-muted-foreground">{description}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -280,6 +314,45 @@ export function StatsSkeleton({ cards = 3 }: { cards?: number }) {
           <Skeleton className="h-3 w-36" />
         </Card>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Row-list loading placeholder (admin lists, officer inbox, message threads).
+ * Replaces bare "loading…" text and blank pulsing blocks so every role's
+ * lists load the same way.
+ */
+export function ListSkeleton({ rows = 5, className }: { rows?: number; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <Card className={cn('divide-y divide-border/70', className)} aria-busy="true">
+      <span className="sr-only" role="status">
+        {t('common.loading')}
+      </span>
+      {Array.from({ length: rows }).map((_, index) => (
+        <div key={index} className="flex items-center gap-3.5 p-4 sm:px-5" aria-hidden="true">
+          <Skeleton className="h-11 w-11 shrink-0 rounded-full" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className={cn('h-4', index % 3 === 0 ? 'w-2/5' : index % 3 === 1 ? 'w-1/3' : 'w-1/2')} />
+            <Skeleton className="h-3.5 w-3/5" />
+          </div>
+          <Skeleton className="hidden h-8 w-20 shrink-0 rounded-full sm:block" />
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** In-card loading lines, replacing bare "loading…" text inside a card. */
+export function InlineSkeleton({ lines = 3, className }: { lines?: number; className?: string }) {
+  const { t } = useTranslation();
+  return (
+    <div className={className} aria-busy="true">
+      <span className="sr-only" role="status">
+        {t('common.loading')}
+      </span>
+      <SkeletonText lines={lines} />
     </div>
   );
 }
