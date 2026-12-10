@@ -33,6 +33,10 @@ import type {
   CropCareLog,
   CropCareLogInput,
   CropPestRisks,
+  CommunityComment,
+  CommunityFeedScope,
+  CommunityPost,
+  CreateCommunityPostInput,
   LccReadingInput,
   LccReadingResult,
   Health,
@@ -186,6 +190,24 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     support: {
     report: (input: SupportReportInput) =>
       apiRequest<SupportReport>('/support/reports', { method: 'POST', body: input }),
+  },
+  community: {
+    posts: (scope: CommunityFeedScope) =>
+      apiRequest<CommunityPost[]>(`/community/posts?scope=${scope}`),
+    createPost: (input: CreateCommunityPostInput) =>
+      apiRequest<CommunityPost>('/community/posts', { method: 'POST', body: input }),
+    comments: (postId: string) =>
+      apiRequest<CommunityComment[]>(`/community/posts/${postId}/comments`),
+    addComment: (postId: string, text: string) =>
+      apiRequest<CommunityComment>(`/community/posts/${postId}/comments`, {
+        method: 'POST',
+        body: { text },
+      }),
+    setIncentiveStatus: (postId: string, status: 'reviewing' | 'arranged') =>
+      apiRequest<CommunityPost>(`/community/posts/${postId}/incentive`, {
+        method: 'PATCH',
+        body: { status },
+      }),
   },
   advisor: {
     ask: (input: AdvisorAskInput) =>

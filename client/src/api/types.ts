@@ -281,6 +281,59 @@ export interface OfficerMessageThread {
   lastMessage: OfficerMessage | null;
 }
 
+export type CommunitySection = 'general' | 'officer-advice';
+export type CommunityScope = 'all' | 'region';
+export type CommunityFeedScope = CommunityScope | 'advice';
+export type IncentiveStatus = 'none' | 'requested' | 'reviewing' | 'arranged';
+
+export interface CommunityAuthor {
+  id: string;
+  name: string;
+  role: UserRole;
+  district?: string;
+}
+
+export interface CommunityMedia {
+  type: 'photo' | 'video';
+  dataUrl?: string;
+  url?: string;
+}
+
+export interface CommunityPost {
+  id: string;
+  author: CommunityAuthor;
+  authorRole: UserRole;
+  authorDistrict?: string;
+  section: CommunitySection;
+  scope: CommunityScope;
+  district?: string;
+  text: string;
+  media?: CommunityMedia | null;
+  isDisasterReport: boolean;
+  incentiveStatus: IncentiveStatus;
+  commentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CommunityComment {
+  id: string;
+  post: string;
+  author: CommunityAuthor;
+  authorRole: UserRole;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCommunityPostInput {
+  text?: string;
+  section?: CommunitySection;
+  scope?: CommunityScope;
+  isDisasterReport?: boolean;
+  media?: CommunityMedia | null;
+}
+
 
 export interface BacktestAlert {
   date: string;

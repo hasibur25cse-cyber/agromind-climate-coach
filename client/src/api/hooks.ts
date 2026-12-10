@@ -19,6 +19,10 @@ import type {
   FarmRisk,
   FarmWeather,
   FarmerNote,
+  CommunityComment,
+  CommunityFeedScope,
+  CommunityPost,
+  CreateCommunityPostInput,
   OfficerContact,
   OfficerMessage,
   OfficerMessageThread,
@@ -88,6 +92,8 @@ export const queryKeys = {
   adminHealth: ['admin', 'system-health'] as const,
   adminAuditLog: (page = 1, action?: string) =>
     ['admin', 'audit-log', page, action ?? 'all'] as const,
+  communityPosts: (scope: string) => ['community', 'posts', scope] as const,
+  communityComments: (postId: string) => ['community', 'comments', postId] as const,
 };
 
 const queryDefaults = {
@@ -656,5 +662,54 @@ export function useOfficerFarmSummary(farmId: string | undefined, enabled = true
     queryFn: () => api.officer.farmSummary(farmId!),
     enabled: Boolean(farmId && enabled),
     ...queryDefaults,
+  });
+}
+
+export function useCommunityPosts(scope: CommunityFeedScope) {
+  return useQuery<CommunityPost[]>({
+    queryKey: queryKeys.communityPosts(scope),
+    queryFn: () => api.community.posts(scope),
+    ...queryDefaults,
+  });
+}
+
+export function useCreateCommunityPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: CreateCommunityPostInput) => api.community.createPost(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
+    },
+  });
+}
+
+export function useCommunityComments(postId: string, enabled = true) {
+  return useQuery<CommunityComment[]>({
+    queryKey: queryKeys.communityComments(postId),
+    queryFn: () => api.community.comments(postId),
+    enabled: Boolean(postId) && enabled,
+    ...queryDefaults,
+  });
+}
+
+export function useAddCommunityComment(postId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (text: string) => api.community.addComment(postId, text),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.communityComments(postId) });
+      queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
+    },
+  });
+}
+
+export function useSetIncentiveStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ postId, status }: { postId: string; status: 'reviewing' | 'arranged' }) =>
+      api.community.setIncentiveStatus(postId, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
+    },
   });
 }
