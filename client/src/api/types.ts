@@ -1015,6 +1015,8 @@ export interface AdvisorAskInput {
   question: string;
   language: SupportedLanguage;
   cropKey?: string;
+  /** Selected farm; lets the assistant answer from the farm's own data. */
+  farmId?: string;
 }
 
 export interface AdvisorAskResult {
@@ -1023,6 +1025,8 @@ export interface AdvisorAskResult {
   grounded: boolean;
   escalated: boolean;
   escalationReason?: string;
+  /** Agentic routing: the intent the server classified the question as. */
+  intent?: string;
   sources: AdvisorSource[];
   dataGaps: string[];
   disclaimer: { en: string; bn: string };
