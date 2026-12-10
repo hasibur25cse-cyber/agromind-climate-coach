@@ -30,6 +30,8 @@ import { meRoutes } from './routes/me.routes.js';
 import { advisorRoutes } from './routes/advisor.routes.js';
 import { supportRoutes } from './routes/support.routes.js';
 import { farmMessageRoutes } from './routes/messages.routes.js';
+import { marketRoutes } from './routes/market.routes.js';
+import { pestRoutes } from './routes/pest.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -145,6 +147,8 @@ app.use('/api/farms', noteRoutes);
   app.use('/api/me', meRoutes);
   app.use('/api/advisor', advisorRoutes);
   app.use('/api/support', supportRoutes);
+  app.use('/api/market', marketRoutes);
+  app.use('/api/pests', pestRoutes);
 
   // In production, serve the built SPA from the same origin. Development keeps
   // the Vite dev server and proxy in charge of the client.
