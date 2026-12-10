@@ -715,10 +715,25 @@ export interface IAdvisorSource {
   quote: string;
 }
 
+/**
+ * Phase C (Round 2): the assistant classifies every question into one of
+ * these intents (Agentic routing) and answers from the matching data source
+ * directly in the chat.
+ */
+export type AdvisorIntent =
+  | 'crop_advice'
+  | 'fertilizer'
+  | 'disease'
+  | 'weather_risk'
+  | 'care_schedule'
+  | 'general';
+
 export interface IAdvisorAskInput {
   question: string;
   language: SupportedLanguage;
   cropKey?: string;
+  /** Selected farm on the assistant page; enables farm-data routing. */
+  farmId?: string;
 }
 
 export interface IAdvisorAskResult {
@@ -727,6 +742,8 @@ export interface IAdvisorAskResult {
   grounded: boolean;
   escalated: boolean;
   escalationReason?: string;
+  /** Agentic routing: which intent the question was classified as. */
+  intent?: AdvisorIntent;
   sources: IAdvisorSource[];
   dataGaps: string[];
   disclaimer: { en: string; bn: string };
