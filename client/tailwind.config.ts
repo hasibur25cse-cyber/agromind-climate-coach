@@ -70,6 +70,11 @@ export default {
           soft: 'hsl(var(--sky-soft))',
         },
         paper: 'hsl(var(--paper))',
+        banner: {
+          DEFAULT: 'hsl(var(--banner))',
+          foreground: 'hsl(var(--banner-foreground))',
+          soft: 'hsl(var(--banner-soft))',
+        },
         'line-strong': 'hsl(var(--line-strong))',
         risk: {
           low: 'hsl(var(--risk-low))',
