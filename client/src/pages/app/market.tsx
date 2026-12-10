@@ -9,6 +9,7 @@ import {
   LineChart,
   MapPin,
   Scale,
+  Ship,
   Sprout,
   TrendingUp,
 } from 'lucide-react';
@@ -363,6 +364,30 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
           </ul>
           <p className="mt-3 text-xs leading-5 text-muted-foreground">
             {t('market.tab.exportSource')}: {detail.exportInfo.source}
+          </p>
+        </CollapsibleSection>
+
+        <CollapsibleSection
+          title={t('market.tab.importTitle')}
+          icon={<Ship className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+        >
+          <p className="text-sm leading-6">
+            <span className="font-semibold">{t('market.tab.importLevelLabel')}:</span>{' '}
+            {t(
+              detail.importInfo.level === 'high'
+                ? 'market.tab.importLevelHigh'
+                : detail.importInfo.level === 'partial'
+                  ? 'market.tab.importLevelPartial'
+                  : detail.importInfo.level === 'low'
+                    ? 'market.tab.importLevelLow'
+                    : 'market.tab.importLevelNone',
+            )}
+          </p>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {pick(detail.importInfo.note, language)}
+          </p>
+          <p className="mt-3 text-xs leading-5 text-muted-foreground">
+            {t('market.tab.importSourceLabel')}: {detail.importInfo.source}
           </p>
         </CollapsibleSection>
 
