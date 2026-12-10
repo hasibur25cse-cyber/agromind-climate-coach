@@ -58,6 +58,7 @@ import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { ErrorState, MotivatingEmpty, StatsSkeleton } from '@/components/common/States';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { RemoteSensingNote } from '@/components/domain/RemoteSensingNote';
+import { CropImage } from '@/components/domain/CropImage';
 import { formatDateTime, formatNumber } from '@/lib/utils';
 import { useToast } from '@/providers/ToastProvider';
 
@@ -132,8 +133,13 @@ function SequenceChips({
   return (
     <div className="flex flex-wrap gap-1.5">
       {sequence.map((item, index) => (
-        <Badge key={`${item.cropName}-${index}`} variant="outline" className="gap-1">
-          <Sprout className="h-3 w-3" aria-hidden="true" />
+        <Badge key={`${item.cropName}-${index}`} variant="outline" className="gap-1.5 py-1 pe-2.5 ps-1">
+          <CropImage
+            cropKey={item.cropKey}
+            cropName={item.cropName}
+            alt={cropLabel(t, item.cropKey)}
+            className="h-6 w-6 rounded-full"
+          />
           {cropLabel(t, item.cropKey)} · {monthLabel(item.startMonth, language)}–
           {monthLabel(item.endMonth, language)}
         </Badge>
@@ -275,7 +281,17 @@ function WaterBudgetTable({ evaluation, language, t }: { evaluation: RotationEva
         <tbody>
           {evaluation.waterBudget.map((budget) => (
             <tr key={budget.cropKey} className="border-b border-border/60 align-top">
-              <td className="py-2.5 pe-3 font-semibold">{budget.cropName}</td>
+              <td className="py-2.5 pe-3 font-semibold">
+                <span className="flex items-center gap-2">
+                  <CropImage
+                    cropKey={budget.cropKey}
+                    cropName={budget.cropName}
+                    alt={budget.cropName}
+                    className="h-8 w-8 rounded-lg"
+                  />
+                  {budget.cropName}
+                </span>
+              </td>
               <td className="py-2.5 pe-3 text-muted-foreground">
                 {budget.growingMonths.map((month) => monthLabel(month, language)).join(', ')}
               </td>
@@ -1090,22 +1106,31 @@ export function RotationTab({ farm }: { farm: Farm }) {
           <div className="space-y-2">
             {rows.map((row, index) => (
               <div key={index} className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto]">
-                <Input
-                  aria-label={t('rotation.cropName')}
-                  list="rotation-crop-options"
-                  value={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
-                  onChange={(event) => {
-                    const cropName = event.target.value;
-                    const cropKey = matchCropKey(t, cropName);
-                    setRows((previous) =>
-                      previous.map((item, itemIndex) =>
-                        itemIndex === index ? { ...item, cropKey, cropName } : item,
-                      ),
-                    );
-                  }}
-                  placeholder={t('rotation.cropNamePlaceholder')}
-                  maxLength={120}
-                />
+                <div className="flex min-w-0 items-center gap-2">
+                  <CropImage
+                    cropKey={row.cropKey}
+                    cropName={row.cropName}
+                    alt={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
+                    className="h-10 w-10 rounded-lg"
+                  />
+                  <Input
+                    className="min-w-0 flex-1"
+                    aria-label={t('rotation.cropName')}
+                    list="rotation-crop-options"
+                    value={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
+                    onChange={(event) => {
+                      const cropName = event.target.value;
+                      const cropKey = matchCropKey(t, cropName);
+                      setRows((previous) =>
+                        previous.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, cropKey, cropName } : item,
+                        ),
+                      );
+                    }}
+                    placeholder={t('rotation.cropNamePlaceholder')}
+                    maxLength={120}
+                  />
+                </div>
                 <Select
                   aria-label={t('rotation.startMonth')}
                   value={row.startMonth}

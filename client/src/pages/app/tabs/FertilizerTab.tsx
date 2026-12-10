@@ -4,9 +4,11 @@ import {
   AlertTriangle,
   Beaker,
   CheckCircle2,
+  Clock,
   FlaskConical,
   Info,
   ShieldAlert,
+  SprayCan,
   Sprout,
   XCircle,
 } from 'lucide-react';
@@ -37,6 +39,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Input, Select } from '@/components/ui/input';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { FertilizerImage } from '@/components/domain/FertilizerImage';
 import { ErrorState, StatsSkeleton } from '@/components/common/States';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { formatDateTime } from '@/lib/utils';
@@ -439,6 +442,89 @@ function LccSection({
   );
 }
 
+const GUIDANCE_TIMING_KEYS = ['timingNoMidday', 'timingBestTime', 'timingRain', 'timingUrea'];
+const GUIDANCE_PRECAUTION_KEYS = [
+  'precautionLeaves',
+  'precautionWash',
+  'precautionStorage',
+  'precautionMixing',
+];
+const GUIDANCE_SPRAY_KEYS = [
+  'sprayProtection',
+  'sprayWind',
+  'sprayMidday',
+  'sprayPeople',
+  'sprayNoEat',
+  'sprayWashAfter',
+  'sprayContainers',
+];
+
+function GuidanceGroup({
+  icon: Icon,
+  titleKey,
+  itemKeys,
+  t,
+}: {
+  icon: typeof Clock;
+  titleKey: string;
+  itemKeys: string[];
+  t: (key: string, options?: Record<string, unknown>) => string;
+}) {
+  return (
+    <div>
+      <p className="flex items-center gap-1.5 text-sm font-semibold">
+        <Icon className="h-4 w-4 text-tab-fertilizer" aria-hidden="true" />
+        {t(titleKey)}
+      </p>
+      <ul className="mt-1.5 list-disc space-y-1 ps-5 text-xs leading-5 text-muted-foreground">
+        {itemKeys.map((key) => (
+          <li key={key}>{t(`fertilizer.guidance.${key}`)}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * Round 2 (point 10): general FRG/BARC-style timing and safety guidance for
+ * fertilizer application and spraying, kept in ONE collapsible block inside
+ * the FRG 2024 dose section (A2 rule — collapsed by default).
+ */
+function FertilizerGuidance({
+  t,
+}: {
+  t: (key: string, options?: Record<string, unknown>) => string;
+}) {
+  return (
+    <CollapsibleSection
+      title={t('fertilizer.guidance.title')}
+      description={t('fertilizer.guidance.hint')}
+      icon={<ShieldAlert className="h-4 w-4 shrink-0 text-tab-fertilizer" aria-hidden="true" />}
+    >
+      <div className="space-y-4">
+        <GuidanceGroup
+          icon={Clock}
+          titleKey="fertilizer.guidance.timingTitle"
+          itemKeys={GUIDANCE_TIMING_KEYS}
+          t={t}
+        />
+        <GuidanceGroup
+          icon={ShieldAlert}
+          titleKey="fertilizer.guidance.precautionsTitle"
+          itemKeys={GUIDANCE_PRECAUTION_KEYS}
+          t={t}
+        />
+        <GuidanceGroup
+          icon={SprayCan}
+          titleKey="fertilizer.guidance.sprayingTitle"
+          itemKeys={GUIDANCE_SPRAY_KEYS}
+          t={t}
+        />
+      </div>
+    </CollapsibleSection>
+  );
+}
+
 function DosageSection({ farmId, language, t }: {
   farmId: string;
   language: 'bn' | 'en';
@@ -549,13 +635,20 @@ function DosageSection({ farmId, language, t }: {
                 {t('fertilizer.dose.productEquivalent')}
               </p>
               {result.productEquivalents?.map((item) => (
-                <p key={item.productId} className="text-xs">
-                  <span className="font-semibold">
-                    {language === 'bn' ? item.productNameBn : item.productName}
-                  </span>{' '}
-                  {item.minKgPerHa === item.maxKgPerHa
-                    ? `${item.minKgPerHa} kg/ha`
-                    : `${item.minKgPerHa}–${item.maxKgPerHa} kg/ha`}
+                <p key={item.productId} className="flex items-center gap-2 text-xs">
+                  <FertilizerImage
+                    productId={item.productId}
+                    alt={language === 'bn' ? item.productNameBn : item.productName}
+                    className="h-8 w-8 rounded-lg"
+                  />
+                  <span>
+                    <span className="font-semibold">
+                      {language === 'bn' ? item.productNameBn : item.productName}
+                    </span>{' '}
+                    {item.minKgPerHa === item.maxKgPerHa
+                      ? `${item.minKgPerHa} kg/ha`
+                      : `${item.minKgPerHa}–${item.maxKgPerHa} kg/ha`}
+                  </span>
                 </p>
               ))}
             </div>
@@ -590,6 +683,8 @@ function DosageSection({ farmId, language, t }: {
             </p>
           </div>
         ) : null}
+
+        <FertilizerGuidance t={t} />
       </CardContent>
     </Card>
   );
@@ -747,6 +842,11 @@ export function FertilizerTab({ farm }: { farm: Farm }) {
                       checked={checked}
                       onChange={() => toggleProduct(product.id)}
                       aria-label={productName(product, language)}
+                    />
+                    <FertilizerImage
+                      productId={product.id}
+                      alt={productName(product, language)}
+                      className="h-12 w-12"
                     />
                     <span className="min-w-0">
                       <span className="block text-sm font-semibold">
