@@ -12,6 +12,7 @@ import { AdviceRecord } from '../src/models/AdviceRecord.js';
 import { AdviceFeedback } from '../src/models/AdviceFeedback.js';
 import { BacktestRun } from '../src/models/BacktestRun.js';
 import { WeatherCache } from '../src/models/WeatherCache.js';
+import { SupportReport } from '../src/models/SupportReport.js';
 import { env } from '../src/config/env.js';
 
 const adminUser = {
@@ -108,6 +109,11 @@ describe('Admin Endpoints (/api/admin)', () => {
       ] as any);
 
       vi.spyOn(BacktestRun, 'countDocuments').mockResolvedValue(3);
+      vi.spyOn(SupportReport, 'countDocuments').mockImplementation((async (filter: any) => {
+        if (filter?.status === 'open') return 2;
+        if (filter?.status === 'in_progress') return 1;
+        return 3;
+      }) as any);
       vi.spyOn(WeatherCache, 'countDocuments').mockImplementation((async (filter: any) =>
         filter?.fetchedAt ? 1 : 5) as any);
       vi.spyOn(WeatherCache, 'findOne').mockReturnValue(leanChain({
@@ -152,6 +158,7 @@ describe('Admin Endpoints (/api/admin)', () => {
         verifiedChunks: 25,
         chunkVerificationPercent: 83,
       });
+      expect(res.body.data.support).toEqual({ open: 2, inProgress: 1, total: 3 });
     });
   });
 
