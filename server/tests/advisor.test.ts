@@ -5,6 +5,8 @@ import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { User } from '../src/models/User.js';
 import { AuditLog } from '../src/models/AuditLog.js';
+import { Farm } from '../src/models/Farm.js';
+import { RiskSnapshot } from '../src/models/RiskSnapshot.js';
 
 const mockRetrieve = vi.hoisted(() => vi.fn());
 
@@ -113,5 +115,129 @@ describe('Advisor Q&A API', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+});
+
+const farmId = '65f1a2b3c4d5e6f7a8b9c0e1';
+
+function mockFarm(farm: Record<string, unknown>): void {
+  vi.spyOn(Farm, 'findById').mockReturnValue({ lean: async () => farm } as never);
+}
+
+const baseFarm = {
+  _id: farmId,
+  owner: userId,
+  district: 'Dhaka',
+  crop: { name: 'ধান', stage: 'vegetative' },
+  crops: [] as unknown[],
+};
+
+describe('Advisor Phase C: Corrective RAG and Agentic routing', () => {
+  it('retries retrieval with an expanded query when the first pass finds nothing', async () => {
+    mockRetrieve.mockResolvedValueOnce([]).mockResolvedValue([chunk]);
+
+    const res = await request(app)
+      .post('/api/advisor/ask')
+      .set('Authorization', `Bearer ${token()}`)
+      .send({ question: 'ধান গাছের রোগ হলে কী করব?', language: 'bn' });
+
+    expect(res.status).toBe(200);
+    expect(mockRetrieve).toHaveBeenCalledTimes(2);
+    const retryOptions = mockRetrieve.mock.calls[1][0] as { extraTerms?: string[] };
+    expect(retryOptions.extraTerms).toEqual(expect.arrayContaining(['paddy', 'ধান']));
+    expect(res.body.data.grounded).toBe(true);
+    expect(res.body.data.sources[0].chunkId).toBe('chunk-1');
+  });
+
+  it('answers crop-advice questions directly from the recommendation lookup', async () => {
+    mockRetrieve.mockResolvedValue([chunk]);
+    mockFarm(baseFarm);
+
+    const res = await request(app)
+      .post('/api/advisor/ask')
+      .set('Authorization', `Bearer ${token()}`)
+      .send({ question: 'Which crop should I grow this season?', language: 'en', farmId });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.intent).toBe('crop_advice');
+    expect(res.body.data.grounded).toBe(true);
+    expect(res.body.data.answer).toContain('Suitable crops for Dhaka');
+  });
+
+  it('answers fertilizer questions directly with the verified dose table', async () => {
+    mockRetrieve.mockResolvedValue([chunk]);
+    mockFarm(baseFarm);
+
+    const res = await request(app)
+      .post('/api/advisor/ask')
+      .set('Authorization', `Bearer ${token()}`)
+      .send({ question: 'How much fertilizer should I apply to my crop?', language: 'en', farmId });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.intent).toBe('fertilizer');
+    expect(res.body.data.grounded).toBe(true);
+    expect(res.body.data.answer).toContain('kg/ha');
+    expect(res.body.data.answer).toContain('optimum fertility');
+  });
+
+  it('answers weather questions directly from the farm risk snapshots', async () => {
+    mockRetrieve.mockResolvedValue([chunk]);
+    mockFarm(baseFarm);
+    const snapshot = {
+      riskType: 'heat',
+      level: 'high',
+      explanation: 'তাপমাত্রা অনেক বেশি থাকবে',
+      computedAt: new Date(),
+    };
+    vi.spyOn(RiskSnapshot, 'find').mockReturnValue({
+      sort: () => ({ limit: async () => [snapshot] }),
+    } as never);
+
+    const res = await request(app)
+      .post('/api/advisor/ask')
+      .set('Authorization', `Bearer ${token()}`)
+      .send({ question: 'What is the weather risk for my farm?', language: 'en', farmId });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.intent).toBe('weather_risk');
+    expect(res.body.data.answer).toContain('তাপমাত্রা অনেক বেশি থাকবে');
+  });
+
+  it('answers care-schedule questions directly from the farm crops', async () => {
+    mockRetrieve.mockResolvedValue([chunk]);
+    mockFarm({
+      ...baseFarm,
+      crops: [
+        {
+          name: 'ধান',
+          nextTask: { type: 'irrigation', date: new Date(Date.now() + 86_400_000), note: '' },
+        },
+      ],
+    });
+
+    const res = await request(app)
+      .post('/api/advisor/ask')
+      .set('Authorization', `Bearer ${token()}`)
+      .send({ question: 'What is my care schedule?', language: 'en', farmId });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.intent).toBe('care_schedule');
+    expect(res.body.data.answer).toContain('ধান');
+    expect(res.body.data.answer).toContain('Irrigation');
+  });
+
+  it('ignores a farmId that belongs to another farmer', async () => {
+    mockRetrieve.mockResolvedValue([chunk]);
+    mockFarm({ ...baseFarm, owner: '65f1a2b3c4d5e6f7a8b9c0ff' });
+
+    const res = await request(app)
+      .post('/api/advisor/ask')
+      .set('Authorization', `Bearer ${token()}`)
+      .send({ question: 'Which crop should I grow this season?', language: 'en', farmId });
+
+    expect(res.status).toBe(200);
+    // No farm context -> no routed answer; the knowledge path answers instead.
+    expect(res.body.data.intent).toBe('crop_advice');
+    expect(res.body.data.answer).not.toContain('Suitable crops for Dhaka');
   });
 });
