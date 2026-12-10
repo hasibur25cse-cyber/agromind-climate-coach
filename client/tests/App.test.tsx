@@ -60,7 +60,8 @@ describe('landing page shell', () => {
       'বাংলাদেশের কৃষকের জন্য স্মার্ট ফসল পরামর্শ',
     );
     expect(screen.getByText(/অনুমান নয় — শুধু উৎসসহ বাস্তব তথ্য/)).toBeInTheDocument();
-    expect(screen.getAllByText(/নমুনা কাঠামো — কোনো বাস্তব ফলাফল নয়/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/কোন তথ্যে ভরসা, আর কোথায় সীমা/)).toBeInTheDocument();
+    expect(screen.getByText(/অনুমান না করা/)).toBeInTheDocument();
   });
 
   it('switches the landing page to English and back to Bangla', async () => {
