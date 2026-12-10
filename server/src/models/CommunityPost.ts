@@ -2,10 +2,12 @@ import mongoose, { Document, Schema, Types } from 'mongoose';
 import type { ICommunityPost } from '@agromind/shared';
 
 export interface ICommunityPostDocument
-  extends Omit<ICommunityPost, 'id' | '_id' | 'author' | 'commentCount'>,
+  extends Omit<ICommunityPost, 'id' | '_id' | 'author' | 'commentCount' | 'pinnedBy' | 'pinnedAt'>,
     Document {
   _id: Types.ObjectId;
   author: Types.ObjectId;
+  pinnedBy?: Types.ObjectId | null;
+  pinnedAt?: Date | null;
 }
 
 const communityMediaSchema = new Schema(
@@ -76,6 +78,22 @@ const communityPostSchema = new Schema<ICommunityPostDocument>(
       type: String,
       enum: ['none', 'requested', 'reviewing', 'arranged'],
       default: 'none',
+    },
+    // Pinned by an approved officer or admin (PATCH /posts/:id/pin).
+    // Pinned posts sort first within their section/scope listing.
+    pinned: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    pinnedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      default: null,
+    },
+    pinnedAt: {
+      type: Date,
+      default: null,
     },
   },
   {
