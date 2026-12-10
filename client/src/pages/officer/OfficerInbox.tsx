@@ -4,6 +4,7 @@ import { ArrowLeft, Mail, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { EmptyState, InlineSkeleton } from '@/components/common/States';
 import { useFarmMessages, useOfficerThreads, useSendFarmMessage } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { cn } from '@/lib/utils';
@@ -46,17 +47,17 @@ export function OfficerInbox() {
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {threadsQuery.isPending ? (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          <InlineSkeleton lines={4} />
         ) : selectedFarmId === null ? (
           threads.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('officerContact.inboxEmpty')}</p>
+            <EmptyState compact icon={Mail} title={t('officerContact.inboxEmpty')} />
           ) : (
             threads.map((thread) => (
               <button
                 key={thread.farmId}
                 type="button"
                 onClick={() => setSelectedFarmId(thread.farmId)}
-                className="rounded-2xl border border-border/80 px-4 py-3 text-left transition hover:border-primary/40"
+                className="min-h-11 rounded-2xl border border-border/80 px-4 py-3 text-left transition hover:border-primary/40 hover:bg-primary-soft/30"
               >
                 <span className="flex items-center justify-between gap-2">
                   <span className="font-semibold">{thread.farmName}</span>
