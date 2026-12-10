@@ -26,6 +26,15 @@ const OfficerDashboardPage = lazy(() => import('@/pages/officer/dashboard'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard'));
 const AdminKnowledgePage = lazy(() => import('@/pages/admin/knowledge'));
 const AdminUsersPage = lazy(() => import('@/pages/admin/users'));
+const AdminOfficersPage = lazy(() => import('@/pages/admin/officers'));
+const AdminFarmsPage = lazy(() => import('@/pages/admin/farms'));
+const AdminFarmDetailPage = lazy(() => import('@/pages/admin/farm-detail'));
+const AdminUserOverviewPage = lazy(() => import('@/pages/admin/user-overview'));
+const AdminAdvicePage = lazy(() => import('@/pages/admin/advice'));
+const AdminMessagesPage = lazy(() => import('@/pages/admin/messages'));
+const AdminSupportPage = lazy(() => import('@/pages/admin/support'));
+const AdminCommunityPage = lazy(() => import('@/pages/admin/community'));
+const AdminMarketPage = lazy(() => import('@/pages/admin/market'));
 const DesignPage = lazy(() => import('@/pages/design'));
 const NotFoundPage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.NotFoundPage })));
 const ForbiddenPage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.ForbiddenPage })));
@@ -115,6 +124,15 @@ function AppRoutes() {
               <Route path="admin" element={<AdminDashboardPage />} />
               <Route path="admin/knowledge" element={<AdminKnowledgePage />} />
               <Route path="admin/users" element={<AdminUsersPage />} />
+              <Route path="admin/officers" element={<AdminOfficersPage />} />
+              <Route path="admin/farms" element={<AdminFarmsPage />} />
+              <Route path="admin/farms/:farmId" element={<AdminFarmDetailPage />} />
+              <Route path="admin/users/:userId/overview" element={<AdminUserOverviewPage />} />
+              <Route path="admin/advice" element={<AdminAdvicePage />} />
+              <Route path="admin/messages" element={<AdminMessagesPage />} />
+              <Route path="admin/support" element={<AdminSupportPage />} />
+              <Route path="admin/community" element={<AdminCommunityPage />} />
+              <Route path="admin/market" element={<AdminMarketPage />} />
             </Route>
           </Route>
         </Route>
