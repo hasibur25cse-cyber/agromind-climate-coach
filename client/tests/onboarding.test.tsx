@@ -30,6 +30,9 @@ vi.mock('@/api/hooks', () => ({
     error: null,
   }),
   useCreateFarm: () => ({ mutateAsync: vi.fn(), isPending: false, error: null }),
+  // Round 2 B2: planning insights hooks — market unavailable hides the panel.
+  useCropMarket: () => ({ data: undefined, isPending: false, isError: true, error: new Error('offline') }),
+  useCropPestRisks: () => ({ data: undefined, isPending: false, isError: false, error: null }),
   useCropCatalog: () => ({
     data: [
       { key: 'rice', nameEn: 'Rice', nameBn: 'ধান' },
