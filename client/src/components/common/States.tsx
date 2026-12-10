@@ -74,34 +74,34 @@ export function PageHeader({
   icon?: LucideIcon;
 }) {
   return (
-    <div className="relative mb-6 overflow-hidden rounded-3xl bg-banner text-banner-foreground shadow-md sm:mb-8">
+    <div className="relative mb-5 overflow-hidden rounded-2xl bg-banner text-banner-foreground shadow-sm sm:mb-6">
       {/* One quiet tonal shape, like a field edge — decoration stays restrained. */}
       <span
-        className="pointer-events-none absolute -end-16 -top-24 h-56 w-56 rounded-full bg-banner-soft/10"
+        className="pointer-events-none absolute -end-10 -top-16 h-40 w-40 rounded-full bg-banner-soft/10"
         aria-hidden="true"
       />
       <span
         className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-accent/70"
         aria-hidden="true"
       />
-      <div className="relative flex flex-col gap-4 p-5 sm:flex-row sm:items-end sm:justify-between sm:p-7">
+      <div className="relative flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
         <div className="min-w-0">
           {eyebrow ? (
-            <p className="eyebrow mb-2 flex items-center gap-2.5 text-banner-soft">
+            <p className="eyebrow mb-1 flex items-center gap-2.5 text-banner-soft">
               <span className="h-px w-7 bg-banner-soft/60" aria-hidden="true" />
               {eyebrow}
             </p>
           ) : null}
           <h1 className="flex items-center gap-3 text-title">
             {Icon ? (
-              <span className="icon-tile h-11 w-11 shrink-0 rounded-full bg-banner-foreground/15 text-banner-soft ring-1 ring-banner-foreground/20">
+              <span className="icon-tile h-10 w-10 shrink-0 rounded-full bg-banner-foreground/10 text-banner-soft ring-1 ring-banner-foreground/20">
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
             ) : null}
             {title}
           </h1>
           {description ? (
-            <p className="mt-2.5 max-w-2xl leading-7 text-banner-foreground/85">{description}</p>
+            <p className="mt-1.5 max-w-2xl leading-6 text-banner-foreground/85">{description}</p>
           ) : null}
         </div>
         {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
