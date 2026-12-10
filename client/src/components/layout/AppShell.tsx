@@ -12,7 +12,9 @@ import {
   Settings,
   ShieldCheck,
   Sprout,
+  Store,
   Users,
+  UsersRound,
   type LucideIcon,
 } from 'lucide-react';
 import { Logo, LogoMark } from '@/components/common/Logo';
@@ -78,6 +80,18 @@ const navItems: NavItem[] = [
     to: '/app/assistant',
     labelKey: 'nav.assistant',
     icon: MessagesSquare,
+    roles: ['farmer', 'officer', 'admin'],
+  },
+  {
+    to: '/app/market',
+    labelKey: 'nav.market',
+    icon: Store,
+    roles: ['farmer', 'officer', 'admin'],
+  },
+  {
+    to: '/app/community',
+    labelKey: 'nav.community',
+    icon: UsersRound,
     roles: ['farmer', 'officer', 'admin'],
   },
   {
