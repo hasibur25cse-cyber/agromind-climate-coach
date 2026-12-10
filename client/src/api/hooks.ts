@@ -26,8 +26,11 @@ import type {
   OfficerFarmSummary,
   AdvisorAskInput,
   CropCatalogEntry,
+  MarketCropDetail,
   CropCareLog,
   CropCareLogInput,
+  CropMarketInfo,
+  CropPestRisks,
   FertilizerCompatibilityInput,
   FertilizerDoseResponse,
   FertilizerDoseSeason,
@@ -70,6 +73,10 @@ export const queryKeys = {
     ['fertilizer', 'dosage', id, soilLevel ?? 'none', season ?? 'none'] as const,
   cropCatalog: ['geo', 'crops'] as const,
   districts: ['geo', 'districts'] as const,
+  marketCrops: ['market', 'crops'] as const,
+  marketCrop: (key: string) => ['market', 'crops', key] as const,
+  cropMarket: (key: string) => ['market', 'crop', key] as const,
+  cropPests: (key: string) => ['pests', key] as const,
   officerFarmers: (page = 1, district?: string) => ['officer', 'farmers', page, district ?? ''] as const,
   areaRisk: (district?: string, upazila?: string) => ['officer', 'area-risk', district ?? '', upazila ?? ''] as const,
   farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
@@ -428,12 +435,61 @@ export function useAskAdvisor() {
   });
 }
 
+export function useMarketCrops() {
+  return useQuery({
+    queryKey: queryKeys.marketCrops,
+    queryFn: api.market.crops,
+    staleTime: 24 * 60 * 60_000,
+    retry: shouldRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useMarketCrop(key: string | null) {
+  return useQuery<MarketCropDetail>({
+    queryKey: queryKeys.marketCrop(key ?? ''),
+    queryFn: () => api.market.crop(key!),
+    enabled: Boolean(key),
+    staleTime: 24 * 60 * 60_000,
+    retry: shouldRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useCropCatalog() {
   return useQuery<CropCatalogEntry[]>({
     queryKey: queryKeys.cropCatalog,
     queryFn: api.geo.crops,
     staleTime: 24 * 60 * 60_000,
     retry: shouldRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * Round 2, Phase B (point 9): market outlook for the crop being planned.
+ * Never retries and never surfaces an error state to the UI — the planning
+ * panel simply stays hidden until market data exists for the crop.
+ */
+export function useCropMarket(cropKey: string | null) {
+  return useQuery<CropMarketInfo>({
+    queryKey: queryKeys.cropMarket(cropKey ?? ''),
+    queryFn: () => api.market.crop(cropKey!),
+    enabled: Boolean(cropKey),
+    retry: false,
+    staleTime: 60 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Round 2, Phase B2 (point 9): pest & weather risks for the planned crop. */
+export function useCropPestRisks(cropKey: string | null) {
+  return useQuery<CropPestRisks>({
+    queryKey: queryKeys.cropPests(cropKey ?? ''),
+    queryFn: () => api.pests.byCrop(cropKey!),
+    enabled: Boolean(cropKey),
+    retry: false,
+    staleTime: 24 * 60 * 60_000,
     refetchOnWindowFocus: false,
   });
 }

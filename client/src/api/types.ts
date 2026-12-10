@@ -1040,6 +1040,44 @@ export interface CropCatalogEntry {
   fertilizerDoseAvailable: boolean;
 }
 
+/** Round 2, Phase B (point 9): market outlook for one crop, served by
+ *  GET /api/market/crops/:key (built by the B1 market track — real contract). */
+export interface BilingualNote {
+  en: string;
+  bn: string;
+}
+
+
+
+
+
+
+
+/** Round 2, Phase B2 (point 9): pest & weather-risk awareness, served by
+ *  GET /api/pests?crop=<key>. */
+export interface PestRiskInfo {
+  name: string;
+  nameBn: string;
+  window: string;
+  windowBn: string;
+  note: string;
+  noteBn: string;
+}
+
+export interface CropWeatherRiskInfo {
+  type: RiskType;
+  note: string;
+  noteBn: string;
+}
+
+export interface CropPestRisks {
+  crop: string;
+  cropName: string;
+  cropNameBn: string;
+  pests: PestRiskInfo[];
+  weatherRisks: CropWeatherRiskInfo[];
+}
+
 export type CropAreaUnit = 'decimal' | 'bigha';
 
 export type CropTaskType = 'irrigation' | 'fertilizer' | 'pesticide' | 'observation' | 'other';
@@ -1115,3 +1153,140 @@ export interface OfficerFarmSummary {
   levels?: Record<string, string>;
   evaluatedAt?: string | null;
 }
+
+/** Crop Market (Round 2, Phase B1) — mirrors server/src/data/marketData.ts. */
+export interface MarketBilingualText {
+  en: string;
+  bn: string;
+}
+
+export interface MarketLatestPrice {
+  item: string;
+  itemBn: string;
+  low: number;
+  high: number;
+  currency: 'BDT';
+  unit: string;
+  market: string;
+  marketLevel: 'retail' | 'wholesale';
+  priceDate: string;
+  source: string;
+  sourceUrl: string;
+}
+
+export interface MarketCropSummary {
+  key: string;
+  nameEn: string;
+  nameBn: string;
+  imageSlug: string | null;
+  catalogKey: string | null;
+  latestPrice: MarketLatestPrice | null;
+  priceFormNote: MarketBilingualText | null;
+  demandNow: { level: 'high' | 'moderate' | 'low' | 'seasonal'; note: MarketBilingualText };
+  hasEstimate: boolean;
+}
+
+/** Raw board entry as served in detail.priceEntries — uses priceLow/priceHigh. */
+export interface MarketPriceEntry {
+  item: string;
+  itemBn: string;
+  group: string;
+  priceLow: number;
+  priceHigh: number;
+  currency: 'BDT';
+  unit: string;
+  market: string;
+  marketLevel: 'retail' | 'wholesale';
+  source: string;
+  sourceUrl: string;
+  priceDate: string;
+  retrievedAt: string;
+  note?: string;
+  headline?: boolean;
+}
+
+export interface MarketEstimate {
+  isEstimate: true;
+  basePrice: {
+    low: number;
+    high: number;
+    unit: string;
+    marketLevel: 'retail' | 'wholesale';
+    market: string;
+    priceDate: string;
+    source: string;
+  };
+  horizons: Array<{
+    monthsAhead: 2 | 3;
+    direction: 'up' | 'down' | 'flat' | 'mixed';
+    low: number;
+    high: number;
+    unit: string;
+  }>;
+  appliedBands: { band2m: [number, number]; band3m: [number, number] };
+  methodNote: string;
+  confidence: 'low' | 'medium';
+  seasonalBasis: string;
+}
+
+export interface MarketCostAnchor {
+  item: string;
+  figure: string;
+  source: string;
+  yearLabel: string | null;
+  caution: string;
+}
+
+export interface MarketCropDetail {
+  key: string;
+  nameEn: string;
+  nameBn: string;
+  imageSlug: string | null;
+  catalogKey: string | null;
+  priceFormNote: MarketBilingualText | null;
+  latestPrice: MarketLatestPrice | null;
+  priceEntries: MarketPriceEntry[];
+  relatedEntries: MarketPriceEntry[];
+  excludedEntriesNote: MarketBilingualText | null;
+  estimate: MarketEstimate | null;
+  seasonality: {
+    direction: MarketBilingualText;
+    verifiedSeries: string | null;
+    basis: string;
+    generalPattern: MarketBilingualText;
+  };
+  availabilityNote: MarketBilingualText;
+  demandNow: { level: 'high' | 'moderate' | 'low' | 'seasonal'; note: MarketBilingualText };
+  regionalDemand: MarketBilingualText;
+  nationalDemand: MarketBilingualText;
+  exportInfo: {
+    group: string | null;
+    groupValueUSD: number | null;
+    groupNote: string | null;
+    fiscalYear: string;
+    totalAgriculturalUSD: number;
+    topDestinations: Array<{ country: string; valueUSD: number | null }>;
+    source: string;
+    generalNote: MarketBilingualText;
+  };
+  costAnchor: {
+    available: boolean;
+    anchors: MarketCostAnchor[];
+    indicativeMargin: {
+      figure: string;
+      source: string;
+      yearLabel: string;
+      caution: string;
+    } | null;
+  };
+  dataNotes: MarketBilingualText[];
+}
+
+// Round 2 integration: the planning panel consumes the market track's
+// canonical detail type — these aliases keep the B2 names working.
+export type CropMarketPrice = MarketLatestPrice;
+export type CropMarketEstimateHorizon = MarketEstimate['horizons'][number];
+export type CropMarketEstimate = MarketEstimate;
+export type CropMarketExportInfo = MarketCropDetail['exportInfo'];
+export type CropMarketDemand = MarketCropDetail['demandNow'];
+export type CropMarketInfo = MarketCropDetail;

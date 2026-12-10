@@ -1,6 +1,8 @@
 import { apiRequest } from '@/lib/api';
 import type {
   AdminAuditEntry,
+  MarketCropDetail,
+  MarketCropSummary,
   AdminStats,
   AdminSystemHealth,
   AdminUser,
@@ -30,6 +32,7 @@ import type {
   CropRecommendationResult,
   CropCareLog,
   CropCareLogInput,
+  CropPestRisks,
   LccReadingInput,
   LccReadingResult,
   Health,
@@ -275,6 +278,27 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         { unwrap: false },
       ).then((res) => res.data);
     },
+  },
+  market: {
+    crops: () =>
+      apiRequest<{
+        source: string;
+        retrievedAt: string;
+        data: { crops: MarketCropSummary[] };
+      }>('/market/crops', { unwrap: false }).then((res) => ({
+        source: res.source,
+        retrievedAt: res.retrievedAt,
+        crops: res.data.crops,
+      })),
+    crop: (key: string) =>
+      apiRequest<{ source: string; retrievedAt: string; data: MarketCropDetail }>(
+        `/market/crops/${encodeURIComponent(key)}`,
+        { unwrap: false },
+      ).then((res) => res.data),
+  },
+  pests: {
+    byCrop: (crop: string) =>
+      apiRequest<CropPestRisks>(`/pests?crop=${encodeURIComponent(crop)}`),
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),
