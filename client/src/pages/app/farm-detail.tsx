@@ -247,7 +247,7 @@ export default function FarmDetailPage() {
 
   return (
     <>
-      <div className="relative mb-6 overflow-hidden rounded-3xl bg-banner p-5 text-banner-foreground shadow-md sm:p-7">
+      <div className="relative mb-5 overflow-hidden rounded-2xl bg-banner p-4 text-banner-foreground shadow-sm sm:p-5">
         <span
           className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-accent/70"
           aria-hidden="true"
@@ -256,7 +256,7 @@ export default function FarmDetailPage() {
           asChild
           variant="ghost"
           size="sm"
-          className="-ms-2 mb-3 text-banner-foreground hover:bg-banner-foreground/10 hover:text-banner-foreground"
+          className="-ms-2 mb-2 text-banner-foreground hover:bg-banner-foreground/10 hover:text-banner-foreground"
         >
           <Link to="/app">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
