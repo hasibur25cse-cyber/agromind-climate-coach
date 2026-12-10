@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Bug, CloudSun, Info, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { InlineSkeleton } from '@/components/common/States';
 import { useCropMarket, useCropPestRisks } from '@/api/hooks';
 import type { BilingualNote } from '@/api/types';
 
@@ -194,7 +195,7 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
           icon={<Bug className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
         >
           {pestsQuery.isPending ? (
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <InlineSkeleton lines={3} />
           ) : null}
           {pestsQuery.isError ? (
             <p className="text-sm text-muted-foreground">{t('planning.risks.unavailable')}</p>

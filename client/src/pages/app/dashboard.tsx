@@ -31,6 +31,7 @@ import { useAdvice, useFarms, useRefreshRisk, useRisk } from '@/api/hooks';
 import { daysSince, formatDate, formatDateTime, relativeTime } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
 import { MyCropsSection, TodayActivitiesSection } from './MyCropsSections';
+import { DashboardMarketCard } from './DashboardMarketCard';
 import { cn } from '@/lib/utils';
 
 function BmdWarningBanner() {
@@ -172,6 +173,7 @@ export default function DashboardPage() {
             );
           })}
         </div>
+        <DashboardMarketCard className="mt-6" />
       </>
     );
   }
@@ -201,6 +203,7 @@ export default function DashboardPage() {
         }
       />
       <BmdWarningBanner />
+      <DashboardMarketCard className="mt-6" />
       <TodayActivitiesSection farms={farms} />
       <MyCropsSection farms={farms} />
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-border/80 bg-gradient-to-br from-card via-card to-sand/40 p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">

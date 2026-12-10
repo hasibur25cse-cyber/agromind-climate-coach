@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ErrorState, PageSkeleton } from '@/components/common/States';
+import { ErrorState, PageHeader, PageSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useFarms } from '@/api/hooks';
 import type { AdvisorSource, Farm, FertilizerDoseSeason, FertilizerSoilLevel } from '@/api/types';
@@ -216,14 +216,8 @@ export default function AssistantPage() {
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold sm:text-3xl">
-          <Bot className="h-7 w-7 text-primary" aria-hidden="true" />
-          {t('assistant.title')}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t('assistant.subtitle')}</p>
-      </div>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 [&>*:first-child]:mb-2">
+      <PageHeader icon={Bot} title={t('assistant.title')} description={t('assistant.subtitle')} />
 
       {farms.length === 0 ? (
         <Card>

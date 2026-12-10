@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Banknote,
   Globe2,
+  History,
   Info,
   LineChart,
   MapPin,
@@ -13,18 +14,30 @@ import {
   Sprout,
   TrendingUp,
 } from 'lucide-react';
-import { PageHeader } from '@/components/common/States';
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { InlineSkeleton, PageHeader } from '@/components/common/States';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useMarketCrop, useMarketCrops } from '@/api/hooks';
 import type {
   MarketBilingualText,
   MarketCropDetail,
   MarketCropSummary,
   MarketPriceEntry,
+  MarketPriceHistoryPoint,
 } from '@/api/types';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 
@@ -37,7 +50,10 @@ import { cn, formatDate, formatNumber } from '@/lib/utils';
  * - crops with no published board price show "no price" plus seasonal
  *   notes — never an invented number;
  * - the 2–3 month outlook is always badged as an ESTIMATE with the
- *   disclaimer next to it.
+ *   disclaimer next to it;
+ * - the price-history chart plots only real published board points, each
+ *   keeping its source and date (tooltip) — it starts from a single
+ *   stamped point and grows by one point per approved weekly refresh.
  */
 
 function pick(text: MarketBilingualText, language: string): string {
@@ -110,6 +126,109 @@ function PriceEntryRow({ entry, language }: { entry: MarketPriceEntry; language:
       </p>
       {entry.note ? <p className="mt-1 text-xs leading-5 text-muted-foreground">{entry.note}</p> : null}
     </li>
+  );
+}
+
+interface HistoryDatum {
+  label: string;
+  low: number;
+  high: number;
+  mid: number;
+  band: [number, number];
+  point: MarketPriceHistoryPoint;
+}
+
+function HistoryTooltip({
+  active,
+  payload,
+  language,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload: HistoryDatum }>;
+  language: string;
+}) {
+  const { t } = useTranslation();
+  if (!active || !payload?.length) return null;
+  const { point } = payload[0].payload;
+  return (
+    <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs leading-5 shadow-sm">
+      <p className="font-semibold">{formatDate(point.priceDate, language)}</p>
+      <p>
+        ৳{formatNumber(point.low, language)}–{formatNumber(point.high, language)} /{' '}
+        {unitLabel(point.unit, language)}
+      </p>
+      <p className="text-muted-foreground">
+        {t(`market.tab.${point.marketLevel}`)} · {point.market}
+      </p>
+      <p className="text-muted-foreground">{point.source}</p>
+    </div>
+  );
+}
+
+/**
+ * Headline price history: the published low–high band with its midpoint
+ * line. With a single point (the seed state) the line is one visible dot —
+ * the card's note explains that weekly points will grow it.
+ */
+function PriceHistoryChart({
+  points,
+  language,
+}: {
+  points: MarketPriceHistoryPoint[];
+  language: string;
+}) {
+  const { t } = useTranslation();
+  const data: HistoryDatum[] = points.map((point) => ({
+    label: formatDate(point.priceDate, language, { day: 'numeric', month: 'short', year: '2-digit' }),
+    low: point.low,
+    high: point.high,
+    mid: (point.low + point.high) / 2,
+    band: [point.low, point.high],
+    point,
+  }));
+
+  return (
+    <div className="h-[220px] w-full" role="img" aria-label={t('market.tab.historyTitle')}>
+      <ResponsiveContainer width="100%" height="100%">
+        <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
+          <XAxis
+            dataKey="label"
+            minTickGap={24}
+            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+            stroke="hsl(var(--border))"
+          />
+          <YAxis
+            tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }}
+            stroke="hsl(var(--border))"
+            domain={[
+              (dataMin: number) => Math.max(0, Math.floor(dataMin * 0.9)),
+              (dataMax: number) => Math.ceil(dataMax * 1.1),
+            ]}
+            tickFormatter={(value: number) => formatNumber(value, language)}
+          />
+          <Tooltip content={<HistoryTooltip language={language} />} />
+          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Area
+            dataKey="band"
+            name={t('market.tab.historyRange')}
+            stroke="hsl(var(--primary))"
+            strokeOpacity={0.35}
+            fill="hsl(var(--primary))"
+            fillOpacity={0.15}
+          />
+          <Line
+            dataKey="mid"
+            name={t('market.tab.historyMidpoint')}
+            type="monotone"
+            stroke="hsl(var(--primary))"
+            strokeWidth={2}
+            dot={{ r: 3.5, fill: 'hsl(var(--primary))' }}
+            activeDot={{ r: 5 }}
+          />
+        </ComposedChart>
+      </ResponsiveContainer>
+    </div>
   );
 }
 
@@ -234,6 +353,29 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
           ) : null}
         </CardContent>
       </Card>
+
+      {/* Price history — real published points only; grows weekly.
+          Hidden entirely for crops with no published board price. */}
+      {detail.priceHistory.length > 0 ? (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <History className="h-5 w-5 text-primary" aria-hidden="true" />
+              {t('market.tab.historyTitle')}
+            </CardTitle>
+            <CardDescription>{t('market.tab.historyDesc')}</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <PriceHistoryChart points={detail.priceHistory} language={language} />
+            {detail.priceHistory.length === 1 ? (
+              <p className="text-sm leading-6 text-muted-foreground">
+                {t('market.tab.historySingleNote')}
+              </p>
+            ) : null}
+            <p className="text-xs leading-5 text-muted-foreground">{t('market.tab.historyNote')}</p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {/* Estimate — prominently labelled, never presented as a forecast */}
       {estimate ? (
@@ -473,7 +615,7 @@ export default function MarketPage() {
             </Alert>
           ) : null}
           {listQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <InlineSkeleton lines={4} />
           ) : listQuery.isError ? (
             <Alert variant="danger">
               <p className="text-sm">{t('market.tab.loadError')}</p>
@@ -487,7 +629,7 @@ export default function MarketPage() {
           )}
         </>
       ) : detailQuery.isLoading ? (
-        <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        <InlineSkeleton lines={4} />
       ) : detailQuery.isError || !detailQuery.data ? (
         <div>
           <Button type="button" variant="ghost" size="sm" onClick={() => setSelectedKey(null)} className="mb-4 -ms-2">

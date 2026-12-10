@@ -4,6 +4,7 @@ import { Phone, Send, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { InlineSkeleton } from '@/components/common/States';
 import { useFarmMessages, useOfficerContact, useSendFarmMessage } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { cn } from '@/lib/utils';
@@ -47,7 +48,7 @@ export function OfficerContactCard({ farmId }: { farmId: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {contactQuery.isPending ? (
-          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+          <InlineSkeleton lines={2} />
         ) : !primary ? (
           <p className="text-sm text-muted-foreground">{t('officerContact.none')}</p>
         ) : (

@@ -1,11 +1,14 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
+  BadgeCheck,
   ExternalLink,
   ImagePlus,
   MapPin,
   MessageCircle,
+  Pin,
+  Search,
   Send,
   Trash2,
 } from 'lucide-react';
@@ -23,8 +26,9 @@ import {
   useCommunityPosts,
   useCreateCommunityPost,
   useSetIncentiveStatus,
+  useTogglePinPost,
 } from '@/api/hooks';
-import type { CommunityFeedScope, CommunityPost, UserRole } from '@/api/types';
+import type { CommunityAuthor, CommunityFeedScope, CommunityPost, UserRole } from '@/api/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -51,8 +55,27 @@ function RoleBadge({ role }: { role: UserRole }) {
   );
 }
 
+/**
+ * Author badge: an APPROVED officer gets the verified-officer badge;
+ * everyone else (including unapproved officer-role accounts) keeps the
+ * plain role badge — never a verified mark.
+ */
+function AuthorBadge({ author }: { author?: CommunityAuthor | null }) {
+  const { t } = useTranslation();
+  if (!author) return null;
+  if (author.role === 'officer' && author.officerApproved) {
+    return (
+      <Badge variant="success">
+        <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+        {t('community.badge.verifiedOfficer')}
+      </Badge>
+    );
+  }
+  return <RoleBadge role={author.role} />;
+}
+
 function AuthorLine({ post }: { post: CommunityPost }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const author = post.author;
   const district = author?.district ?? post.authorDistrict;
   const time = new Date(post.createdAt).toLocaleString(i18n.language === 'en' ? 'en-GB' : 'bn-BD', {
@@ -72,7 +95,13 @@ function AuthorLine({ post }: { post: CommunityPost }) {
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2 font-semibold leading-tight">
           <span className="truncate">{author?.name ?? '—'}</span>
-          {author ? <RoleBadge role={author.role} /> : null}
+          <AuthorBadge author={author} />
+          {post.pinned ? (
+            <Badge variant="accent">
+              <Pin className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('community.post.pinned')}
+            </Badge>
+          ) : null}
         </p>
         <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {district ? (
@@ -136,7 +165,7 @@ function CommentsSection({ postId }: { postId: string }) {
               <div className="min-w-0 rounded-2xl bg-muted/60 px-3 py-2">
                 <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                   <span>{comment.author?.name ?? '—'}</span>
-                  {comment.author ? <RoleBadge role={comment.author.role} /> : null}
+                  <AuthorBadge author={comment.author} />
                 </p>
                 <p className="whitespace-pre-line text-sm leading-relaxed">{comment.text}</p>
               </div>
@@ -173,8 +202,10 @@ function PostCard({ post }: { post: CommunityPost }) {
   const { user } = useAuth();
   const [commentsOpen, setCommentsOpen] = useState(false);
   const incentiveMutation = useSetIncentiveStatus();
+  const pinMutation = useTogglePinPost();
 
   const videoId = post.media?.type === 'video' && post.media.url ? youtubeId(post.media.url) : null;
+  const canPin = user?.role === 'admin' || (user?.role === 'officer' && Boolean(user.officerApproved));
   const canManageIncentive =
     user?.role === 'officer' &&
     post.isDisasterReport &&
@@ -186,6 +217,14 @@ function PostCard({ post }: { post: CommunityPost }) {
       await incentiveMutation.mutateAsync({ postId: post.id, status });
     } catch {
       toast({ description: t('community.incentive.updateError'), variant: 'error' });
+    }
+  };
+
+  const handlePin = async () => {
+    try {
+      await pinMutation.mutateAsync(post.id);
+    } catch {
+      toast({ description: t('community.post.pinError'), variant: 'error' });
     }
   };
 
@@ -259,17 +298,33 @@ function PostCard({ post }: { post: CommunityPost }) {
         ) : null}
 
         <div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="-ms-2 text-muted-foreground"
-            aria-expanded={commentsOpen}
-            onClick={() => setCommentsOpen((open) => !open)}
-          >
-            <MessageCircle className="h-4 w-4" aria-hidden="true" />
-            {t('community.post.commentCount', { count: post.commentCount })}
-          </Button>
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="-ms-2 text-muted-foreground"
+              aria-expanded={commentsOpen}
+              onClick={() => setCommentsOpen((open) => !open)}
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden="true" />
+              {t('community.post.commentCount', { count: post.commentCount })}
+            </Button>
+            {canPin ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                aria-pressed={post.pinned}
+                disabled={pinMutation.isPending}
+                onClick={handlePin}
+              >
+                <Pin className="h-4 w-4" aria-hidden="true" />
+                {post.pinned ? t('community.post.unpin') : t('community.post.pin')}
+              </Button>
+            ) : null}
+          </div>
           {commentsOpen ? <CommentsSection postId={post.id} /> : null}
         </div>
       </CardContent>
@@ -430,9 +485,9 @@ function Composer({ view }: { view: CommunityFeedScope }) {
   );
 }
 
-function Feed({ scope, emptyKey }: { scope: CommunityFeedScope; emptyKey: string }) {
+function Feed({ scope, emptyKey, query }: { scope: CommunityFeedScope; emptyKey: string; query: string }) {
   const { t } = useTranslation();
-  const postsQuery = useCommunityPosts(scope);
+  const postsQuery = useCommunityPosts(scope, query);
   const posts = postsQuery.data ?? [];
 
   if (postsQuery.isPending) {
@@ -442,7 +497,11 @@ function Feed({ scope, emptyKey }: { scope: CommunityFeedScope; emptyKey: string
     return <p className="py-8 text-center text-sm text-destructive">{t('community.feed.loadError')}</p>;
   }
   if (posts.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">{t(emptyKey)}</p>;
+    return (
+      <p className="py-8 text-center text-sm text-muted-foreground">
+        {t(query ? 'community.feed.emptySearch' : emptyKey)}
+      </p>
+    );
   }
   return (
     <div className="flex flex-col gap-4">
@@ -458,10 +517,33 @@ export default function CommunityPage() {
   const { user } = useAuth();
   usePageTitle(t('community.title'));
   const [view, setView] = useState<CommunityFeedScope>('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [query, setQuery] = useState('');
+
+  // Debounce the search box so each keystroke does not hit the API.
+  useEffect(() => {
+    const timer = setTimeout(() => setQuery(searchInput.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   return (
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader title={t('community.title')} description={t('community.subtitle')} />
+
+      <div className="relative mb-5">
+        <Search
+          className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+          placeholder={t('community.search.placeholder')}
+          aria-label={t('community.search.label')}
+          maxLength={100}
+          className="ps-9"
+        />
+      </div>
 
       <Tabs value={view} onValueChange={(value) => setView(value as CommunityFeedScope)}>
         <TabsList aria-label={t('community.tabs.label')} className="mb-5 flex w-full">
@@ -478,14 +560,14 @@ export default function CommunityPage() {
 
         <TabsContent value="all">
           <Composer view="all" />
-          <Feed scope="all" emptyKey="community.feed.emptyAll" />
+          <Feed scope="all" emptyKey="community.feed.emptyAll" query={query} />
         </TabsContent>
 
         <TabsContent value="region">
           {user?.district ? (
             <>
               <Composer view="region" />
-              <Feed scope="region" emptyKey="community.feed.emptyRegion" />
+              <Feed scope="region" emptyKey="community.feed.emptyRegion" query={query} />
             </>
           ) : (
             <p className="py-8 text-center text-sm text-muted-foreground">
@@ -496,7 +578,7 @@ export default function CommunityPage() {
 
         <TabsContent value="advice">
           <Composer view="advice" />
-          <Feed scope="advice" emptyKey="community.feed.emptyAdvice" />
+          <Feed scope="advice" emptyKey="community.feed.emptyAdvice" query={query} />
         </TabsContent>
       </Tabs>
     </div>

@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ErrorState, PageHeader, PageSkeleton } from '@/components/common/States';
+import { ErrorState, InlineSkeleton, PageHeader, PageSkeleton } from '@/components/common/States';
 import { RiskBadge } from '@/components/common/RiskBadge';
 import { useAddCropCareLog, useCropCareLog, useDeleteCropCareLog, useFarm, useRisk } from '@/api/hooks';
 import type { CareLogType, RiskItem } from '@/api/types';
@@ -241,7 +241,7 @@ export default function CropDetailPage() {
         </CardHeader>
         <CardContent>
           {riskQuery.isPending ? (
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <InlineSkeleton lines={3} />
           ) : notableRisks.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t('cropDetail.alertsNone')}</p>
           ) : (
@@ -331,7 +331,7 @@ export default function CropDetailPage() {
             </Button>
           </form>
           {careLogQuery.isPending ? (
-            <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+            <InlineSkeleton lines={3} />
           ) : careLogQuery.isError ? (
             <p className="text-sm text-muted-foreground">{t('cropDetail.careLoadError')}</p>
           ) : (careLogQuery.data ?? []).length === 0 ? (

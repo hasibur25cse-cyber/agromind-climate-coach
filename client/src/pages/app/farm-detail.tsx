@@ -247,8 +247,17 @@ export default function FarmDetailPage() {
 
   return (
     <>
-      <div className="mb-5">
-        <Button asChild variant="ghost" size="sm" className="-ms-2 mb-3">
+      <div className="relative mb-6 overflow-hidden rounded-3xl bg-banner p-5 text-banner-foreground shadow-md sm:p-7">
+        <span
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-accent/70"
+          aria-hidden="true"
+        />
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="-ms-2 mb-3 text-banner-foreground hover:bg-banner-foreground/10 hover:text-banner-foreground"
+        >
           <Link to="/app">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             {t('common.backToDashboard')}
@@ -259,12 +268,12 @@ export default function FarmDetailPage() {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-3xl tracking-[-0.025em] sm:text-4xl">{farm.name}</h1>
-              <Badge variant="outline" className="gap-1 bg-card/80">
+              <Badge variant="outline" className="gap-1 border-banner-foreground/30 bg-banner-foreground/10 text-banner-foreground">
                 <MapPin className="h-3 w-3" aria-hidden="true" />
                 {farm.upazila}, {farm.district}
               </Badge>
             </div>
-            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-banner-foreground/85">
               <span className="inline-flex items-center gap-1.5">
                 <Sprout className="h-4 w-4" aria-hidden="true" />
                 {farm.crop.name}
