@@ -7,6 +7,7 @@ import {
   getMarketCropDetail,
   listMarketCrops,
 } from '../src/data/marketData.js';
+import { MARKET_PRICE_HISTORY, getPriceHistory } from '../src/data/marketHistory.js';
 
 const UNPRICED_KEYS = ['paddy', 'wheat', 'maize', 'mustard', 'jute', 'tomato'];
 
@@ -148,6 +149,62 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
   });
 });
 
+describe('market price history (seeded from the snapshot, grows weekly)', () => {
+  it('seeds exactly the current headline entry for every priced crop', () => {
+    for (const crop of MARKET_CROPS) {
+      const headline = crop.priceEntries.find((entry) => entry.headline) ?? null;
+      const history = getPriceHistory(crop.key);
+      if (!headline) {
+        // No published board price → no history, never an invented series.
+        expect(history, crop.key).toEqual([]);
+        expect(getMarketCropDetail(crop.key)!.priceHistory, crop.key).toEqual([]);
+        continue;
+      }
+      expect(history.length, crop.key).toBeGreaterThanOrEqual(1);
+      // The latest history point must match the snapshot headline stamps —
+      // a weekly refresh that updates the snapshot without appending the
+      // matching history point fails here instead of drifting silently.
+      const latest = history[history.length - 1];
+      expect(latest.item, crop.key).toBe(headline.item);
+      expect(latest.itemBn, crop.key).toBe(headline.itemBn);
+      expect(latest.low, crop.key).toBe(headline.priceLow);
+      expect(latest.high, crop.key).toBe(headline.priceHigh);
+      expect(latest.currency, crop.key).toBe(headline.currency);
+      expect(latest.unit, crop.key).toBe(headline.unit);
+      expect(latest.market, crop.key).toBe(headline.market);
+      expect(latest.marketLevel, crop.key).toBe(headline.marketLevel);
+      expect(latest.source, crop.key).toBe(headline.source);
+      expect(latest.sourceUrl, crop.key).toBe(headline.sourceUrl);
+      expect(latest.priceDate, crop.key).toBe(headline.priceDate);
+      expect(latest.retrievedAt, crop.key).toBe(headline.retrievedAt);
+      // Detail response carries the same points.
+      expect(getMarketCropDetail(crop.key)!.priceHistory, crop.key).toEqual(history);
+    }
+  });
+
+  it('stamps every history point and keeps points ordered, one per date', () => {
+    const cropKeys = new Set(MARKET_CROPS.map((crop) => crop.key));
+    for (const [key, points] of Object.entries(MARKET_PRICE_HISTORY)) {
+      expect(cropKeys.has(key), `orphan history for ${key}`).toBe(true);
+      const dates = points.map((point) => point.priceDate);
+      expect(dates, key).toEqual([...dates].sort());
+      expect(new Set(dates).size, key).toBe(dates.length);
+      for (const point of points) {
+        expect(point.source.length, `${key}/${point.priceDate}`).toBeGreaterThan(0);
+        expect(point.sourceUrl, `${key}/${point.priceDate}`).toMatch(/^https?:\/\//);
+        expect(point.priceDate, key).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(point.retrievedAt, key).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(point.unit.length, key).toBeGreaterThan(0);
+        expect(['retail', 'wholesale'], key).toContain(point.marketLevel);
+        expect(point.low, key).toBeGreaterThan(0);
+        expect(point.high, key).toBeGreaterThanOrEqual(point.low);
+        expect(point.currency, key).toBe('BDT');
+      }
+    }
+    expect(getPriceHistory('not-a-crop')).toEqual([]);
+  });
+});
+
 describe('GET /api/market routes', () => {
   it('GET /api/market/crops returns the stamped crop list', async () => {
     const res = await request(app).get('/api/market/crops');
@@ -172,6 +229,18 @@ describe('GET /api/market routes', () => {
     expect(res.body.data.priceEntries.length).toBeGreaterThanOrEqual(17);
     expect(res.body.data.estimate.isEstimate).toBe(true);
     expect(res.body.data.seasonality.basis).toContain('BBS');
+    // Price history is seeded from the stamped headline entry.
+    expect(res.body.data.priceHistory).toHaveLength(1);
+    expect(res.body.data.priceHistory[0].priceDate).toBe('2026-11-25');
+    expect(res.body.data.priceHistory[0].low).toBe(55);
+    expect(res.body.data.priceHistory[0].high).toBe(60);
+    expect(res.body.data.priceHistory[0].source).toContain('DAM');
+  });
+
+  it('GET /api/market/crops/:key serves empty price history for unpriced crops', async () => {
+    const res = await request(app).get('/api/market/crops/paddy');
+    expect(res.status).toBe(200);
+    expect(res.body.data.priceHistory).toEqual([]);
   });
 
   it('GET /api/market/crops/:key returns 404 for an unknown crop', async () => {
