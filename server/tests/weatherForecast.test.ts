@@ -34,7 +34,7 @@ const FIXTURE = {
 };
 
 function stubFetchOk(payload: unknown = FIXTURE) {
-  const fetchMock = vi.fn(async (_url: string) => ({
+  const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
     ok: true,
     status: 200,
     json: async () => payload,
@@ -201,5 +201,56 @@ describe('GET /api/weather/forecast', () => {
     const fetchMock = stubFetchOk();
     await expect(getDistrictForecast('Atlantis')).resolves.toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('identifies itself with a descriptive User-Agent', async () => {
+    const fetchMock = stubFetchOk();
+    await request(app).get('/api/weather/forecast?district=Dhaka');
+    const init = fetchMock.mock.calls[0][1] as { headers: Record<string, string> };
+    expect(init.headers['User-Agent']).toContain('AgroMind-Climate-Coach');
+  });
+
+  it('retries once after a 429 and succeeds', async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return { ok: false, status: 429, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => FIXTURE };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await request(app).get('/api/weather/forecast?district=Dhaka');
+    expect(res.status).toBe(200);
+    expect(res.body.data.days).toHaveLength(7);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries once after a network error and succeeds', async () => {
+    let calls = 0;
+    const fetchMock = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error('network down');
+      return { ok: true, status: 200, json: async () => FIXTURE };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await request(app).get('/api/weather/forecast?district=Dhaka');
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('answers honest 502 after the retry also fails (exactly two attempts)', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await request(app).get('/api/weather/forecast?district=Dhaka');
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('FORECAST_UNAVAILABLE');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not retry a non-transient upstream 4xx', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 400, json: async () => ({}) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const res = await request(app).get('/api/weather/forecast?district=Dhaka');
+    expect(res.status).toBe(502);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
