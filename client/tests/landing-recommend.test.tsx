@@ -55,7 +55,7 @@ describe('landing recommendation card', () => {
     renderCard();
 
     await user.selectOptions(screen.getByLabelText('জেলা'), 'Dhaka');
-    await user.selectOptions(screen.getByLabelText('মৌসুম'), 'rabi');
+    await user.click(screen.getByRole('radio', { name: /রবি/ }));
     await user.click(screen.getByRole('button', { name: 'সুপারিশ দেখুন' }));
 
     expect(mockCropRecommendations).toHaveBeenCalledWith('Dhaka', 'rabi');

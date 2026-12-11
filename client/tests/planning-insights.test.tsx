@@ -5,6 +5,7 @@ import { CropPlanningInsights } from '@/pages/app/CropPlanningInsights';
 import { changeAppLanguage } from '@/i18n';
 
 vi.mock('@/api/hooks', () => ({
+  useCropYield: () => ({ data: null }),
   useCropMarket: (key: string | null) =>
     key === 'rice'
       ? {
