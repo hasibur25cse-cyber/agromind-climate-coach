@@ -6,6 +6,8 @@ import { api } from '@/api/endpoints';
 import { useDistricts } from '@/api/hooks';
 import type { CropRecommendationResult } from '@/api/types';
 import { CropImage } from '@/components/domain/CropImage';
+import { seasonImagePath } from '@/components/domain/ItemPhotos';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 
@@ -202,21 +204,39 @@ export function RecommendCard() {
               ))}
             </select>
           </label>
-          <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold">{t('landing.recommend.seasonLabel')}</span>
-            <select
-              className={selectClassName}
-              value={season}
-              onChange={(event) => setSeason(event.target.value as SeasonKey)}
-              aria-label={t('landing.recommend.seasonLabel')}
-            >
+          <fieldset className="block">
+            <legend className="mb-1.5 text-sm font-semibold">{t('landing.recommend.seasonLabel')}</legend>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('landing.recommend.seasonLabel')}>
               {SEASONS.map((key) => (
-                <option key={key} value={key}>
-                  {t(`assistant.season.${key}`)}
-                </option>
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={season === key}
+                  onClick={() => setSeason(key)}
+                  className={cn(
+                    'min-h-11 overflow-hidden rounded-xl text-start ring-1 transition-shadow',
+                    season === key
+                      ? 'ring-2 ring-primary'
+                      : 'ring-border hover:ring-primary/50',
+                  )}
+                >
+                  <img
+                    src={seasonImagePath(key)}
+                    alt=""
+                    loading="lazy"
+                    className="h-14 w-full object-cover"
+                  />
+                  <span className="block px-2 py-1.5 text-xs font-semibold">
+                    {t(`assistant.season.${key}`)}
+                    <span className="block text-2xs font-normal text-muted-foreground">
+                      {t(`seasonMonths.${key}`)}
+                    </span>
+                  </span>
+                </button>
               ))}
-            </select>
-          </label>
+            </div>
+          </fieldset>
           <Button type="submit" size="lg" className="h-12 w-full sm:w-auto" disabled={status === 'loading'}>
             {status === 'loading' ? (
               <>
