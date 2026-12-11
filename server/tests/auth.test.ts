@@ -233,4 +233,96 @@ describe('Auth Endpoints (/api/auth)', () => {
       expect(res.body.data.user.name).toBe('Rahim Mia');
     });
   });
+
+  describe('Super admin email (SUPER_ADMIN_EMAIL)', () => {
+    const SUPER = 'owner@agromind.local';
+
+    it('registers the super-admin email as admin even when farmer is requested', async () => {
+      process.env.SUPER_ADMIN_EMAIL = SUPER;
+      try {
+        vi.spyOn(User, 'findOne').mockResolvedValueOnce(null);
+        const createSpy = vi.spyOn(User, 'create').mockImplementationOnce(async (doc: any) => ({
+          id: '65f1a2b3c4d5e6f7a8b9c0d2',
+          ...doc,
+          toJSON: () => ({ id: '65f1a2b3c4d5e6f7a8b9c0d2', email: doc.email, role: doc.role }),
+        }) as any);
+
+        const res = await request(app).post('/api/auth/register').send({
+          name: 'Site Owner',
+          email: SUPER,
+          password: 'SecurePassword123!',
+          role: 'farmer',
+          language: 'bn',
+          consent: { dataProcessing: true },
+        });
+
+        expect(res.status).toBe(201);
+        expect((createSpy.mock.calls[0][0] as any).role).toBe('admin');
+        expect(res.body.data.user.role).toBe('admin');
+      } finally {
+        delete process.env.SUPER_ADMIN_EMAIL;
+      }
+    });
+
+    it('promotes the super-admin email to admin on login', async () => {
+      process.env.SUPER_ADMIN_EMAIL = SUPER;
+      try {
+        const save = vi.fn().mockResolvedValue(undefined);
+        const mockUser: any = {
+          id: '65f1a2b3c4d5e6f7a8b9c0d2',
+          email: SUPER,
+          role: 'farmer',
+          language: 'bn',
+          save,
+          comparePassword: vi.fn().mockResolvedValueOnce(true),
+          toJSON: () => ({ id: '65f1a2b3c4d5e6f7a8b9c0d2', email: SUPER, role: mockUser.role }),
+        };
+        vi.spyOn(User, 'findOne').mockReturnValueOnce({
+          select: vi.fn().mockResolvedValueOnce(mockUser),
+        } as any);
+
+        const res = await request(app).post('/api/auth/login').send({
+          email: SUPER,
+          password: 'CorrectPassword123!',
+        });
+
+        expect(res.status).toBe(200);
+        expect(mockUser.role).toBe('admin');
+        expect(save).toHaveBeenCalled();
+        expect(res.body.data.user.role).toBe('admin');
+      } finally {
+        delete process.env.SUPER_ADMIN_EMAIL;
+      }
+    });
+
+    it('does not promote any other email on login', async () => {
+      process.env.SUPER_ADMIN_EMAIL = SUPER;
+      try {
+        const save = vi.fn().mockResolvedValue(undefined);
+        const mockUser: any = {
+          id: '65f1a2b3c4d5e6f7a8b9c0d3',
+          email: 'someone-else@agromind.local',
+          role: 'farmer',
+          language: 'bn',
+          save,
+          comparePassword: vi.fn().mockResolvedValueOnce(true),
+          toJSON: () => ({ id: '65f1a2b3c4d5e6f7a8b9c0d3', email: mockUser.email, role: mockUser.role }),
+        };
+        vi.spyOn(User, 'findOne').mockReturnValueOnce({
+          select: vi.fn().mockResolvedValueOnce(mockUser),
+        } as any);
+
+        const res = await request(app).post('/api/auth/login').send({
+          email: 'someone-else@agromind.local',
+          password: 'CorrectPassword123!',
+        });
+
+        expect(res.status).toBe(200);
+        expect(mockUser.role).toBe('farmer');
+        expect(save).not.toHaveBeenCalled();
+      } finally {
+        delete process.env.SUPER_ADMIN_EMAIL;
+      }
+    });
+  });
 });
