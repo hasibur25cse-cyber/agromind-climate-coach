@@ -8,6 +8,7 @@ import { ConfidenceBadge, RiskBadge, RiskTypeIcon } from '@/components/common/Ri
 import { SourceCitation } from '@/components/common/SourceCitation';
 import { formatNumber, relativeTime } from '@/lib/utils';
 import { cn } from '@/lib/utils';
+import { RiskPhoto } from './ItemPhotos';
 
 const expectedTypes: RiskType[] = ['heat', 'heavy_rain', 'drought', 'cold_wave'];
 
@@ -29,7 +30,8 @@ function RiskSkeleton() {
 function InactiveRiskCard({ type }: { type: RiskType }) {
   const { t } = useTranslation();
   return (
-    <Card className="flex h-full flex-col border-dashed border-border/80 bg-muted/15 p-5">
+    <Card className="flex h-full flex-col overflow-hidden border-dashed border-border/80 bg-muted/15 p-5">
+      <RiskPhoto type={type} alt={t(`riskType.${type}`)} className="-mx-5 -mt-5 mb-4 h-24" />
       <div className="flex items-start justify-between gap-3">
         <span className="grid h-10 w-10 place-items-center rounded-xl bg-muted text-muted-foreground ring-1 ring-border/60">
           <RiskTypeIcon type={type} className="h-5 w-5" />
@@ -70,7 +72,8 @@ function RiskCard({ risk, computedAt }: { risk?: RiskItem; computedAt?: string }
     typeof inputs.consecutiveDryDays === 'number' ? inputs.consecutiveDryDays : null;
 
   return (
-    <Card className="premium-card-hover flex h-full flex-col p-5">
+    <Card className="premium-card-hover flex h-full flex-col overflow-hidden p-5">
+      <RiskPhoto type={risk.riskType} alt={t(`riskType.${risk.riskType}`)} className="-mx-5 -mt-5 mb-4 h-24" />
       <div className="flex items-start justify-between gap-3">
         <span
           className={cn(
