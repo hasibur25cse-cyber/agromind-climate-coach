@@ -452,3 +452,36 @@
     color: hsl(var(--primary));
   }
 }
+
+/* Farm report print layout: hide app chrome, clean A4 sheet. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  aside,
+  nav,
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .print-report {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    color: #111 !important;
+    background: #fff !important;
+  }
+  .report-section {
+    break-inside: avoid;
+  }
+}
