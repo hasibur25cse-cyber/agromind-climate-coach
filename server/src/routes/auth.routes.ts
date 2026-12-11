@@ -41,6 +41,16 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+// The super-admin account is configured by email on the server
+// (SUPER_ADMIN_EMAIL, falling back to ADMIN_EMAIL). Whoever registers or
+// logs in with that email holds the admin role; no other account can gain
+// it through registration. Read at call time so the value always reflects
+// the server's current environment.
+function isSuperAdminEmail(email: string): boolean {
+  const configured = process.env.SUPER_ADMIN_EMAIL || process.env.ADMIN_EMAIL;
+  return Boolean(configured) && configured!.trim().toLowerCase() === email.trim().toLowerCase();
+}
+
 function signToken(payload: JwtPayload): string {
   return jwt.sign(payload, env.JWT_SECRET, { expiresIn: '7d' });
 }
@@ -74,7 +84,8 @@ router.post(
         name,
         email,
         passwordHash,
-        role,
+        // The configured super-admin email always registers as admin.
+        role: isSuperAdminEmail(email) ? 'admin' : role,
         language,
         phone,
         district: canonicalDistrict,
@@ -133,6 +144,19 @@ router.post(
       const isMatch = await user.comparePassword(password);
       if (!isMatch) {
         throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
+      }
+
+      // The configured super-admin email always holds the admin role,
+      // even if the account was first created as farmer/officer.
+      if (isSuperAdminEmail(user.email) && user.role !== 'admin') {
+        user.role = 'admin';
+        await user.save();
+        await AuditLog.create({
+          actor: user.id,
+          action: 'super_admin_promotion',
+          entity: 'user',
+          entityId: user.id,
+        });
       }
 
       // Log login
