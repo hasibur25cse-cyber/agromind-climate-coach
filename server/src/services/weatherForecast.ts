@@ -12,14 +12,25 @@ import { logger } from '../config/logger.js';
  *   powers risk analysis — the two answer different questions.
  * - Values come verbatim from Open-Meteo for the district centroid; a value
  *   Open-Meteo reports as null stays null (never filled in or invented).
- * - Any upstream failure throws; the route answers 502. There is no
- *   fallback forecast and no fabricated data, ever.
+ * - Any upstream failure (after one retry) throws; the route answers 502.
+ *   The client then falls back to fetching the same Open-Meteo forecast
+ *   directly from the browser — same source, same labelling. There is no
+ *   fabricated data, ever.
  */
 
 export const OPEN_METEO_BASE_URL = 'https://api.open-meteo.com/v1/forecast';
 export const FORECAST_SOURCE = 'Open-Meteo forecast';
 export const FORECAST_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
 export const FORECAST_DAYS = 7;
+/**
+ * Identify ourselves to Open-Meteo's free tier. Anonymous datacenter-IP
+ * traffic (e.g. Render egress) is rate-limited/blocked far more readily
+ * than identified application traffic.
+ */
+export const FORECAST_USER_AGENT =
+  'AgroMind-Climate-Coach/1.0 (+https://agromind-climate-coach.vercel.app)';
+/** One retry after this pause on transient upstream failure (429/5xx/network). */
+export const FORECAST_RETRY_DELAY_MS = 600;
 
 export interface ForecastDay {
   /** Calendar date in Asia/Dhaka, YYYY-MM-DD. */
@@ -137,6 +148,58 @@ export function findDistrictCentroid(input?: string | null) {
   return BANGLADESH_DISTRICTS.find((district) => district.district === resolved.canonical);
 }
 
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/**
+ * Fetch the Open-Meteo payload with ONE retry (short backoff) on transient
+ * failure: network error, HTTP 429 or 5xx. Other HTTP errors and malformed
+ * payloads are not retried. Still throws ForecastUpstreamError when the
+ * retry also fails — the route's honest 502 path is unchanged, and the
+ * client additionally falls back to calling Open-Meteo from the browser.
+ */
+async function fetchOpenMeteoPayload(url: string, districtName: string): Promise<unknown> {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, FORECAST_RETRY_DELAY_MS));
+    }
+    let response: Response;
+    try {
+      response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': FORECAST_USER_AGENT },
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (error) {
+      if (attempt === 0) {
+        logger.warn(
+          { err: error, district: districtName },
+          'Open-Meteo forecast fetch failed; retrying once',
+        );
+        continue;
+      }
+      logger.warn(
+        { err: error, district: districtName },
+        'Open-Meteo forecast fetch failed',
+      );
+      throw new ForecastUpstreamError('Open-Meteo forecast could not be retrieved');
+    }
+    if (response.ok) {
+      return response.json();
+    }
+    if (isRetryableStatus(response.status) && attempt === 0) {
+      logger.warn(
+        { status: response.status, district: districtName },
+        'Open-Meteo forecast upstream error; retrying once',
+      );
+      continue;
+    }
+    throw new ForecastUpstreamError(`Open-Meteo responded with HTTP ${response.status}`);
+  }
+  // Unreachable: the loop always returns or throws.
+  throw new ForecastUpstreamError('Open-Meteo forecast could not be retrieved');
+}
+
 /**
  * Fetch the 7-day forecast for a known district. Returns undefined for an
  * unknown district (the route turns that into a 400) and throws
@@ -156,24 +219,10 @@ export async function getDistrictForecast(
     return cached.value;
   }
 
-  let payload: unknown;
-  try {
-    const response = await fetch(buildOpenMeteoUrl(latitude, longitude), {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) {
-      throw new ForecastUpstreamError(`Open-Meteo responded with HTTP ${response.status}`);
-    }
-    payload = await response.json();
-  } catch (error) {
-    if (error instanceof ForecastUpstreamError) throw error;
-    logger.warn(
-      { err: error, district: district.district },
-      'Open-Meteo forecast fetch failed',
-    );
-    throw new ForecastUpstreamError('Open-Meteo forecast could not be retrieved');
-  }
+  const payload = await fetchOpenMeteoPayload(
+    buildOpenMeteoUrl(latitude, longitude),
+    district.district,
+  );
 
   const forecast: DistrictForecast = {
     district: district.district,
