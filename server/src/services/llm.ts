@@ -218,6 +218,214 @@ export async function generateGroundedAnswer(options: {
   }
 }
 
+export type DiagnosisLikelihood = 'high' | 'medium' | 'low';
+
+export interface DiagnosisCause {
+  nameBn: string;
+  nameEn: string;
+  likelihood: DiagnosisLikelihood;
+  signsBn: string;
+  signsEn: string;
+}
+
+export interface DiagnosisDraft {
+  possibleCauses: DiagnosisCause[];
+  actionsBn: string[];
+  actionsEn: string[];
+  seeOfficer: boolean;
+  unclear: boolean;
+  unclearReasonBn: string | null;
+  unclearReasonEn: string | null;
+}
+
+export interface DiagnosisResult {
+  draft: DiagnosisDraft | null;
+  failureReason: string | null;
+}
+
+export interface KnownPestName {
+  name: string;
+  nameBn: string;
+}
+
+function buildDiagnosisPrompt(options: {
+  cropKey?: string;
+  knownPests: KnownPestName[];
+}): string {
+  const knownList = options.knownPests
+    .map((pest) => `- ${pest.name} (${pest.nameBn})`)
+    .join('\n');
+
+  return `You are a careful crop-health assistant for smallholder farmers in Bangladesh.
+The farmer sent a photo of a crop${options.cropKey ? ` (crop: ${options.cropKey})` : ''} that may be sick or pest-damaged.
+Look at the photo and judge what problem it most likely shows. This is an estimate from a photo, never a certain diagnosis.
+${options.knownPests.length > 0 ? `Choose possible causes ONLY from this verified list for the crop. Use the exact English and Bangla names from the list:\n${knownList}\nIf none of the listed problems match what you see, set unclear to true instead of inventing a name.` : 'Name only well-known crop pests or diseases common in Bangladesh. If you cannot tell the crop or the problem, set unclear to true.'}
+If the photo is blurry, too dark, not a plant, or shows no clear symptoms, set unclear to true and explain briefly what photo would help.
+NEVER give pesticide, insecticide, fungicide, or herbicide names or doses. Actions must be safe cultural steps only (for example: remove and destroy badly infected leaves away from the field, improve drainage, avoid working in the wet field, check neighbouring plants, take a clearer photo, show the plant to the local agriculture officer).
+Set seeOfficer to true when the damage looks severe, spreading fast, or you are not confident.
+Write Bangla fields in simple, plain Bangla and English fields in simple English.
+Give at most 3 possible causes, most likely first, and 3 to 5 actions. When unclear is true, possibleCauses and actions may be empty.
+
+Return strict JSON only, with this exact shape:
+{"possibleCauses":[{"nameBn":"...","nameEn":"...","likelihood":"high|medium|low","signsBn":"...","signsEn":"..."}],"actionsBn":["..."],"actionsEn":["..."],"seeOfficer":true,"unclear":false,"unclearReasonBn":null,"unclearReasonEn":null}`;
+}
+
+function cleanStringList(value: unknown, maxItems: number, maxLength: number): string[] {
+  if (!Array.isArray(value)) return [];
+  const items: string[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') continue;
+    const text = item.trim();
+    if (!text || text.length > maxLength || items.includes(text)) continue;
+    items.push(text);
+    if (items.length >= maxItems) break;
+  }
+  return items;
+}
+
+function validateDiagnosisDraft(
+  value: unknown,
+  knownPests: KnownPestName[],
+): DiagnosisDraft | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+
+  const unclear = record.unclear === true;
+  const causes: DiagnosisCause[] = [];
+  if (Array.isArray(record.possibleCauses)) {
+    for (const item of record.possibleCauses) {
+      if (!item || typeof item !== 'object') continue;
+      const cause = item as Record<string, unknown>;
+      const nameBn = typeof cause.nameBn === 'string' ? cause.nameBn.trim() : '';
+      const nameEn = typeof cause.nameEn === 'string' ? cause.nameEn.trim() : '';
+      const likelihood = cause.likelihood;
+      if (!nameBn || !nameEn || nameBn.length > 120 || nameEn.length > 120) continue;
+      if (likelihood !== 'high' && likelihood !== 'medium' && likelihood !== 'low') continue;
+      // When a verified list was supplied, only listed problems may be
+      // reported — anything else is dropped, never shown to the farmer.
+      if (
+        knownPests.length > 0 &&
+        !knownPests.some(
+          (pest) =>
+            pest.name.toLowerCase() === nameEn.toLowerCase() || pest.nameBn === nameBn,
+        )
+      ) {
+        continue;
+      }
+      if (causes.some((existing) => existing.nameEn.toLowerCase() === nameEn.toLowerCase())) {
+        continue;
+      }
+      causes.push({
+        nameBn,
+        nameEn,
+        likelihood,
+        signsBn: typeof cause.signsBn === 'string' ? cause.signsBn.trim().slice(0, 400) : '',
+        signsEn: typeof cause.signsEn === 'string' ? cause.signsEn.trim().slice(0, 400) : '',
+      });
+      if (causes.length >= 3) break;
+    }
+  }
+
+  const actionsBn = cleanStringList(record.actionsBn, 5, 400);
+  const actionsEn = cleanStringList(record.actionsEn, 5, 400);
+  const unclearReasonBn =
+    typeof record.unclearReasonBn === 'string' && record.unclearReasonBn.trim()
+      ? record.unclearReasonBn.trim().slice(0, 400)
+      : null;
+  const unclearReasonEn =
+    typeof record.unclearReasonEn === 'string' && record.unclearReasonEn.trim()
+      ? record.unclearReasonEn.trim().slice(0, 400)
+      : null;
+
+  if (unclear || causes.length === 0) {
+    // Honest unclear: no causes are reported, whatever the model claimed.
+    return {
+      possibleCauses: [],
+      actionsBn,
+      actionsEn,
+      seeOfficer: true,
+      unclear: true,
+      unclearReasonBn,
+      unclearReasonEn,
+    };
+  }
+  if (actionsBn.length === 0 && actionsEn.length === 0) return null;
+
+  return {
+    possibleCauses: causes,
+    actionsBn,
+    actionsEn,
+    seeOfficer: record.seeOfficer === true,
+    unclear: false,
+    unclearReasonBn: null,
+    unclearReasonEn: null,
+  };
+}
+
+/**
+ * Photo-based crop disease/pest identification via Gemini vision.
+ * Returns a null draft on any failure — the caller must surface an honest
+ * error, never a fabricated diagnosis.
+ */
+export async function diagnoseCropPhoto(options: {
+  imageBase64: string;
+  mimeType: string;
+  cropKey?: string;
+  knownPests: KnownPestName[];
+}): Promise<DiagnosisResult> {
+  if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
+
+  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
+  const body = {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { text: buildDiagnosisPrompt(options) },
+          { inlineData: { mimeType: options.mimeType, data: options.imageBase64 } },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 1500,
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: 0 },
+    },
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.LLM_API_KEY,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      logger.warn(
+        { status: response.status, model: env.LLM_MODEL },
+        'Photo diagnosis LLM request failed',
+      );
+      return { draft: null, failureReason: `http_${response.status}` };
+    }
+
+    const payload = (await response.json()) as GeminiResponse;
+    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return { draft: null, failureReason: 'empty_response' };
+
+    const draft = validateDiagnosisDraft(extractJson(text), options.knownPests);
+    if (!draft) return { draft: null, failureReason: 'invalid_diagnosis' };
+    return { draft, failureReason: null };
+  } catch (error) {
+    logger.warn({ err: error, model: env.LLM_MODEL }, 'Photo diagnosis LLM request errored');
+    return { draft: null, failureReason: 'request_error' };
+  }
+}
+
 export function isLlmConfigured(): boolean {
   return env.LLM_PROVIDER === 'gemini' && env.LLM_API_KEY.trim().length > 0;
 }
