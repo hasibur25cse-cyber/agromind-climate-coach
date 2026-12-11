@@ -25,6 +25,7 @@ import type {
   CreateFarmInput,
   DistrictList,
   Farm,
+  FarmNdvi,
   FarmRisk,
   FarmWeather,
   FarmerNote,
@@ -61,6 +62,7 @@ import type {
   SuggestRotationInput,
     SupportReportInput,
   SupportedLanguage,
+  CropYieldInfo,
   CreateRotationPlanInput,
   LccReadingInput,
 } from './types';
@@ -71,6 +73,7 @@ export const queryKeys = {
   farms: (page = 1, district?: string) => ['farms', page, district ?? 'all'] as const,
   farm: (id: string) => ['farm', id] as const,
   risk: (id: string) => ['risk', id] as const,
+  ndvi: (id: string) => ['ndvi', id] as const,
   weather: (id: string, start?: string, end?: string) =>
     ['weather', id, start ?? 'default', end ?? 'default'] as const,
   advice: (id: string) => ['advice', id] as const,
@@ -87,9 +90,11 @@ export const queryKeys = {
   cropCatalog: ['geo', 'crops'] as const,
   districts: ['geo', 'districts'] as const,
   marketCrops: ['market', 'crops'] as const,
+  weatherForecast: (district: string) => ['weather', 'forecast', district] as const,
   marketCrop: (key: string) => ['market', 'crops', key] as const,
   cropMarket: (key: string) => ['market', 'crop', key] as const,
   cropPests: (key: string) => ['pests', key] as const,
+  cropYield: (key: string) => ['yield', key] as const,
   officerFarmers: (page = 1, district?: string) => ['officer', 'farmers', page, district ?? ''] as const,
   areaRisk: (district?: string, upazila?: string) => ['officer', 'area-risk', district ?? '', upazila ?? ''] as const,
   farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
@@ -176,6 +181,22 @@ export function useWeather(farmId: string | undefined, start?: string, end?: str
     enabled: Boolean(farmId),
     ...queryDefaults,
     staleTime: 5 * 60_000,
+  });
+}
+
+/**
+ * MODIS NDVI series for a farm. Composites arrive every 16 days, so the
+ * data is cached for an hour; `enabled` lets the farm-detail card fetch
+ * only once the farmer expands it.
+ */
+export function useFarmNdvi(farmId: string | undefined, enabled = true) {
+  return useQuery<FarmNdvi>({
+    queryKey: queryKeys.ndvi(farmId ?? ''),
+    queryFn: () => api.farms.ndvi(farmId!),
+    enabled: Boolean(farmId) && enabled,
+    retry: shouldRetry,
+    refetchOnWindowFocus: false,
+    staleTime: 60 * 60_000,
   });
 }
 
@@ -566,6 +587,17 @@ export function useMarketCrops() {
   });
 }
 
+export function useWeatherForecast(district: string) {
+  return useQuery({
+    queryKey: queryKeys.weatherForecast(district),
+    queryFn: () => api.weather.forecast(district),
+    enabled: Boolean(district),
+    staleTime: 60 * 60_000,
+    retry: shouldRetry,
+    refetchOnWindowFocus: false,
+  });
+}
+
 export function useMarketCrop(key: string | null) {
   return useQuery<MarketCropDetail>({
     queryKey: queryKeys.marketCrop(key ?? ''),
@@ -608,6 +640,18 @@ export function useCropPestRisks(cropKey: string | null) {
   return useQuery<CropPestRisks>({
     queryKey: queryKeys.cropPests(cropKey ?? ''),
     queryFn: () => api.pests.byCrop(cropKey!),
+    enabled: Boolean(cropKey),
+    retry: false,
+    staleTime: 24 * 60 * 60_000,
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Yield estimator: verified BBS average yield for the planned crop. */
+export function useCropYield(cropKey: string | null) {
+  return useQuery<CropYieldInfo>({
+    queryKey: queryKeys.cropYield(cropKey ?? ''),
+    queryFn: () => api.yield.crop(cropKey!),
     enabled: Boolean(cropKey),
     retry: false,
     staleTime: 24 * 60 * 60_000,

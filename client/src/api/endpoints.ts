@@ -26,6 +26,7 @@ import type {
   DeleteAccountResult,
   DistrictList,
   Farm,
+  FarmNdvi,
   FarmRisk,
   FarmWeather,
   FarmerNote,
@@ -37,11 +38,14 @@ import type {
   FertilizerDoseSeason,
   AdvisorAskInput,
   AdvisorAskResult,
+  DiagnoseInput,
+  DiagnoseResult,
   CropCatalogEntry,
   CropRecommendationResult,
   CropCareLog,
   CropCareLogInput,
   CropPestRisks,
+  DistrictForecast,
   CommunityComment,
   CommunityFeedScope,
   CommunityPost,
@@ -72,6 +76,7 @@ import type {
   SupportReport,
   SupportReportInput,
   User,
+  CropYieldInfo,
 } from './types';
 
 export const api = {
@@ -97,6 +102,7 @@ export const api = {
       apiRequest<Farm>(`/farms/${id}`, { method: 'PATCH', body: input }),
     remove: (id: string) => apiRequest<undefined>(`/farms/${id}`, { method: 'DELETE' }),
     risk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk`),
+    ndvi: (id: string) => apiRequest<FarmNdvi>(`/farms/${id}/ndvi`),
     weather: (id: string, params: { start?: string; end?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.start) search.set('start', params.start);
@@ -226,6 +232,14 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
   advisor: {
     ask: (input: AdvisorAskInput) =>
       apiRequest<AdvisorAskResult>('/advisor/ask', {
+        method: 'POST',
+        body: input,
+        timeoutMs: 60_000,
+      }),
+  },
+  assistant: {
+    diagnose: (input: DiagnoseInput) =>
+      apiRequest<DiagnoseResult>('/assistant/diagnose', {
         method: 'POST',
         body: input,
         timeoutMs: 60_000,
@@ -429,9 +443,32 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         { unwrap: false },
       ).then((res) => res.data),
   },
+  yield: {
+    crop: (key: string) =>
+      apiRequest<{ source: string; data: CropYieldInfo }>(
+        `/yield/${encodeURIComponent(key)}`,
+        { unwrap: false },
+      ).then((res) => res.data),
+  },
   pests: {
     byCrop: (crop: string) =>
       apiRequest<CropPestRisks>(`/pests?crop=${encodeURIComponent(crop)}`),
+  },
+  weather: {
+    forecast: (district: string) =>
+      apiRequest<{
+        source: string;
+        retrievedAt: string;
+        data: { district: string; districtBn: string; days: DistrictForecast['days'] };
+      }>(`/weather/forecast?district=${encodeURIComponent(district)}`, {
+        unwrap: false,
+      }).then((res) => ({
+        source: res.source,
+        retrievedAt: res.retrievedAt,
+        district: res.data.district,
+        districtBn: res.data.districtBn,
+        days: res.data.days,
+      })),
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),

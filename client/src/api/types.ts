@@ -425,6 +425,33 @@ export interface FarmWeather {
   lastValidDate: string | null;
 }
 
+export interface NdviObservation {
+  date: string;
+  ndvi: number;
+}
+
+/**
+ * MODIS NDVI series for a farm (GET /farms/:id/ndvi). `available: false`
+ * with a `reason` is an honest empty state — observations are never
+ * fabricated, and cloud gaps stay gaps in the series.
+ */
+export interface FarmNdvi {
+  farmId: string;
+  available: boolean;
+  reason: 'no_coordinates' | 'upstream_unavailable' | null;
+  locationSource: 'gps' | 'map' | 'district';
+  coordinates: { latitude: number; longitude: number } | null;
+  observations: NdviObservation[];
+  composites: number;
+  meanNdvi: number | null;
+  trend: number | null;
+  startDate: string | null;
+  endDate: string | null;
+  sourceName: string;
+  sourceUrl: string | null;
+  retrievedAt: string;
+}
+
 export interface FarmRiskLevel {
   level: RiskLevel;
   score: number | null;
@@ -1242,6 +1269,37 @@ export interface AdvisorAskInput {
   farmId?: string;
 }
 
+export interface DiagnoseInput {
+  /** Base64 data URL (jpeg/png/webp, decoded ≤ 2 MB). */
+  imageDataUrl: string;
+  /** Catalog key or Bangla/English crop name; optional. */
+  cropKey?: string;
+  language: SupportedLanguage;
+}
+
+export type DiagnosisLikelihood = 'high' | 'medium' | 'low';
+
+export interface DiagnosisCause {
+  nameBn: string;
+  nameEn: string;
+  likelihood: DiagnosisLikelihood;
+  signsBn: string;
+  signsEn: string;
+}
+
+export interface DiagnoseResult {
+  possibleCauses: DiagnosisCause[];
+  actionsBn: string[];
+  actionsEn: string[];
+  seeOfficer: boolean;
+  unclear: boolean;
+  unclearReasonBn: string | null;
+  unclearReasonEn: string | null;
+  cropKey: string | null;
+  constrainedToVerifiedList: boolean;
+  disclaimer: { en: string; bn: string };
+}
+
 export interface AdvisorAskResult {
   answer: string;
   language: SupportedLanguage;
@@ -1540,3 +1598,48 @@ export type CropMarketEstimate = MarketEstimate;
 export type CropMarketExportInfo = MarketCropDetail['exportInfo'];
 export type CropMarketDemand = MarketCropDetail['demandNow'];
 export type CropMarketInfo = MarketCropDetail;
+
+// 7-day weather forecast (Open-Meteo) — a labelled forecast of the coming
+// days for the district centroid, separate from NASA POWER observed data.
+// Null values mean the source provided no value; they are never filled in.
+export interface ForecastDay {
+  date: string;
+  precipMm: number | null;
+  precipProb: number | null;
+  tempMax: number | null;
+  tempMin: number | null;
+  windMax: number | null;
+}
+
+export interface DistrictForecast {
+  source: string;
+  retrievedAt: string;
+  district: string;
+  districtBn: string;
+  days: ForecastDay[];
+}
+
+// Yield estimator (plan 2): verified BBS average yield per acre.
+export interface CropYieldInfo {
+  cropKey: string;
+  available: boolean;
+  sourceYear: string;
+  bandPercent: number;
+  methodNote: string;
+  variants: Array<{
+    variantKey: string | null;
+    nameEn: string;
+    nameBn: string;
+    kgPerAcre: number;
+  }>;
+  formNote: { bn: string; en: string } | null;
+  incomePrice: {
+    low: number;
+    high: number;
+    currency: 'BDT';
+    unit: string;
+    priceDate: string;
+    marketLevel: string;
+    source: string;
+  } | null;
+}
