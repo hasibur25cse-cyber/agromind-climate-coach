@@ -1,4 +1,4 @@
-const CACHE = 'agromind-shell-v5';
+const CACHE = 'agromind-shell-v6';
 const SHELL = [
   '/',
   '/index.html',
@@ -92,5 +92,46 @@ self.addEventListener('fetch', (event) => {
             }),
         );
     }),
+  );
+});
+
+// --- Web Push -----------------------------------------------------------
+// Payloads come from the AgroMind server as JSON { title, body, url, tag }.
+// A malformed payload still shows a generic notification rather than
+// silently dropping it (browsers penalise push events with no visible
+// notification).
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = {};
+  }
+  const title = payload.title || 'AgroMind Climate Coach';
+  const options = {
+    body: payload.body || 'আপনার জন্য নতুন আপডেট আছে।',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: payload.tag || 'agromind',
+    data: { url: payload.url || '/app' },
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || '/app';
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((windowClients) => {
+        for (const client of windowClients) {
+          if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
+            client.navigate(target).catch(() => undefined);
+            return client.focus();
+          }
+        }
+        return self.clients.openWindow(target);
+      }),
   );
 });
