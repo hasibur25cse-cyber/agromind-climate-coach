@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { CropStageBadge } from '@/components/domain/CropStageBadge';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, CalendarClock, ClipboardList, Sprout } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
@@ -143,11 +144,7 @@ export function MyCropsSection({ farms }: { farms: Farm[] }) {
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{farm.name}</p>
                   </div>
-                  {entry.stage ? (
-                    <Badge variant="secondary" className="shrink-0">
-                      {t(`cropStage.${entry.stage}`)}
-                    </Badge>
-                  ) : null}
+                  {entry.stage ? <CropStageBadge stage={entry.stage} className="shrink-0" /> : null}
                 </div>
                 <dl className="mt-3 space-y-1.5 text-sm">
                   {entry.plantingDate ? (

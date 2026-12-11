@@ -47,6 +47,7 @@ import { ImpactTab } from './tabs/ImpactTab';
 import { RotationTab } from './tabs/RotationTab';
 import { FertilizerTab } from './tabs/FertilizerTab';
 import { FarmCropsSection } from './FarmCropsSection';
+import { FarmNdviCard } from './FarmNdviCard';
 
 const validTabs = ['risk', 'advice', 'backtest', 'impact', 'rotation', 'fertilizer'] as const;
 type FarmTab = (typeof validTabs)[number];
@@ -438,6 +439,7 @@ export default function FarmDetailPage() {
         </div>
       ) : null}
       <FarmCropsSection farm={farm} />
+      <FarmNdviCard farmId={farm.id} />
 
       <Tabs value={tab} onValueChange={onTabChange}>
         <TabsList aria-label={t('farm.tabsLabel')}>

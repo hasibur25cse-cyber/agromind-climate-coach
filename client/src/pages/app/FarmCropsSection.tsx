@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { CropStageBadge } from '@/components/domain/CropStageBadge';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Archive, CalendarDays, History, Pencil, Phone, Plus, Sprout, User } from 'lucide-react';
@@ -422,11 +423,7 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
                     </p>
                     <p className="truncate text-xs text-muted-foreground">{farm.name}</p>
                   </div>
-                  {entry.stage ? (
-                    <Badge variant="secondary" className="shrink-0">
-                      {t(`cropStage.${entry.stage}`)}
-                    </Badge>
-                  ) : null}
+                  {entry.stage ? <CropStageBadge stage={entry.stage} className="shrink-0" /> : null}
                   {display.legacy ? (
                     <Badge variant="secondary" className="shrink-0">
                       {t('farm.crops.legacyBadge')}

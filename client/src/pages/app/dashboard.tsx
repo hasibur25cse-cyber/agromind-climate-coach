@@ -32,6 +32,7 @@ import { daysSince, formatDate, formatDateTime, relativeTime } from '@/lib/utils
 import { getApiErrorMessage } from '@/lib/errors';
 import { MyCropsSection, TodayActivitiesSection } from './MyCropsSections';
 import { DashboardMarketCard } from './DashboardMarketCard';
+import { DashboardForecastCard } from './DashboardForecastCard';
 import { cn } from '@/lib/utils';
 
 function BmdWarningBanner() {
@@ -173,6 +174,10 @@ export default function DashboardPage() {
             );
           })}
         </div>
+        <DashboardForecastCard
+          className="mt-6"
+          initialDistrict={user?.district ?? 'Dhaka'}
+        />
         <DashboardMarketCard className="mt-6" />
       </>
     );
@@ -203,6 +208,10 @@ export default function DashboardPage() {
         }
       />
       <BmdWarningBanner />
+      <DashboardForecastCard
+        className="mt-6"
+        initialDistrict={selectedFarm?.district ?? user?.district ?? 'Dhaka'}
+      />
       <DashboardMarketCard className="mt-6" />
       <TodayActivitiesSection farms={farms} />
       <MyCropsSection farms={farms} />

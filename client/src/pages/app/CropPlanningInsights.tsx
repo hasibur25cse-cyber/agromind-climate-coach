@@ -4,7 +4,9 @@ import { Bug, CloudSun, Info, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { InlineSkeleton } from '@/components/common/States';
+import { PestImage, RiskPhoto } from '@/components/domain/ItemPhotos';
 import { useCropMarket, useCropPestRisks } from '@/api/hooks';
+import { YieldEstimator } from './YieldEstimator';
 import type { BilingualNote } from '@/api/types';
 
 /**
@@ -183,6 +185,8 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
         </section>
       ) : null}
 
+      <YieldEstimator cropKey={cropKey} />
+
       {!risksOpen ? (
         <Button type="button" variant="outline" size="sm" onClick={() => setRisksOpen(true)}>
           <Bug className="h-4 w-4" aria-hidden="true" />
@@ -206,12 +210,20 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
                 <h4 className="text-sm font-semibold">{t('planning.risks.pestsTitle')}</h4>
                 <ul className="mt-2 space-y-3">
                   {pests.pests.map((pest) => (
-                    <li key={pest.name}>
+                    <li key={pest.name} className="flex gap-3">
+                      <PestImage
+                        pestNameEn={pest.name}
+                        cropKey={cropKey}
+                        alt={pest.nameBn}
+                        className="h-14 w-14"
+                      />
+                      <div className="min-w-0">
                       <p className="text-sm font-medium">{bn ? pest.nameBn : pest.name}</p>
                       <p className="text-xs font-medium text-primary">
                         {t('planning.risks.attackWindow')}: {bn ? pest.windowBn : pest.window}
                       </p>
                       <p className="text-xs leading-5 text-muted-foreground">{bn ? pest.noteBn : pest.note}</p>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -223,9 +235,16 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
                 </h4>
                 <ul className="mt-2 space-y-2">
                   {pests.weatherRisks.map((risk) => (
-                    <li key={risk.type} className="text-xs leading-5">
-                      <span className="font-semibold">{t(`riskType.${risk.type}`)}: </span>
-                      <span className="text-muted-foreground">{bn ? risk.noteBn : risk.note}</span>
+                    <li key={risk.type} className="flex items-start gap-3 text-xs leading-5">
+                      <RiskPhoto
+                        type={risk.type}
+                        alt={t(`riskType.${risk.type}`)}
+                        className="h-11 w-14 shrink-0 rounded-lg"
+                      />
+                      <span>
+                        <span className="font-semibold">{t(`riskType.${risk.type}`)}: </span>
+                        <span className="text-muted-foreground">{bn ? risk.noteBn : risk.note}</span>
+                      </span>
                     </li>
                   ))}
                 </ul>

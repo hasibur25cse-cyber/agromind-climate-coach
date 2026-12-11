@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bot, Send, Sprout, TriangleAlert } from 'lucide-react';
+import { Bot, Bug, CalendarCheck, CloudSun, FlaskConical, Send, Sprout, TriangleAlert } from 'lucide-react';
+import { QuickActionTiles, type QuickActionTileItem } from '@/components/domain/QuickActionTiles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input, Select } from '@/components/ui/input';
@@ -20,6 +21,7 @@ import {
   summarizeRisks,
 } from '@/lib/assistant';
 import { displayCrops } from '@/lib/crops';
+import { DiagnoseCard } from './DiagnoseCard';
 import { cn } from '@/lib/utils';
 
 interface ChatMessage {
@@ -207,17 +209,22 @@ export default function AssistantPage() {
     return <ErrorState error={farmsQuery.error} title={t('assistant.title')} onRetry={() => farmsQuery.refetch()} />;
   }
 
-  const quickActions: { key: QuickAction; label: string }[] = [
-    { key: 'cropAdvice', label: t('assistant.actions.cropAdvice') },
-    { key: 'fertilizer', label: t('assistant.actions.fertilizer') },
-    { key: 'disease', label: t('assistant.actions.disease') },
-    { key: 'weatherRisk', label: t('assistant.actions.weatherRisk') },
-    { key: 'careSchedule', label: t('assistant.actions.careSchedule') },
+  const quickActions: QuickActionTileItem<QuickAction>[] = [
+    { key: 'cropAdvice', label: t('assistant.actions.cropAdvice'), icon: Sprout, tone: 'leaf' },
+    { key: 'fertilizer', label: t('assistant.actions.fertilizer'), icon: FlaskConical, tone: 'mustard' },
+    { key: 'disease', label: t('assistant.actions.disease'), icon: Bug, tone: 'terracotta' },
+    { key: 'weatherRisk', label: t('assistant.actions.weatherRisk'), icon: CloudSun, tone: 'teal' },
+    { key: 'careSchedule', label: t('assistant.actions.careSchedule'), icon: CalendarCheck, tone: 'brown' },
   ];
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 [&>*:first-child]:mb-2">
       <PageHeader icon={Bot} title={t('assistant.title')} description={t('assistant.subtitle')} />
+
+      <DiagnoseCard
+        cropOptions={crops.map((crop) => crop.entry.name)}
+        officerLink={selectedFarm ? `/app/farms/${selectedFarm.id}` : '/app/help'}
+      />
 
       {farms.length === 0 ? (
         <Card>
@@ -267,19 +274,11 @@ export default function AssistantPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            {quickActions.map((action) => (
-              <Button
-                key={action.key}
-                variant="outline"
-                size="sm"
-                disabled={busyAction !== null}
-                onClick={() => runQuickAction(action.key)}
-              >
-                {action.label}
-              </Button>
-            ))}
-          </div>
+          <QuickActionTiles
+            actions={quickActions}
+            disabled={busyAction !== null}
+            onSelect={(key) => void runQuickAction(key)}
+          />
 
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">

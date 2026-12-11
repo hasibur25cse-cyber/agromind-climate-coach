@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { AccentDot } from '@/components/common/AccentTile';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -547,13 +548,16 @@ export default function CommunityPage() {
 
       <Tabs value={view} onValueChange={(value) => setView(value as CommunityFeedScope)}>
         <TabsList aria-label={t('community.tabs.label')} className="mb-5 flex w-full">
-          <TabsTrigger value="all" className="flex-1">
+          <TabsTrigger value="all" className="min-h-11 flex-1 gap-2">
+            <AccentDot tone="leaf" />
             {t('community.tabs.all')}
           </TabsTrigger>
-          <TabsTrigger value="region" className="flex-1">
+          <TabsTrigger value="region" className="min-h-11 flex-1 gap-2">
+            <AccentDot tone="mustard" />
             {t('community.tabs.region')}
           </TabsTrigger>
-          <TabsTrigger value="advice" className="flex-1">
+          <TabsTrigger value="advice" className="min-h-11 flex-1 gap-2">
+            <AccentDot tone="teal" />
             {t('community.tabs.advice')}
           </TabsTrigger>
         </TabsList>

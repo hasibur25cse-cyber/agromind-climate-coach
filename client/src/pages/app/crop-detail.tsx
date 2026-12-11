@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { CropStageBadge } from '@/components/domain/CropStageBadge';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -170,8 +171,8 @@ export default function CropDetailPage() {
             </span>
             <span>
               <span className="block text-xs text-muted-foreground">{t('farm.crops.stage')}</span>
-              <span className="block text-sm font-bold">
-                {entry.stage ? t(`cropStage.${entry.stage}`) : t('common.notAvailable')}
+              <span className="mt-1 block">
+                <CropStageBadge stage={entry.stage} />
               </span>
             </span>
           </CardContent>
