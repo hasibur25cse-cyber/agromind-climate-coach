@@ -14,6 +14,7 @@ import { AppError } from '../middleware/AppError.js';
 import { CropStage } from '@agromind/shared';
 import { validateObjectId } from '../middleware/validateObjectId.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
+import { getNdviSummary } from '../services/modisNdvi.js';
 
 const router = Router();
 
@@ -87,6 +88,41 @@ const paginationQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
   district: z.string().optional(),
 });
+
+type FarmReadAccessFarm = {
+  owner: { toString(): string };
+  district: string;
+  assignedOfficer?: { toString(): string } | null;
+};
+
+/**
+ * Read-access rule shared by GET /api/farms/:id and GET /api/farms/:id/ndvi:
+ * the owner and admins may read any farm; officers may read farms in their
+ * own district or assigned to them; everyone else is forbidden.
+ */
+function assertFarmReadAccess(farm: FarmReadAccessFarm, user: NonNullable<Request['user']>): void {
+  const isOwner = farm.owner.toString() === user.id;
+  const isAdmin = user.role === 'admin';
+  const isOfficer = user.role === 'officer';
+
+  if (!isOwner && !isAdmin && !isOfficer) {
+    throw new AppError('Access forbidden to this farm', 403, 'FORBIDDEN');
+  }
+
+  // Additional officer access control: officers may only access farms
+  // in their own district or where assignedOfficer equals them
+  if (isOfficer && user.district) {
+    const farmInOwnDistrict = districtsMatch(farm.district, user.district);
+    const farmAssignedToOfficer = farm.assignedOfficer?.toString() === user.id;
+    if (!farmInOwnDistrict && !farmAssignedToOfficer) {
+      throw new AppError('Access forbidden to this farm. Officers may only access farms in their own district or where assigned.', 403, 'FORBIDDEN');
+    }
+  }
+
+  if (isOfficer && !user.district && farm.assignedOfficer?.toString() !== user.id) {
+    throw new AppError('Access forbidden to this farm. Officers must have a district assigned or be the assigned officer.', 403, 'FORBIDDEN');
+  }
+}
 
 // GET /api/farms
 router.get(
@@ -196,32 +232,92 @@ router.get(
         throw new AppError('Farm not found', 404, 'NOT_FOUND');
       }
 
-      // Check access permission
-      const isOwner = farm.owner.toString() === req.user!.id;
-      const isAdmin = req.user!.role === 'admin';
-      const isOfficer = req.user!.role === 'officer';
-
-      if (!isOwner && !isAdmin && !isOfficer) {
-        throw new AppError('Access forbidden to this farm', 403, 'FORBIDDEN');
-      }
-
-      // Additional officer access control: officers may only access farms
-      // in their own district or where assignedOfficer equals them
-      if (isOfficer && req.user!.district) {
-        const farmInOwnDistrict = districtsMatch(farm.district, req.user!.district);
-        const farmAssignedToOfficer = farm.assignedOfficer?.toString() === req.user!.id;
-        if (!farmInOwnDistrict && !farmAssignedToOfficer) {
-          throw new AppError('Access forbidden to this farm. Officers may only access farms in their own district or where assigned.', 403, 'FORBIDDEN');
-        }
-      }
-
-      if (isOfficer && !req.user!.district && farm.assignedOfficer?.toString() !== req.user!.id) {
-        throw new AppError('Access forbidden to this farm. Officers must have a district assigned or be the assigned officer.', 403, 'FORBIDDEN');
-      }
+      assertFarmReadAccess(farm, req.user!);
 
       res.status(200).json({
         success: true,
         data: farm.toJSON(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// GET /api/farms/:id/ndvi — MODIS NDVI observation series for the farm's
+// coordinates (last 12 months of 16-day composites). Missing/invalid
+// coordinates and upstream MODIS failure both return an honest
+// `available: false` payload; NDVI points are never fabricated.
+router.get(
+  '/:id/ndvi',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.id);
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+
+      assertFarmReadAccess(farm, req.user!);
+
+      const coordinates = farm.location?.coordinates;
+      const longitude = Array.isArray(coordinates) ? coordinates[0] : undefined;
+      const latitude = Array.isArray(coordinates) ? coordinates[1] : undefined;
+      const hasCoordinates =
+        typeof latitude === 'number' &&
+        typeof longitude === 'number' &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        !(latitude === 0 && longitude === 0);
+
+      const base = {
+        farmId: farm.id,
+        locationSource: farm.locationSource ?? 'district',
+        sourceName: 'MODIS MOD13Q1 NDVI (ORNL DAAC)',
+      };
+
+      if (!hasCoordinates) {
+        res.status(200).json({
+          success: true,
+          data: {
+            ...base,
+            available: false,
+            reason: 'no_coordinates',
+            coordinates: null,
+            observations: [],
+            composites: 0,
+            meanNdvi: null,
+            trend: null,
+            startDate: null,
+            endDate: null,
+            sourceUrl: null,
+            retrievedAt: new Date().toISOString(),
+          },
+        });
+        return;
+      }
+
+      const summary = await getNdviSummary(latitude, longitude, { years: 1 });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          ...base,
+          available: summary.available,
+          reason: summary.available ? null : 'upstream_unavailable',
+          coordinates: { latitude, longitude },
+          observations: summary.observations ?? [],
+          composites: summary.composites,
+          meanNdvi: summary.meanNdvi,
+          trend: summary.trend,
+          startDate: summary.startDate ?? null,
+          endDate: summary.endDate ?? null,
+          sourceName: summary.sourceName,
+          sourceUrl: summary.sourceUrl,
+          retrievedAt: summary.retrievedAt.toISOString(),
+        },
       });
     } catch (error) {
       next(error);
