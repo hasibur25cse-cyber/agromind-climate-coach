@@ -16,6 +16,7 @@ import {
   TrendingUp,
   Droplets,
   Ruler,
+  FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -48,6 +49,8 @@ import { RotationTab } from './tabs/RotationTab';
 import { FertilizerTab } from './tabs/FertilizerTab';
 import { FarmCropsSection } from './FarmCropsSection';
 import { FarmNdviCard } from './FarmNdviCard';
+import { FarmLedgerCard } from './FarmLedgerCard';
+import { useAuth } from '@/providers/AuthProvider';
 
 const validTabs = ['risk', 'advice', 'backtest', 'impact', 'rotation', 'fertilizer'] as const;
 type FarmTab = (typeof validTabs)[number];
@@ -166,6 +169,7 @@ export default function FarmDetailPage() {
   const [soilTestOpen, setSoilTestOpen] = useState(false);
   const [gpsUpdating, setGpsUpdating] = useState(false);
 
+  const { user } = useAuth();
   const farmQuery = useFarm(farmId);
   const deleteFarm = useDeleteFarm();
   const updateFarm = useUpdateFarm(farmId ?? '');
@@ -294,6 +298,12 @@ export default function FarmDetailPage() {
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/app/farms/${farm.id}/report`}>
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('report.open')}
+              </Link>
+            </Button>
             <Button variant="outline" size="sm" onClick={() => setSoilTestOpen(true)}>
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
               {t('farm.editFarm')}
@@ -440,6 +450,7 @@ export default function FarmDetailPage() {
       ) : null}
       <FarmCropsSection farm={farm} />
       <FarmNdviCard farmId={farm.id} />
+      <FarmLedgerCard farmId={farm.id} canWrite={Boolean(user && user.id === farm.owner)} />
 
       <Tabs value={tab} onValueChange={onTabChange}>
         <TabsList aria-label={t('farm.tabsLabel')}>

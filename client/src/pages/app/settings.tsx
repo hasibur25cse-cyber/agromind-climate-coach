@@ -32,6 +32,7 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/common/States';
+import { PushToggle } from './PushToggle';
 import { LanguageSwitcher, ThemeToggle } from '@/components/layout/Controls';
 import { api } from '@/api/endpoints';
 import { useAuth } from '@/providers/AuthProvider';
@@ -222,6 +223,7 @@ export default function SettingsPage() {
                   </div>
                 ))}
               </div>
+              <PushToggle />
               <Alert variant="info" title={t('settings.localOnly')}>
                 {t('settings.notificationsPending')}
               </Alert>

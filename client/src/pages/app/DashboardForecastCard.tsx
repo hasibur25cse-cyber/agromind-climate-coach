@@ -5,6 +5,7 @@ import { Alert } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useDistricts, useWeatherForecast } from '@/api/hooks';
 import type { ForecastDay } from '@/api/types';
+import { fetchOpenMeteoForecast } from '@/lib/forecastFallback';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 
 /**
@@ -15,7 +16,9 @@ import { cn, formatDate, formatNumber } from '@/lib/utils';
  *   forecast with its source — never presented as observed weather and
  *   never mixed with the NASA POWER historical pipeline;
  * - a value the source does not provide renders as "—", never filled in;
- * - any load failure hides the card silently so the dashboard never
+ * - if the server request fails (Open-Meteo blocks some datacenter IPs),
+ *   the same forecast is fetched directly from the browser as a fallback;
+ * - if that also fails, the card hides silently so the dashboard never
  *   breaks because the forecast service did.
  *
  * The heavy-rain action hint follows the FRG-consistent guidance already
@@ -123,7 +126,38 @@ export function DashboardForecastCard({
   const districtsQuery = useDistricts();
   const query = useWeatherForecast(district);
 
-  if (query.isPending) {
+  // Browser fallback: only when the server forecast request has failed.
+  // Uses the district centroid already present in the districts API.
+  const centroid = districtsQuery.data?.districts.find(
+    (option) => option.district === district,
+  )?.coordinates;
+  const [fallback, setFallback] = useState<{
+    district: string;
+    days: ForecastDay[] | null;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!query.error || !centroid) return;
+    let cancelled = false;
+    fetchOpenMeteoForecast(centroid.latitude, centroid.longitude)
+      .then((days) => {
+        if (!cancelled) setFallback({ district, days });
+      })
+      .catch(() => {
+        if (!cancelled) setFallback({ district, days: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // centroid identity changes with districts data; its values are stable.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.error, district, centroid?.latitude, centroid?.longitude]);
+
+  const fallbackDays =
+    query.error && fallback?.district === district ? fallback.days : undefined;
+  const fallbackPending = Boolean(query.error && centroid && fallbackDays === undefined);
+
+  if (query.isPending || fallbackPending) {
     return (
       <Card className={className} aria-busy="true">
         <CardHeader>
@@ -142,10 +176,10 @@ export function DashboardForecastCard({
     );
   }
 
-  // Silent hide on any failure — the dashboard must never break over this card.
-  if (query.error || !query.data || query.data.days.length === 0) return null;
-
-  const { days } = query.data;
+  // Silent hide when server AND browser fallback both fail (or no centroid
+  // is known) — the dashboard must never break over this card.
+  const days = query.data?.days ?? fallbackDays ?? [];
+  if (days.length === 0) return null;
   const maxPrecip = Math.max(10, ...days.map((day) => day.precipMm ?? 0));
   const heavyRainSoon = days
     .slice(0, 2)
