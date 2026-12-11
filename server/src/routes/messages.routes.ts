@@ -9,6 +9,7 @@ import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
 import { getAccessibleFarm } from '../services/farmAccess.js';
 import { districtsMatch } from '../services/districtScope.js';
+import { notifyOfficerMessage } from '../services/push.js';
 
 const router = Router();
 
@@ -126,6 +127,17 @@ router.post(
         senderRole: role,
         body: (req.body as z.infer<typeof messageBodySchema>).body,
       });
+
+      // Push-notify the farmer about the officer's reply. Fire-and-forget:
+      // delivery (or push being unconfigured) must never fail the message.
+      if (role === 'officer') {
+        void notifyOfficerMessage({
+          farmerId: farm.owner.toString(),
+          farmId: farm._id.toString(),
+          officerName: req.user!.name,
+          preview: message.body,
+        }).catch(() => undefined);
+      }
 
       res.status(201).json({ success: true, data: message.toJSON() });
     } catch (error) {

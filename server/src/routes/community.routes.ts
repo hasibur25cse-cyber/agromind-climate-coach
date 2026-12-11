@@ -10,6 +10,7 @@ import { validate } from '../middleware/validate.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
+import { notifyOfficerAdvice } from '../services/push.js';
 
 const router = Router();
 
@@ -266,6 +267,17 @@ router.post(
         incentiveStatus,
       });
       await post.populate('author', AUTHOR_SELECT);
+
+      // Push-notify the district's farmers about new officer advice.
+      // Fire-and-forget: delivery must never fail the post itself.
+      if (input.section === 'officer-advice') {
+        void notifyOfficerAdvice({
+          district: district ?? authorDistrict,
+          authorId: user.id,
+          officerName: user.name,
+          preview: input.text ?? '',
+        }).catch(() => undefined);
+      }
 
       res.status(201).json({ success: true, data: serializePost(post, 0) });
     } catch (error) {
