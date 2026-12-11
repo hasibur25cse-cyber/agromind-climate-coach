@@ -303,7 +303,7 @@
       "dataNotice": "We use no fabricated results, sample farmers or invented testimonials.",
       "rights": "All rights reserved.",
       "madeFor": "Made for the fields of Bangladesh",
-      "photoCredit": "Photos: Samdani.srabon and Frameofashik, Wikimedia Commons (CC BY-SA 4.0)"
+      "photoCredit": "Photos: Samdani.srabon, Frameofashik, Md.Farhan Nabil, Badal Chandra Sarker, Abdul Momin, Balaram Mahalder, Hopeoflight, Opu2023, G. Hameed, Robert Steam, Tomas Castelazo, Donald Groth, Howard F. Schwartz, Michael Knapp, portioid, Flex, Scot Nelson, USDA — Wikimedia Commons (CC BY / CC BY-SA / public domain)"
     }
   },
   "aboutAi": {
@@ -1704,6 +1704,24 @@
     "body": "MODIS NDVI is a 250 m pixel average, not a field-level measurement. It can show vegetation vigour but cannot measure yield, soil nitrogen, or the colour of a single leaf.",
     "groundTruth": "Use the LCC card and a soil test for ground-level decisions; satellite data cannot replace them."
   },
+  "ndvi": {
+    "title": "Your farm's greenness from satellite",
+    "subtitle": "How green the vegetation around your farm has been over the last 12 months — MODIS satellite NDVI",
+    "latestLabel": "Latest greenness",
+    "bandLow": "Low greenness",
+    "bandMedium": "Moderate greenness",
+    "bandGood": "Good greenness",
+    "bandExplain": "NDVI runs from 0 to 1. Near 0 means bare soil or water, below 0.35 is low greenness, 0.35–0.55 is moderate, and above 0.55 is dense green vegetation.",
+    "chartLabel": "Graph of the farm's NDVI greenness",
+    "seriesName": "Greenness (NDVI)",
+    "compositeNote": "One satellite measurement every 16 days. If clouds block a measurement, the graph keeps a gap — gaps are never filled in.",
+    "districtNote": "This farm's location is the district centre point, so this is a district-area average. Updating the location with GPS brings the measurement closer to your farm.",
+    "emptyTitle": "No satellite measurement available",
+    "emptyNoCoordinates": "This farm has no location coordinates, so satellite measurements cannot be fetched. Update the location with GPS and check again.",
+    "emptyUpstream": "Measurements could not be fetched from the satellite data server right now. Please try again later.",
+    "errorTitle": "Greenness data could not be loaded",
+    "retrievedAt": "Retrieved"
+  },
   "summary": {
     "risk": {
       "low": "Risk is low today — irrigate with confidence",
@@ -1804,7 +1822,33 @@
     "noSchedule": "No upcoming care tasks are saved for your crops yet.",
     "today": "today",
     "inDays": "in {{count}} days",
-    "overdueDays": "{{count}} days overdue"
+    "overdueDays": "{{count}} days overdue",
+    "diagnose": {
+      "title": "Disease identification from a photo",
+      "subtitle": "Send a clear photo of the affected leaf or plant — we will suggest the likely disease or pest and what to do.",
+      "choosePhoto": "Choose a photo",
+      "photoHint": "Take or pick a photo (maximum 2 MB).",
+      "removePhoto": "Remove photo",
+      "cropLabel": "Crop (if known)",
+      "cropUnknown": "Not sure / other crop",
+      "submit": "Analyse photo",
+      "analyzing": "Analysing the photo…",
+      "tooLarge": "The photo is larger than 2 MB. Please send a smaller one.",
+      "invalidType": "Only JPG, PNG or WebP photos are accepted.",
+      "failed": "Photo analysis is unavailable right now. Please try again later.",
+      "possibleCauses": "Possible causes",
+      "likelihood": {
+        "high": "High likelihood",
+        "medium": "Medium likelihood",
+        "low": "Low likelihood"
+      },
+      "actions": "What to do now",
+      "unclearTitle": "Cannot tell clearly from this photo",
+      "unclearBody": "Take a clear photo close to the affected leaf in daylight and send it again.",
+      "seeOfficer": "It would be best to show the plant to your local agriculture officer.",
+      "contactOfficer": "Contact the officer",
+      "disclaimer": "This is an estimate — show the plant to an agriculture officer to be sure."
+    }
   },
   "help": {
     "title": "Help",
@@ -1961,6 +2005,20 @@
     "careEmpty": "No care entries yet. Log fertilizer, irrigation or observations here as you do them.",
     "careLoadError": "Could not load the care history."
   },
+  "yield": {
+    "title": "Estimated yield",
+    "landAmount": "Land amount",
+    "unitDecimal": "Decimal (শতাংশ)",
+    "unitBigha": "Bigha",
+    "unitAcre": "Acre",
+    "variant": "Season",
+    "resultMaund": "Estimated yield: {{low}}–{{high}} maund",
+    "resultTon": "({{low}}–{{high}} tonnes)",
+    "income": "Possible income at board price: ৳{{low}}–৳{{high}}",
+    "incomePriceNote": "Price: government board, {{date}} (৳{{low}}–৳{{high}} per kg) — the selling price may differ.",
+    "source": "Source: BBS Yearbook of Agricultural Statistics 2025 — national average yield, {{year}}. Actual yield varies with variety, soil, weather and care.",
+    "disclaimer": "This is an indicative estimate — not a real forecast."
+  },
   "planning": {
     "market": {
       "title": "Market outlook",
@@ -2055,5 +2113,17 @@
       "markArranged": "Incentive arranged",
       "updateError": "Could not update the incentive status."
     }
-  }
+  },
+  "forecast": {
+    "title": "Weather for the next 7 days",
+    "subtitle": "Forecast — for planning, not a certainty",
+    "loading": "Loading the weather forecast…",
+    "district": "District",
+    "today": "Today",
+    "rainMm": "{{value}} mm",
+    "rainChance": "{{value}}% chance of rain",
+    "heavyRainHint": "Heavy rain is forecast within the next two days. Delay fertilizer and spraying — decide after seeing the field once the rain passes.",
+    "source": "Source: Open-Meteo forecast · district centre"
+  },
+  "seasonMonths": { "kharif1": "Mar–Jun", "kharif2": "Jul–Oct", "rabi": "Nov–Feb" }
 }
