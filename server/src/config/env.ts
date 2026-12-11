@@ -35,6 +35,10 @@ const envSchema = z.object({
   NASA_POWER_BASE_URL: z.string().url().default('https://power.larc.nasa.gov/api'),
   ADMIN_EMAIL: z.string().email().optional(),
   ADMIN_PASSWORD: z.string().min(8).optional(),
+  // The one account that is always super admin: registering or logging in
+  // with this email grants the admin role. Set on the server (e.g. Render
+  // environment), never in code.
+  SUPER_ADMIN_EMAIL: z.string().email().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
