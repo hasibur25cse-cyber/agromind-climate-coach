@@ -16,6 +16,7 @@ import { healthRoutes } from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { farmRoutes } from './routes/farm.routes.js';
 import { cropCareRoutes } from './routes/cropCare.routes.js';
+import { ledgerRoutes } from './routes/ledger.routes.js';
 import { riskRoutes } from './routes/risk.routes.js';
 import { adviceRoutes } from './routes/advice.routes.js';
 import { backtestRoutes } from './routes/backtest.routes.js';
@@ -36,6 +37,7 @@ import { yieldRoutes } from './routes/yield.routes.js';
 import { pestRoutes } from './routes/pest.routes.js';
 import { communityRoutes } from './routes/community.routes.js';
 import { weatherRoutes } from './routes/weather.routes.js';
+import { pushRoutes } from './routes/push.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -145,6 +147,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/farms', farmRoutes);
   app.use('/api/farms', cropCareRoutes);
+  app.use('/api/farms', ledgerRoutes);
   app.use('/api/farms', riskRoutes);
 app.use('/api/farms', backtestRoutes);
   app.use('/api/farms', rotationRoutes);
@@ -165,6 +168,7 @@ app.use('/api/farms', noteRoutes);
   app.use('/api/pests', pestRoutes);
   app.use('/api/community', communityRoutes);
   app.use('/api/weather', weatherRoutes);
+  app.use('/api/push', pushRoutes);
 
   // In production, serve the built SPA from the same origin. Development keeps
   // the Vite dev server and proxy in charge of the client.
