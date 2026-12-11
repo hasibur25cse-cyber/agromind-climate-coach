@@ -106,7 +106,10 @@ export default function RegisterPage() {
         await changeAppLanguage(values.language);
       }
       toast({ description: t('auth.registerSuccess'), variant: 'success' });
-      navigate(payload.user.role === 'officer' ? '/officer' : '/app', { replace: true });
+      navigate(
+        payload.user.role === 'admin' ? '/admin' : payload.user.role === 'officer' ? '/officer' : '/app',
+        { replace: true },
+      );
     } catch (error) {
       form.setError('root.server', { message: getApiErrorMessage(error, t) });
     }
