@@ -39,6 +39,14 @@ const envSchema = z.object({
   // with this email grants the admin role. Set on the server (e.g. Render
   // environment), never in code.
   SUPER_ADMIN_EMAIL: z.string().email().optional(),
+  // Web Push (VAPID) keys — optional. Until both keys are set on the server
+  // (e.g. Render environment), push notifications stay honestly disabled:
+  // subscriptions are stored but nothing is sent. Generate a key pair with:
+  //   npx web-push generate-vapid-keys
+  // VAPID_SUBJECT is a contact URI for the push service (mailto: or https:).
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
