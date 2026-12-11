@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardForecastCard } from '@/pages/app/DashboardForecastCard';
 import { changeAppLanguage } from '@/i18n';
 import type { DistrictForecast } from '@/api/types';
@@ -102,10 +102,51 @@ describe('DashboardForecastCard (আগামী ৭ দিনের আবহ�
     expect(screen.getByText('Loading the weather forecast…')).toBeInTheDocument();
   });
 
-  it('hides silently when the forecast fails to load', () => {
+  it('falls back to fetching Open-Meteo directly when the server request fails', async () => {
     mockState.forecast = { data: undefined, isPending: false, error: new Error('502') };
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        daily: {
+          time: FORECAST.days.map((day) => day.date),
+          precipitation_sum: FORECAST.days.map((day) => day.precipMm),
+          precipitation_probability_max: FORECAST.days.map((day) => day.precipProb),
+          temperature_2m_max: FORECAST.days.map((day) => day.tempMax),
+          temperature_2m_min: FORECAST.days.map((day) => day.tempMin),
+          wind_speed_10m_max: FORECAST.days.map((day) => day.windMax),
+        },
+      }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<DashboardForecastCard initialDistrict="Dhaka" />);
+
+    // '18.4 mm' only exists in the loaded card (the skeleton shares the title).
+    expect(await screen.findByText('18.4 mm')).toBeInTheDocument();
+    expect(screen.getByText('Weather for the next 7 days')).toBeInTheDocument();
+    // Same source label — the fallback is the same Open-Meteo forecast.
+    expect(screen.getByText(/Source: Open-Meteo forecast/)).toBeInTheDocument();
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain('api.open-meteo.com');
+    expect(url).toContain('latitude=23.81');
+    expect(url).toContain('longitude=90.41');
+  });
+
+  it('hides silently when server and browser fallback both fail', async () => {
+    mockState.forecast = { data: undefined, isPending: false, error: new Error('502') };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new Error('network down');
+      }),
+    );
     const { container } = render(<DashboardForecastCard initialDistrict="Dhaka" />);
+    await waitFor(() => expect(container.firstChild).toBeNull());
     expect(screen.queryByText('Weather for the next 7 days')).toBeNull();
-    expect(container.firstChild).toBeNull();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 });
