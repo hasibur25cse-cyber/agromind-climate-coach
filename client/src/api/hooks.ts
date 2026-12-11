@@ -44,6 +44,8 @@ import type {
   CropCareLog,
   CropCareLogInput,
   CropMarketInfo,
+  FarmLedger,
+  LedgerEntryInput,
   CropPestRisks,
   FertilizerCompatibilityInput,
   FertilizerDoseResponse,
@@ -99,6 +101,7 @@ export const queryKeys = {
   areaRisk: (district?: string, upazila?: string) => ['officer', 'area-risk', district ?? '', upazila ?? ''] as const,
   farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
   careLog: (farmId: string, cropId: string) => ['care-log', farmId, cropId] as const,
+  ledger: (farmId: string) => ['ledger', farmId] as const,
   officerFarmSummary: (farmId: string) => ['officer', 'farm-summary', farmId] as const,
   knowledge: ['admin', 'knowledge'] as const,
   users: (page = 1, role?: string) => ['admin', 'users', page, role ?? 'all'] as const,
@@ -811,6 +814,35 @@ export function useDeleteCropCareLog(farmId: string, cropId: string) {
     mutationFn: (logId: string) => api.farms.deleteCareLog(farmId, cropId, logId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.careLog(farmId, cropId) });
+    },
+  });
+}
+
+export function useFarmLedger(farmId: string | undefined, enabled = true) {
+  return useQuery<FarmLedger>({
+    queryKey: queryKeys.ledger(farmId ?? ''),
+    queryFn: () => api.farms.ledger(farmId!),
+    enabled: Boolean(farmId && enabled),
+    ...queryDefaults,
+  });
+}
+
+export function useAddLedgerEntry(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: LedgerEntryInput) => api.farms.addLedgerEntry(farmId, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.ledger(farmId) });
+    },
+  });
+}
+
+export function useDeleteLedgerEntry(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (entryId: string) => api.farms.deleteLedgerEntry(farmId, entryId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.ledger(farmId) });
     },
   });
 }

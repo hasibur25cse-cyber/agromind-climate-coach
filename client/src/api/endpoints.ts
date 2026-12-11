@@ -46,6 +46,9 @@ import type {
   CropCareLogInput,
   CropPestRisks,
   DistrictForecast,
+  FarmLedger,
+  LedgerEntry,
+  LedgerEntryInput,
   CommunityComment,
   CommunityFeedScope,
   CommunityPost,
@@ -77,6 +80,8 @@ import type {
   SupportReportInput,
   User,
   CropYieldInfo,
+  PushPublicKey,
+  PushTestResult,
 } from './types';
 
 export const api = {
@@ -201,6 +206,11 @@ addCareLog: (farmId: string, cropId: string, input: CropCareLogInput) =>
     apiRequest<CropCareLog>(`/farms/${farmId}/crops/${cropId}/care-log`, { method: 'POST', body: input }),
 deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     apiRequest<undefined>(`/farms/${farmId}/crops/${cropId}/care-log/${logId}`, { method: 'DELETE' }),
+    ledger: (farmId: string) => apiRequest<FarmLedger>(`/farms/${farmId}/ledger`),
+    addLedgerEntry: (farmId: string, input: LedgerEntryInput) =>
+      apiRequest<LedgerEntry>(`/farms/${farmId}/ledger`, { method: 'POST', body: input }),
+    deleteLedgerEntry: (farmId: string, entryId: string) =>
+      apiRequest<undefined>(`/farms/${farmId}/ledger/${entryId}`, { method: 'DELETE' }),
   },
     support: {
     report: (input: SupportReportInput) =>
@@ -469,6 +479,20 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         districtBn: res.data.districtBn,
         days: res.data.days,
       })),
+  },
+  push: {
+    publicKey: () => apiRequest<PushPublicKey>('/push/public-key'),
+    subscribe: (subscription: { endpoint: string; keys: { p256dh: string; auth: string } }) =>
+      apiRequest<{ subscribed: boolean }>('/push/subscribe', {
+        method: 'POST',
+        body: subscription,
+      }),
+    unsubscribe: (endpoint: string) =>
+      apiRequest<{ unsubscribed: boolean }>('/push/subscribe', {
+        method: 'DELETE',
+        body: { endpoint },
+      }),
+    test: () => apiRequest<PushTestResult>('/push/test', { method: 'POST' }),
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),

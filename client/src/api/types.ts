@@ -1421,6 +1421,56 @@ export interface CropCareLogInput {
   note?: string;
 }
 
+/** Farm expense–income ledger (খরচ-আয় হিসাব) — farmer-entered amounts only. */
+export type LedgerEntryType = 'expense' | 'income';
+export type LedgerExpenseCategory =
+  | 'seed'
+  | 'fertilizer'
+  | 'pesticide'
+  | 'labour'
+  | 'irrigation'
+  | 'transport'
+  | 'other';
+export type LedgerIncomeCategory = 'sale' | 'other';
+export type LedgerCategory = LedgerExpenseCategory | LedgerIncomeCategory;
+
+export interface LedgerEntry {
+  id: string;
+  farm: string;
+  cropKey?: string;
+  type: LedgerEntryType;
+  category: LedgerCategory;
+  amountTk: number;
+  date: string;
+  note?: string;
+  createdBy: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface LedgerSummary {
+  totalExpense: number;
+  totalIncome: number;
+  net: number;
+  expenseByCategory: Partial<Record<LedgerExpenseCategory, number>>;
+  incomeByCategory: Partial<Record<LedgerIncomeCategory, number>>;
+  entryCount: number;
+}
+
+export interface FarmLedger {
+  entries: LedgerEntry[];
+  summary: LedgerSummary;
+}
+
+export interface LedgerEntryInput {
+  type: LedgerEntryType;
+  category: LedgerCategory;
+  amountTk: number;
+  date?: string;
+  cropKey?: string;
+  note?: string;
+}
+
 export type FarmCropInput = FarmCropEntry;
 
 export interface OfficerFarmSummary {
@@ -1642,4 +1692,17 @@ export interface CropYieldInfo {
     marketLevel: string;
     source: string;
   } | null;
+}
+
+// Web Push notifications. configured:false until VAPID keys are set on the
+// server — the settings toggle then shows an honest unavailable state.
+export interface PushPublicKey {
+  configured: boolean;
+  publicKey?: string;
+}
+
+export interface PushTestResult {
+  configured: boolean;
+  subscriptions: number;
+  sent: number;
 }
