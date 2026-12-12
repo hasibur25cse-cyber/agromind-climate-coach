@@ -1,0 +1,59 @@
+---
+description: AgroMind Climate Coach project rules — data honesty, i18n parity, additive env-gated change, verify-then-push
+globs: ["client/**", "server/**", "shared/**", "docs/**", "specs/**"]
+alwaysApply: true
+---
+
+# AgroMind Climate Coach — Cursor rules
+
+Bangla-first farming platform (React + Vite + TS `client/`, Express +
+Mongoose + Zod `server/`, shared types in `shared/`). Full rules:
+`PROJECT_RULES.md`; agent guidance: `AGENTS.md`; specs: `specs/`.
+
+## Non-negotiables
+
+- **No fabricated data, ever** — no invented prices, yields, thresholds,
+  testimonials, or history in code, seed data, UI, or docs. Unavailable
+  data = honest empty state.
+- **Provenance on every figure**: source, source date, unit, market level,
+  confidence where applicable. Estimates flagged `isEstimate: true` with a
+  method note. Never mix milled-rice retail per-kg with paddy farm-gate
+  per-quintal; processed forms (atta, mustard oil) are labelled related
+  entries, never the crop's own price.
+- **Verified agronomy only** (BARI/BRRI/DAE/FAO/CIMMYT/IRRI/BMD).
+  `needs_verification` material is never exposed to farmers. Photo
+  diagnosis stays constrained to the verified `pestRisks.ts` list; no
+  pesticide names or doses anywhere.
+- **Honest AI claims**: Gemini + agentic routing + contextual/corrective
+  retrieval + grounding self-check are implemented. Graph RAG, vector DB,
+  embeddings, fine-tuning, local LLMs are NOT — never claim them.
+- **ML**: SPAS-Dataset-BD crop model is served as district + season lookup
+  of recorded crops; never feed it live weather.
+
+## Code conventions
+
+- Additive changes only; do not remove or silently alter existing
+  behaviour, routes, or data shapes.
+- Env-gated integrations (Gemini, VAPID push, `SUPER_ADMIN_EMAIL`) degrade
+  to an honest unconfigured state when keys are absent.
+- i18n parity: every UI string in both `client/src/i18n/bn.json` and
+  `en.json`, key counts equal; Bangla default; no hardcoded UI strings; no
+  English/mixed text in Bangla fields.
+- Risk types are exactly `heat`, `heavy_rain`, `drought`, `cold_wave`;
+  crop stages exactly `sowing|vegetative|flowering|ripening|harvest`.
+- Strict Zod validation on every payload; role checks (`farmer` /
+  `officer` / `admin`) at middleware; never log or commit secret values.
+- Theme: agriculture-green HSL variables in
+  `client/src/styles/globals.css`; light compact page banners; design
+  applies to farmer, officer, and admin inner pages; no AI-gradient look.
+
+## Verification
+
+- `npm run build` and full tests before any push. Server tests on this VM:
+  `TMPDIR=~/workspace/.tmp-mongo npx vitest run --testTimeout=60000` in
+  `server/`.
+- After adding a server dependency, boot the built server once locally
+  (`node dist/src/server.js`) — mocked tests miss import-shape crashes.
+- After pushing, verify the fetched remote tree (diff + build + tests)
+  and the live deployment: Vercel = client only (server-only commits get
+  no Vercel checks — expected); verify server changes on the Render API.
