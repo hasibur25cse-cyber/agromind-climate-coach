@@ -165,3 +165,108 @@ and with a source excerpt to copy from, the answer was correct Bangla.
 - Conclusion stands: **production = Gemini**. Local Ollama/llama.cpp is a
   working offline fallback for grounded Q&A on a suitable machine, not a
   replacement, and photo diagnosis remains Gemini-only.
+
+---
+
+## Round 3 — Llama 3.2 3B + Phi-3-mini (2026-12-13)
+
+Same VM, same Ollama 0.40.22 install, same 5 questions, same settings
+(temperature 0.2, max 200 output tokens, context 2048, same Bangla
+system instruction) as the 2026-12-12 runs above. Same fetch method,
+because `ollama pull` is still not usable on this VM: GGUF from
+Hugging Face + `ollama create <name> -f Modelfile` (`FROM ./<file>.gguf`):
+
+- `llama3.2:3b` ← `bartowski/Llama-3.2-3B-Instruct-GGUF`,
+  `Llama-3.2-3B-Instruct-Q4_K_M.gguf`, 2,019,377,696 bytes, Q4_K_M.
+  Ollama reports family `llama`, 3.2B parameters.
+- `phi3:mini` ← `bartowski/Phi-3-mini-4k-instruct-GGUF`,
+  `Phi-3-mini-4k-instruct-Q4_K_M.gguf`, 2,393,231,360 bytes, Q4_K_M.
+  Ollama reports family `phi3`, 3.8B parameters, autodetected `phi-3`
+  chat template (system role accepted, no folding needed).
+
+On a normal network `ollama pull llama3.2:3b` / `ollama pull phi3:mini`
+gives the same models. Honest run conditions: the VM was shared with
+other parallel work again, and the Llama run additionally overlapped
+the Phi-3 GGUF download; its speed rose steadily through the run
+(0.48 → 3.94 tok/s) as contention eased, so the early Llama numbers
+measure VM contention more than the model. The final Llama answer
+(55.9 s, 3.94 tok/s) is in the same class as Qwen/Gemma above.
+
+### Results — Ollama, llama3.2:3b (Llama 3.2 3B Instruct, Q4_K_M)
+
+| # | Question | Wall time | Output tokens | Speed |
+|---|---|---|---|---|
+| 1 | ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন। | 425.59 s | 168 | 0.48 tok/s |
+| 2 | বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়? | 155.6 s | 200 | 1.39 tok/s |
+| 3 | আলু চাষে কোন সময়ে সেচ দেওয়া সবচেয়ে জরুরি? | 216.39 s | 200 | 0.96 tok/s |
+| 4 | পেঁয়াজের জমিতে আগাছা দমনের সহজ উপায় কী? | 113.77 s | 200 | 1.96 tok/s |
+| 5 | বর্ষায় সবজি ক্ষেতে পানি জমলে কী করা উচিত? | 55.9 s | 200 | 3.94 tok/s |
+
+Average 193.45 s per answer under the contention described above —
+not comparable to the 2026-12-12 averages; read Q5 as the least
+contended sample. Q1 is the only answer in either batch that stopped
+on its own before the 200-token cap (168 tokens; includes 39.52 s
+model load).
+
+Verbatim samples (unedited):
+
+**Q: ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন।** (425.59 s)
+
+> ধানের ব্লাস্ট রোগের লক্ষণ হলো:
+>
+> - ব্লাস্ট ফাংস দেখা যায়
+> - ধানের পাতা ক্ষয় হয়ে যায়
+> - ধানের কাণ্ডা ক্ষয় হয়ে যায়
+> - ধানের ফল ক্ষয় হয়ে যায়
+
+**Q: বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়?** (155.6 s)
+
+> বোরো ধানে ইউরিয়া সার প্রয়োগের সময় নিম্নলিখিত পর্যায়ে পরিবর্তন করতে হয়:
+>
+> 1. বোরো ধানের বীজাক্তি সম্পন্ন হওয়ার পর
+> 2. ধানের প্রতি প্রথম প্রজনন ফাস্টিভ প্রজননের পর
+> 3. ধান
+
+### Results — Ollama, phi3:mini (Phi-3-mini 3.8B Instruct, Q4_K_M)
+
+| # | Question | Wall time | Output tokens | Speed |
+|---|---|---|---|---|
+| 1 | ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন। | 105.92 s | 200 | 3.03 tok/s |
+| 2 | বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়? | 70.31 s | 200 | 3.13 tok/s |
+| 3 | আলু চাষে কোন সময়ে সেচ দেওয়া সবচেয়ে জরুরি? | 68.39 s | 200 | 3.21 tok/s |
+| 4 | পেঁয়াজের জমিতে আগাছা দমনের সহজ উপায় কী? | 69.8 s | 200 | 3.1 tok/s |
+| 5 | বর্ষায় সবজি ক্ষেতে পানি জমলে কী করা উচিত? | 72.71 s | 200 | 2.99 tok/s |
+
+Average 77.43 s per 200-token answer, ~3.09 tok/s (Q1 includes 23.77 s
+model load). Every answer hit the 200-token cap.
+
+Verbatim samples (unedited):
+
+**Q: ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন।** (105.92 s)
+
+>  ধানের ব্ল্যাথিক রোগের লক্ষণ হয়েছে ১৫০৫ সালের মাত্রা দিন। এই ব্ল্যাথিক রোগের লক্ষণ হয়েছে একটি একটি প্রতিষ্ঠানের প্রতিষ্ঠানের একটি প্রতিষ্ঠানের প
+
+**Q: বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়?** (70.31 s)
+
+>  Bangladesh has a rich tradition of rice cultivation, which is the staple food for the majority of the population. The country's rice production is a significant part of its agricultural sector, contributing to both the economy and food security. Bangladesh's rice cultivation is carried out in a variety of regions, with the majority of the production occurring in the fertile Ganges-Brahmaputra delta.
+>
+>
+> The process of rice cultivation in Bangladesh begins with the preparation of the land, which i
+
+### Honest quality notes (Round 3)
+
+- **Llama 3.2 3B** produced the most Bangla-shaped answers of the four
+  small models tested so far — short Bangla bullet lists, and it
+  actually stopped once (Q1). But the content is still wrong or empty
+  (blast "symptoms" are just "leaf/stem/fruit decays"; the urea answer
+  invents stages and trails off), and Q5 repeated the same line three
+  times. Better surface form, not safe agronomy.
+- **Phi-3-mini was the worst in Bangla** despite steady speed: it
+  answered Q2 entirely in English (generic essay, never answered the
+  question), invented years ("১৫০৫ সাল", "১৯৬৫ সালে"), and degenerated
+  into repetition loops. Not usable for Bangla farmer-facing text even
+  with grounding guardrails doing heavy lifting.
+- Conclusion unchanged: **production = Gemini**. All four local models
+  (Qwen 2.5 3B, Gemma 2 2B, Llama 3.2 3B, Phi-3-mini) are only sane
+  inside AgroMind's grounded, source-citing, validated path as an
+  offline fallback; none is safe free-running in Bangla.

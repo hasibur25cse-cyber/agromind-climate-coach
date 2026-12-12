@@ -8,13 +8,15 @@ backend activates only when its variables are set on the server (Render →
 agromind-api → Environment), and every backend failure falls back to the
 previous behaviour instead of breaking a request.
 
-> **Honest current state:** the code for all three backends is implemented
-> and unit-tested with mocked clients. **None of the three services is
-> provisioned yet** — no Neon database, Upstash Redis, or Backblaze B2
-> bucket exists until the steps below are done and the env vars are set.
-> Until then the live app runs keyword retrieval / base64 photos /
-> in-memory cache, and `GET /api/health` reports exactly that under
-> `storage`.
+> **Current state (verified 2026-12-13):** all three backends **are
+> provisioned in production** — Neon Postgres + pgvector (semantic RAG
+> retrieval), Backblaze B2 **private** bucket `agromind-images`
+> (community photos via presigned GET URLs), and Upstash Redis
+> (forecast/market cache) — confirmed via `GET /api/health` (`storage`
+> reports semantic retrieval / `b2` / `redis`). The env-gated fallbacks
+> below remain in force: if a backend's env vars are removed or it
+> fails at runtime, the server degrades to keyword retrieval / base64
+> photos / in-memory cache instead of breaking requests.
 
 Mode reporting lives in one place — `getStorageModes()`
 (`server/src/services/storageModes.ts`) — and is exposed on
@@ -39,7 +41,7 @@ reachability.
   `LLM_API_KEY` + `LLM_PROVIDER=gemini` already set), `EMBEDDING_MODEL`
   (optional, default `text-embedding-004`; changing it requires a table
   rebuild if dimensions differ).
-- **Activation (Neon):**
+- **Activation (Neon) — done in production 2026-12-13; steps kept for re-provisioning:**
   1. Create a free project at neon.tech; copy the connection string
      (keep `?sslmode=require`).
   2. Set `DATABASE_URL` on Render (agromind-api → Environment).
@@ -77,7 +79,7 @@ reachability.
   `B2_PUBLIC_URL` is **optional** — set it only if the bucket later
   becomes public or sits behind a CDN; then plain public URLs
   (`<B2_PUBLIC_URL>/<key>`) are used instead of presigning.
-- **Activation (Backblaze):**
+- **Activation (Backblaze) — done in production 2026-12-13; steps kept for re-provisioning:**
   1. Create a B2 bucket (**private**) — note its S3 endpoint
      (`https://s3.<region>.backblazeb2.com`).
   2. Create an application key scoped to the bucket (read/write);
@@ -99,13 +101,13 @@ reachability.
   exactly the previous behaviour. Any Redis error falls back to memory;
   a cache failure never breaks a request.
 - **Env vars:** `REDIS_URL` (Upstash `rediss://…` URLs work as-is).
-- **Activation (Upstash):**
+- **Activation (Upstash) — done in production 2026-12-13; steps kept for re-provisioning:**
   1. Create a free Redis database at upstash.com; copy the `rediss://`
      connection URL.
   2. Set `REDIS_URL` on Render and redeploy.
   3. Verify `GET /api/health` → `storage.cache.mode: "redis"`.
 
-## Env var summary (user must set to activate)
+## Env var summary (set in production since 2026-12-13; required to activate)
 
 | Variable | Service | Needed for |
 |---|---|---|

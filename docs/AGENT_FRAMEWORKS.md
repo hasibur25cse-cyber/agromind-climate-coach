@@ -70,6 +70,16 @@ structured fallback when no LLM key is configured.
 | `LLM_API_KEY` | _(existing)_ | Existing Gemini key, reused by both agents |
 | `LLM_MODEL` | _(existing)_ | Gemini model id, reused by both agents |
 
+## External MCP consumption ("MCP used", Round 3 track C)
+
+The Mastra market-analyst agent can also **consume** an external MCP
+server: the official `@modelcontextprotocol/server-filesystem` over
+stdio, read-only allowlist, scoped to the repo `docs/` directory,
+env-gated by `EXTERNAL_MCP_ENABLED` (off by default; lazy spawn,
+timeout, graceful absence). Full details, plus the embeddings
+endpoint, outbound webhooks and SSE live notifications from the same
+track: [`docs/mcp-used.md`](./mcp-used.md).
+
 ## Honest limitations
 
 - Market prices are a dated government-board snapshot, not a live feed;
