@@ -20,7 +20,11 @@ const communityMediaSchema = new Schema(
     // Photos: base64 data URL (size-validated in the route, ~2 MB cap).
     dataUrl: { type: String },
     // Videos: external link only — binaries are never stored.
+    // Photos in B2: `url` is not persisted (presigned per read);
+    // legacy public-URL photos may still carry it.
     url: { type: String, trim: true, maxlength: 2048 },
+    // Photos in Backblaze B2 (private bucket): persisted object key.
+    key: { type: String, trim: true, maxlength: 512 },
   },
   { _id: false },
 );
