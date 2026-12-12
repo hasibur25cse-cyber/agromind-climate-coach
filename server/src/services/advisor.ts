@@ -16,7 +16,7 @@ import {
   WeatherServiceError,
 } from './nasaPower.js';
 import { retrieveVerifiedChunks, type RetrievedChunk } from './retrieval.js';
-import { generateGroundedAdvice, isLlmConfigured } from './llm.js';
+import { activeLlmModel, generateGroundedAdvice, isLlmConfigured } from './llm.js';
 
 const CURRENT_RISK_WINDOW_DAYS = 45;
 const RISK_FRESHNESS_MS = 6 * 60 * 60 * 1000;
@@ -265,7 +265,7 @@ export async function generateAdvice(options: {
       ruleId: risk.ruleId,
       chunkIds: chunks.map((chunk) => chunk.id),
       llmProvider: usedLlm ? env.LLM_PROVIDER : 'source_fallback',
-      llmModel: usedLlm ? env.LLM_MODEL : null,
+      llmModel: usedLlm ? activeLlmModel() : null,
       llmConfigured: isLlmConfigured(),
       llmFailureReason: llmResult.failureReason,
       confidence,

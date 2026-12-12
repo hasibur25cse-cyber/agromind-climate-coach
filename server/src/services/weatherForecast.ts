@@ -1,7 +1,8 @@
 import { BANGLADESH_DISTRICTS } from '../data/districts.js';
 import { resolveDistrict } from './districtScope.js';
-import { locationKey } from './nasaPower.js';
+import { locationKey } from './locationKey.js';
 import { logger } from '../config/logger.js';
+import { cacheGetJson, cacheSetJson, clearMemoryCache } from './cache.js';
 
 /**
  * 7-day weather FORECAST from Open-Meteo (free, no API key).
@@ -114,16 +115,18 @@ export function parseOpenMeteoDaily(payload: unknown): ForecastDay[] {
   });
 }
 
-interface CacheEntry {
-  value: DistrictForecast;
-  expiresAt: number;
+/** Cached shape: DistrictForecast with retrievedAt as an ISO string. */
+interface CachedForecast extends Omit<DistrictForecast, 'retrievedAt'> {
+  retrievedAt: string;
 }
 
-const cache = new Map<string, CacheEntry>();
-
-/** Test hook: drop cached forecasts so mocked-fetch tests start clean. */
+/**
+ * Test hook: drop cached forecasts so mocked-fetch tests start clean.
+ * Clears the in-memory layer; Redis entries (when REDIS_URL is set)
+ * expire on their own TTL.
+ */
 export function clearForecastCache(): void {
-  cache.clear();
+  clearMemoryCache();
 }
 
 export function buildOpenMeteoUrl(latitude: number, longitude: number): string {
@@ -214,9 +217,11 @@ export async function getDistrictForecast(
 
   const { latitude, longitude } = district.coordinates;
   const key = `forecast:${locationKey(latitude, longitude)}`;
-  const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) {
-    return cached.value;
+  // Track 5: Redis when REDIS_URL is set, in-memory otherwise (the
+  // previous behaviour). Cache failures never break the request.
+  const cached = await cacheGetJson<CachedForecast>(key);
+  if (cached && Array.isArray(cached.days) && typeof cached.retrievedAt === 'string') {
+    return { ...cached, retrievedAt: new Date(cached.retrievedAt) };
   }
 
   const payload = await fetchOpenMeteoPayload(
@@ -232,6 +237,10 @@ export async function getDistrictForecast(
     days: parseOpenMeteoDaily(payload),
     retrievedAt: new Date(),
   };
-  cache.set(key, { value: forecast, expiresAt: Date.now() + FORECAST_CACHE_TTL_MS });
+  await cacheSetJson(
+    key,
+    { ...forecast, retrievedAt: forecast.retrievedAt.toISOString() },
+    Math.floor(FORECAST_CACHE_TTL_MS / 1000),
+  );
   return forecast;
 }

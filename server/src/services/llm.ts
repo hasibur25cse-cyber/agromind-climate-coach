@@ -38,6 +38,121 @@ interface GeminiResponse {
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
 const REQUEST_TIMEOUT_MS = 30_000;
+// A local CPU model is far slower than the Gemini API, so the Ollama path
+// gets a longer budget. Gemini timing is unchanged.
+const OLLAMA_REQUEST_TIMEOUT_MS = 120_000;
+
+interface OllamaChatResponse {
+  message?: { role?: string; content?: string };
+  done_reason?: string;
+}
+
+/** Model name that will actually be called for the active provider. */
+export function activeLlmModel(): string {
+  return env.LLM_PROVIDER === 'ollama' ? env.OLLAMA_MODEL : env.LLM_MODEL;
+}
+
+type LlmTextResult =
+  | { text: string; finishReason: string; failureReason: null }
+  | { text: null; finishReason: string; failureReason: string };
+
+/**
+ * One JSON-mode text completion from the active provider.
+ * - gemini (production default): Google Gemini generateContent, API key auth.
+ * - ollama (local/offline): POST {OLLAMA_BASE_URL}/api/chat, no key.
+ * Both paths return the raw model text; callers validate it exactly the
+ * same way, so grounding checks do not depend on the provider.
+ */
+async function callTextLlm(options: {
+  prompt: string;
+  temperature: number;
+  maxOutputTokens: number;
+  logLabel: string;
+}): Promise<LlmTextResult> {
+  if (env.LLM_PROVIDER === 'ollama') {
+    const baseUrl = env.OLLAMA_BASE_URL.replace(/\/+$/, '');
+    try {
+      const response = await fetch(`${baseUrl}/api/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: env.OLLAMA_MODEL,
+          messages: [{ role: 'user', content: options.prompt }],
+          stream: false,
+          format: 'json',
+          options: {
+            temperature: options.temperature,
+            num_predict: options.maxOutputTokens,
+          },
+        }),
+        signal: AbortSignal.timeout(OLLAMA_REQUEST_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        logger.warn(
+          { status: response.status, model: env.OLLAMA_MODEL, provider: 'ollama' },
+          `${options.logLabel} failed; source-only fallback will be used`,
+        );
+        return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}` };
+      }
+
+      const payload = (await response.json()) as OllamaChatResponse;
+      const text = payload.message?.content;
+      const finishReason = payload.done_reason ?? 'unknown';
+      if (!text) return { text: null, finishReason, failureReason: 'empty_response' };
+      return { text, finishReason, failureReason: null };
+    } catch (error) {
+      logger.warn(
+        { err: error, model: env.OLLAMA_MODEL, provider: 'ollama' },
+        `${options.logLabel} errored; source-only fallback will be used`,
+      );
+      return { text: null, finishReason: 'unknown', failureReason: 'request_error' };
+    }
+  }
+
+  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: options.prompt }] }],
+    generationConfig: {
+      temperature: options.temperature,
+      maxOutputTokens: options.maxOutputTokens,
+      responseMimeType: 'application/json',
+      thinkingConfig: { thinkingBudget: 0 },
+    },
+  };
+
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': env.LLM_API_KEY,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+
+    if (!response.ok) {
+      logger.warn(
+        { status: response.status, model: env.LLM_MODEL },
+        `${options.logLabel} failed; source-only fallback will be used`,
+      );
+      return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}` };
+    }
+
+    const payload = (await response.json()) as GeminiResponse;
+    const finishReason = payload.candidates?.[0]?.finishReason ?? 'unknown';
+    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!text) return { text: null, finishReason, failureReason: 'empty_response' };
+    return { text, finishReason, failureReason: null };
+  } catch (error) {
+    logger.warn(
+      { err: error, model: env.LLM_MODEL },
+      `${options.logLabel} errored; source-only fallback will be used`,
+    );
+    return { text: null, finishReason: 'unknown', failureReason: 'request_error' };
+  }
+}
 
 function buildPrompt(context: LlmContext, chunks: RetrievedChunk[]): string {
   const numberedChunks = chunks
@@ -175,47 +290,17 @@ export async function generateGroundedAnswer(options: {
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
   if (options.chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };
 
-  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: buildAnswerPrompt(options) }] }],
-    generationConfig: {
-      temperature: 0.1,
-      maxOutputTokens: 1200,
-      responseMimeType: 'application/json',
-      thinkingConfig: { thinkingBudget: 0 },
-    },
-  };
+  const result = await callTextLlm({
+    prompt: buildAnswerPrompt(options),
+    temperature: 0.1,
+    maxOutputTokens: 1200,
+    logLabel: 'Q&A LLM request',
+  });
+  if (!result.text) return { draft: null, failureReason: result.failureReason };
 
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': env.LLM_API_KEY,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      logger.warn(
-        { status: response.status, model: env.LLM_MODEL },
-        'Q&A LLM request failed; source-only fallback will be used',
-      );
-      return { draft: null, failureReason: `http_${response.status}` };
-    }
-
-    const payload = (await response.json()) as GeminiResponse;
-    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return { draft: null, failureReason: 'empty_response' };
-
-    const draft = validateAnswerDraft(extractJson(text), options.chunks);
-    if (!draft) return { draft: null, failureReason: 'invalid_answer' };
-    return { draft, failureReason: null };
-  } catch (error) {
-    logger.warn({ err: error, model: env.LLM_MODEL }, 'Q&A LLM request errored; source-only fallback will be used');
-    return { draft: null, failureReason: 'request_error' };
-  }
+  const draft = validateAnswerDraft(extractJson(result.text), options.chunks);
+  if (!draft) return { draft: null, failureReason: 'invalid_answer' };
+  return { draft, failureReason: null };
 }
 
 export type DiagnosisLikelihood = 'high' | 'medium' | 'low';
@@ -364,6 +449,7 @@ function validateDiagnosisDraft(
 
 /**
  * Photo-based crop disease/pest identification via Gemini vision.
+ * Gemini-only: the local Ollama provider is text-only (see docs/local-llm.md).
  * Returns a null draft on any failure — the caller must surface an honest
  * error, never a fabricated diagnosis.
  */
@@ -374,6 +460,12 @@ export async function diagnoseCropPhoto(options: {
   knownPests: KnownPestName[];
 }): Promise<DiagnosisResult> {
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
+  // Photo diagnosis needs a vision model. The local Ollama text models
+  // (e.g. qwen2.5:3b, gemma2:2b) cannot see images, so fail honestly
+  // instead of pretending to diagnose. Production (Gemini) is unaffected.
+  if (env.LLM_PROVIDER !== 'gemini') {
+    return { draft: null, failureReason: 'vision_not_supported_by_provider' };
+  }
 
   const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
   const body = {
@@ -427,7 +519,11 @@ export async function diagnoseCropPhoto(options: {
 }
 
 export function isLlmConfigured(): boolean {
-  return env.LLM_PROVIDER === 'gemini' && env.LLM_API_KEY.trim().length > 0;
+  if (env.LLM_PROVIDER === 'gemini') return env.LLM_API_KEY.trim().length > 0;
+  // Local Ollama needs no API key — only a model name (has a default).
+  // Reachability is checked per request; failures fall back to source-only.
+  if (env.LLM_PROVIDER === 'ollama') return env.OLLAMA_MODEL.trim().length > 0;
+  return false;
 }
 
 export async function generateGroundedAdvice(
@@ -437,57 +533,45 @@ export async function generateGroundedAdvice(
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
   if (chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };
 
-  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: buildPrompt(context, chunks) }] }],
-    generationConfig: {
-      temperature: 0.2,
-      maxOutputTokens: 2048,
-      responseMimeType: 'application/json',
-      thinkingConfig: { thinkingBudget: 0 },
-    },
-  };
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': env.LLM_API_KEY,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
+  const result = await callTextLlm({
+    prompt: buildPrompt(context, chunks),
+    temperature: 0.2,
+    maxOutputTokens: 2048,
+    logLabel: 'LLM request',
+  });
+  if (!result.text) {
+    // Preserve the historical Gemini empty-response detail in the reason.
+    const failureReason =
+      env.LLM_PROVIDER === 'gemini' && result.failureReason === 'empty_response'
+        ? `empty_response:${result.finishReason}`
+        : result.failureReason;
+    if (result.failureReason === 'empty_response') {
       logger.warn(
-        { status: response.status, model: env.LLM_MODEL },
-        'LLM request failed; grounded source fallback will be used',
+        { model: activeLlmModel(), provider: env.LLM_PROVIDER, finishReason: result.finishReason },
+        'LLM returned no text; grounded source fallback will be used',
       );
-      return { draft: null, failureReason: `http_${response.status}` };
     }
-
-    const payload = (await response.json()) as GeminiResponse;
-    const finishReason = payload.candidates?.[0]?.finishReason ?? 'unknown';
-    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) {
-      logger.warn({ model: env.LLM_MODEL, finishReason }, 'LLM returned no text; grounded source fallback will be used');
-      return { draft: null, failureReason: `empty_response:${finishReason}` };
-    }
-
-    const parsed = extractJson(text);
-    const draft = validateDraft(parsed, chunks);
-    if (!draft) {
-      const stage = parsed === null ? 'unparseable_json' : 'invalid_draft';
-      logger.warn(
-        { model: env.LLM_MODEL, finishReason, stage, textLength: text.length },
-        'LLM returned untraceable output; grounded source fallback will be used',
-      );
-      return { draft: null, failureReason: `${stage}:${finishReason}:${text.length}` };
-    }
-    return { draft, failureReason: null };
-  } catch (error) {
-    logger.warn({ err: error, model: env.LLM_MODEL }, 'LLM request errored; grounded source fallback will be used');
-    return { draft: null, failureReason: 'request_error' };
+    return { draft: null, failureReason };
   }
+
+  const parsed = extractJson(result.text);
+  const draft = validateDraft(parsed, chunks);
+  if (!draft) {
+    const stage = parsed === null ? 'unparseable_json' : 'invalid_draft';
+    logger.warn(
+      {
+        model: activeLlmModel(),
+        provider: env.LLM_PROVIDER,
+        finishReason: result.finishReason,
+        stage,
+        textLength: result.text.length,
+      },
+      'LLM returned untraceable output; grounded source fallback will be used',
+    );
+    return {
+      draft: null,
+      failureReason: `${stage}:${result.finishReason}:${result.text.length}`,
+    };
+  }
+  return { draft, failureReason: null };
 }

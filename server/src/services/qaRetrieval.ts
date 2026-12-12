@@ -1,5 +1,6 @@
 import { KnowledgeChunk } from '../models/KnowledgeChunk.js';
 import { getCropCatalogEntry } from '../data/crops.js';
+import { isVectorStoreConfigured, semanticRetrieveChunks } from './vectorStore.js';
 
 export interface RetrievedQaChunk {
   id: string;
@@ -112,6 +113,30 @@ export async function retrieveVerifiedChunksForQuestion(options: {
   const extra = (options.extraTerms ?? []).map((term) => term.trim().toLowerCase()).filter(Boolean);
   const terms = [...new Set([...tokenize(options.question), ...extra])];
   if (terms.length === 0) return [];
+
+  // Track 5: semantic (pgvector) retrieval is attempted ONLY when
+  // DATABASE_URL and an embedding key are configured. Any failure or a
+  // result under the similarity floor returns [] from the vector path
+  // and the keyword scoring below runs exactly as before.
+  if (isVectorStoreConfigured()) {
+    const semantic = await semanticRetrieveChunks(
+      extra.length > 0 ? `${options.question} ${extra.join(' ')}` : options.question,
+      { cropKey: options.cropKey, stage: options.context?.stage ?? null, limit: options.limit ?? MAX_CHUNKS },
+    );
+    if (semantic.length > 0) {
+      return semantic.map((row) => ({
+        id: row.chunkId,
+        text: row.text,
+        topic: row.topic,
+        cropStage: row.cropStage,
+        sourceTitle: row.sourceTitle,
+        publisher: row.publisher,
+        sourceUrl: row.sourceUrl,
+        retrievedAt: row.retrievedAt,
+        score: row.score,
+      }));
+    }
+  }
 
   const chunks = await KnowledgeChunk.find({ status: 'verified' })
     .populate('source', 'title publisher url status retrievedAt')

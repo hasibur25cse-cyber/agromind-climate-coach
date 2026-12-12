@@ -2,6 +2,12 @@ import dns from 'node:dns';
 import { env } from '../config/env.js';
 import { WeatherCache } from '../models/WeatherCache.js';
 import { logger } from '../config/logger.js';
+import { locationKey, roundCoordinate } from './locationKey.js';
+
+// Re-exported for compatibility: these helpers now live in the
+// dependency-free locationKey.ts so the MCP stdio entry point can use the
+// forecast service without loading env config or Mongoose models.
+export { locationKey, roundCoordinate };
 
 dns.setDefaultResultOrder('ipv4first');
 
@@ -105,14 +111,6 @@ export function isValidIsoDate(value: string): boolean {
   if (!DATE_RE.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return !Number.isNaN(parsed.getTime()) && toIsoDate(parsed) === value;
-}
-
-export function roundCoordinate(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-export function locationKey(latitude: number, longitude: number): string {
-  return `${roundCoordinate(latitude).toFixed(2)},${roundCoordinate(longitude).toFixed(2)}`;
 }
 
 function buildSourceUrl(latitude: number, longitude: number, start: string, end: string): string {

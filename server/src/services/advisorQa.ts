@@ -20,23 +20,29 @@ import { BANGLADESH_DISTRICTS } from '../data/districts.js';
 import { Farm } from '../models/Farm.js';
 import { RiskSnapshot } from '../models/RiskSnapshot.js';
 import { logger } from '../config/logger.js';
+import { env } from '../config/env.js';
 
 const CHEMICAL_DOSE_PATTERN =
   /pesticide|insecticide|fungicide|herbicide|chemical|spray|dose|dosage|কীটনাশক|ছত্রাকনাশক|আগাছানাশক|রাসায়নিক|মাত্রা|স্প্রে/i;
+
+/** Safety escalation check — shared verbatim by the legacy pipeline and the LangGraph pipeline. */
+export function isChemicalDoseQuestion(question: string): boolean {
+  return CHEMICAL_DOSE_PATTERN.test(question);
+}
 
 /**
  * Corrective RAG threshold: a lone keyword hit scores 2 and a crop-only
  * match scores 5 in qaRetrieval, so a best score below 4 means retrieval
  * found nothing substantial and the expanded retry is worth running.
  */
-const WEAK_MATCH_SCORE = 4;
+export const WEAK_MATCH_SCORE = 4;
 
 export const ADVISOR_QA_DISCLAIMER = {
   en: 'This answer is limited to the verified excerpts shown. It is not a pesticide or chemical dose recommendation. Check the product label and ask your local agriculture officer before acting.',
   bn: 'এই উত্তর শুধু দেখানো যাচাইকৃত উদ্ধৃতির মধ্যে সীমাবদ্ধ। এটি কীটনাশক বা রাসায়নিক মাত্রার সুপারিশ নয়। ব্যবস্থা নেওয়ার আগে পণ্যের লেবেল দেখুন এবং স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।',
 };
 
-function toSource(chunk: RetrievedQaChunk): IAdvisorSource {
+export function toSource(chunk: RetrievedQaChunk): IAdvisorSource {
   return {
     chunkId: chunk.id,
     title: chunk.sourceTitle,
@@ -47,7 +53,7 @@ function toSource(chunk: RetrievedQaChunk): IAdvisorSource {
   };
 }
 
-function fallbackAnswer(language: SupportedLanguage, chunks: RetrievedQaChunk[]): string {
+export function fallbackAnswer(language: SupportedLanguage, chunks: RetrievedQaChunk[]): string {
   if (chunks.length === 0) {
     return language === 'bn'
       ? 'এই প্রশ্নের জন্য যাচাইকৃত সূত্র পাওয়া যায়নি। অনুগ্রহ করে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
@@ -68,7 +74,7 @@ function fallbackAnswer(language: SupportedLanguage, chunks: RetrievedQaChunk[])
 /* Farm context (selected farm on the assistant page)                  */
 /* ------------------------------------------------------------------ */
 
-interface FarmContext {
+export interface FarmContext {
   farmId: string;
   district: string;
   districtBn: string;
@@ -81,7 +87,7 @@ interface FarmContext {
   }>;
 }
 
-async function resolveFarmContext(farmId?: string, farmerId?: string): Promise<FarmContext | null> {
+export async function resolveFarmContext(farmId?: string, farmerId?: string): Promise<FarmContext | null> {
   if (!farmId || !farmerId || !mongoose.isValidObjectId(farmId)) return null;
   try {
     const farm = await Farm.findById(farmId).lean();
@@ -143,7 +149,7 @@ function routedResult(
   };
 }
 
-function cropAdviceAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
+export function cropAdviceAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
   const season = seasonKeyForDate(new Date());
   const result = recommendCrops({ district: context.district, season });
 
@@ -198,7 +204,7 @@ function formatRange(range: { min: number; max: number }): string {
   return range.min === range.max ? `${range.min}` : `${range.min}–${range.max}`;
 }
 
-function fertilizerAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
+export function fertilizerAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
   const season = DOSE_SEASON[seasonKeyForDate(new Date())];
   const probe = evaluateFertilizerDose({ cropName: context.cropName, season });
 
@@ -287,7 +293,7 @@ const RISK_LEVEL_LABEL: Record<RiskLevel, { bn: string; en: string }> = {
 };
 const LEVEL_ORDER: Record<RiskLevel, number> = { high: 0, moderate: 1, low: 2, unknown: 3 };
 
-async function weatherRiskAnswer(context: FarmContext, language: SupportedLanguage): Promise<IAdvisorAskResult> {
+export async function weatherRiskAnswer(context: FarmContext, language: SupportedLanguage): Promise<IAdvisorAskResult> {
   const snapshots = await RiskSnapshot.find({ farm: context.farmId }).sort({ computedAt: -1 }).limit(60);
   const latestByType = new Map<RiskType, (typeof snapshots)[number]>();
   for (const snapshot of snapshots) {
@@ -336,7 +342,7 @@ const TASK_LABEL: Record<string, { bn: string; en: string }> = {
   other: { bn: 'অন্যান্য কাজ', en: 'Other task' },
 };
 
-function careScheduleAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
+export function careScheduleAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
   const today = new Date();
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   const items = context.crops
@@ -419,13 +425,20 @@ async function generateCheckedAnswer(options: {
 /* Main entry                                                          */
 /* ------------------------------------------------------------------ */
 
-export async function askAdvisor(options: {
+export interface AskAdvisorOptions {
   question: string;
   language: SupportedLanguage;
   cropKey?: string;
   farmId?: string;
   farmerId?: string;
-}): Promise<IAdvisorAskResult> {
+}
+
+/**
+ * Original sequential pipeline. Kept intact as the ADVISOR_ENGINE=legacy
+ * rollback path and as the parity reference for the LangGraph pipeline —
+ * both call the same step functions above.
+ */
+export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdvisorAskResult> {
   const language = options.language;
 
   // Agentic routing: classify first; the chemical-dose safety guard below
@@ -450,7 +463,7 @@ export async function askAdvisor(options: {
     context: retrievalContext,
   });
 
-  const escalated = CHEMICAL_DOSE_PATTERN.test(options.question);
+  const escalated = isChemicalDoseQuestion(options.question);
   if (escalated) {
     return {
       answer:
@@ -540,4 +553,17 @@ export async function askAdvisor(options: {
     dataGaps: chunks.length === 0 ? ['NO_VERIFIED_SOURCES'] : ['LLM_ANSWER_NOT_GENERATED'],
     disclaimer: ADVISOR_QA_DISCLAIMER,
   };
+}
+
+/**
+ * Advisor entry point. ADVISOR_ENGINE selects the pipeline (default
+ * 'langgraph': the StateGraph in advisorGraph.ts, dynamically imported so
+ * the legacy path never loads LangGraph; 'legacy': the sequential pipeline
+ * above). Behaviour is identical either way — see the parity tests in
+ * tests/advisorGraph.test.ts.
+ */
+export async function askAdvisor(options: AskAdvisorOptions): Promise<IAdvisorAskResult> {
+  if (env.ADVISOR_ENGINE === 'legacy') return askAdvisorLegacy(options);
+  const { askAdvisorWithGraph } = await import('./advisorGraph.js');
+  return askAdvisorWithGraph(options);
 }
