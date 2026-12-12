@@ -10,3 +10,4 @@ export * from './BacktestRun.js';
 export * from './RotationPlan.js';
 export * from './RotationEvaluation.js';
 export * from './AuditLog.js';
+export * from './Webhook.js';
