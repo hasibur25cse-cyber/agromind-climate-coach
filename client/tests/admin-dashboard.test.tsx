@@ -10,14 +10,17 @@ import type { AdminAuditEntry, AdminStats, AdminSystemHealth } from '@/api/types
 const mockUseAdminStats = vi.fn();
 const mockUseAdminSystemHealth = vi.fn();
 const mockUseAdminAuditLog = vi.fn();
+const mockUseAiStatus = vi.fn();
 
 vi.mock('@/api/hooks', () => ({
   useAdminStats: (...args: unknown[]) => mockUseAdminStats(...args),
   useAdminSystemHealth: (...args: unknown[]) => mockUseAdminSystemHealth(...args),
   useAdminAuditLog: (...args: unknown[]) => mockUseAdminAuditLog(...args),
+  useAiStatus: (...args: unknown[]) => mockUseAiStatus(...args),
   queryKeys: {
     adminStats: ['admin', 'stats'],
     adminHealth: ['admin', 'health'],
+    aiStatus: ['system', 'ai-status'],
     adminAuditLog: (page: number, action?: string) => ['admin', 'audit-log', page, action ?? ''],
   },
 }));
@@ -100,6 +103,7 @@ describe('Admin dashboard', () => {
     mockUseAdminStats.mockReturnValue(queryState());
     mockUseAdminSystemHealth.mockReturnValue(queryState());
     mockUseAdminAuditLog.mockReturnValue(queryState());
+    mockUseAiStatus.mockReturnValue(queryState({ isPending: true }));
   });
 
   it('renders loading skeletons while queries are pending', () => {
