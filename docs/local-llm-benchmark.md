@@ -1,0 +1,167 @@
+# Local LLM benchmark — measured on this VM (2026-12-12)
+
+Real runs, not estimates. **Production AgroMind stays on Gemini**; this
+benchmark only evaluates the opt-in local provider (`docs/local-llm.md`).
+
+## Environment (important for reading the numbers)
+
+- VM: 4 vCPU, 7.8 GiB RAM total, shared with other parallel work — often
+  under 2 GiB was actually available during these runs, and the CPU quota
+  is shared. Speeds below are therefore a **lower bound** for a normal
+  laptop/office PC with the model resident in free RAM, not a typical value.
+- Ollama **0.40.22**, user-space install under `~/workspace/tools/ollama`
+  (official `ollama-linux-amd64.tar.zst` release archive, 1,681,162,041
+  bytes; CUDA/ROCm runner libraries skipped during extraction — CPU only).
+  Server: `OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_NUM_PARALLEL=1`,
+  `OLLAMA_MAX_LOADED_MODELS=1`. Models run one at a time and unloaded
+  between runs.
+- llama.cpp **b12977** (llama-server 1.1.1-dev, commit 1579b0254),
+  prebuilt `llama-b12977-bin-ubuntu-x64.tar.gz` (23 MB), `-c 2048 -t 4`.
+- Settings for every question: temperature 0.2, max 200 output tokens,
+  context 2048, Bangla system instruction (answer briefly in simple Bangla,
+  no pesticide names/doses). **Every answer hit the 200-token cap** — the
+  models did not stop on their own; wall time is dominated by that cap.
+- Gemma 2's chat template has no system role (Ollama returned HTTP 500 with
+  one), so for Gemma the instruction was folded into the user turn.
+
+### Model download note (honest record)
+
+`ollama pull qwen2.5:3b` and `POST /api/pull` were tried three times on
+this VM and never got past `{"status":"pulling manifest"}` (25 s, 110 s and
+several-minute attempts), even though the registry manifest URL itself
+answered a direct `curl` HEAD request with HTTP 200. So the same models
+were fetched as GGUF from Hugging Face and registered with
+`ollama create <name> -f Modelfile` (`FROM ./<file>.gguf`):
+
+- `qwen2.5:3b` ← `Qwen/Qwen2.5-3B-Instruct-GGUF`,
+  `qwen2.5-3b-instruct-q4_k_m.gguf`, 2,104,932,768 bytes, Q4_K_M.
+  Ollama reports family `qwen2`, 3.4B parameters.
+- `gemma2:2b` ← `bartowski/gemma-2-2b-it-GGUF`,
+  `gemma-2-2b-it-Q4_K_M.gguf`, 1,708,582,752 bytes, Q4_K_M.
+  Ollama reports family `gemma2`, 2.6B parameters.
+
+On a normal network `ollama pull qwen2.5:3b` / `ollama pull gemma2:2b`
+gives the same models; the AgroMind code only talks to `/api/chat` and
+does not care how the model got there.
+
+## Results — Ollama, qwen2.5:3b (Qwen 2.5 3B Instruct, Q4_K_M)
+
+| # | Question | Wall time | Output tokens | Speed |
+|---|---|---|---|---|
+| 1 | ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন। | 58.11 s | 200 | 3.48 tok/s |
+| 2 | বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়? | 59.98 s | 200 | 3.65 tok/s |
+| 3 | আলু চাষে কোন সময়ে সেচ দেওয়া সবচেয়ে জরুরি? | 60.2 s | 200 | 3.62 tok/s |
+| 4 | পেঁয়াজের জমিতে আগাছা দমনের সহজ উপায় কী? | 59.99 s | 200 | 3.64 tok/s |
+| 5 | বর্ষায় সবজি ক্ষেতে পানি জমলে কী করা উচিত? | 56.64 s | 200 | 3.86 tok/s |
+
+Average 58.98 s per 200-token answer,
+~3.65 tok/s. First-ever call (cold, 300-token cap,
+includes model load): 134.82 s at 3.43 tok/s.
+
+Verbatim samples (unedited):
+
+**Q: ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন।** (58.11 s)
+
+> ধানের ব্লাস্ট রোগের লক্ষণ হলো ধানের বৃদ্ধি হয় না এবং তাদের শীর্ষে একটি বড় বড় রং উঠে যায় যা সামান্য রং থেকে বড়। এর ফলে ধানের বৃদ্ধি হয় না এবং ধানের মাংস এবং পাতার সামান্য বিভিন্ন
+
+**Q: বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়?** (59.98 s)
+
+> ইউরিয়া সার বোরো ধানের কৃষির জন্য একটি গুরুত্বপূর্ণ কৃষি মাধ্যমের একটি প্রকল্প। এটি সাধারণত বোরো ধানের প্রতিবেশী কুকুর বা কুকুর সংখ্যা কমিতে সহায়তা করে।
+> 
+> ইউরিয়া সার প্রয়োগ করা হয
+
+## Results — Ollama, gemma2:2b (Gemma 2 2B IT, Q4_K_M)
+
+| # | Question | Wall time | Output tokens | Speed |
+|---|---|---|---|---|
+| 1 | ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন। | 57.72 s | 200 | 3.91 tok/s |
+| 2 | বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়? | 64.67 s | 200 | 3.44 tok/s |
+| 3 | আলু চাষে কোন সময়ে সেচ দেওয়া সবচেয়ে জরুরি? | 62.69 s | 200 | 3.6 tok/s |
+| 4 | পেঁয়াজের জমিতে আগাছা দমনের সহজ উপায় কী? | 55.23 s | 200 | 4.12 tok/s |
+| 5 | বর্ষায় সবজি ক্ষেতে পানি জমলে কী করা উচিত? | 55.4 s | 200 | 4.13 tok/s |
+
+Average 59.14 s per 200-token answer,
+~3.84 tok/s — no faster than the 3B Qwen here;
+the bottleneck on this VM is memory/CPU sharing, not parameter count.
+
+Verbatim samples (unedited):
+
+**Q: ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন।** (57.72 s)
+
+> ধানের ব্লাস্ট রোগের লক্ষণ হল:
+> 
+> * **বালিগুলো বেঁচে থাকা এবং বেঁচে থাকা বালিগুলোর উপর লম্বা, লাল রঙের বৃদ্ধি।**
+> * **ধানের কাঠের উপর লম্বা, লাল রঙের বৃদ্ধি।**
+> * **ধানের কাঠের উপর লম্বা, লাল রঙের বৃদ্ধি।**
+
+**Q: বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়?** (64.67 s)
+
+> বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করা হয়, সেটা নির্ভর করে ধানের বড়তা, এবং বোরো ধানের রোগের ধরণ। 
+> 
+> **সাধারণতঃ**
+> 
+> * **প্রথম প্রয়োগ:**  বোরো ধানের শেষের দিকে, বা 
+> * **বোরো ধানের রোগ প্রতিরোধ:**  বোরো ধানের রোগ প্রতিরোধে ইউরিয়া সার প্রয়োগ করা হয়। 
+> 
+> **উপরের তথ্যের উপর ভিত্তি করে, আপনার ক্ষেত্রে কিছু কিছু সিদ্ধান্ত নেওয়া উচিত।** 
+> 
+> * **ধানের বড়তা:**  বোরো ধান
+
+## Results — llama.cpp llama-server, same Qwen2.5-3B Q4_K_M GGUF
+
+| # | Question | Wall time | Output tokens | Speed |
+|---|---|---|---|---|
+| 1 | ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন। | 65.86 s | 200 | 3.72 tok/s |
+| 2 | বোরো ধানে ইউরিয়া সার কখন কখন প্রয়োগ করতে হয়? | 66.75 s | 200 | 3.24 tok/s |
+| 3 | আলু চাষে কোন সময়ে সেচ দেওয়া সবচেয়ে জরুরি? | 62.45 s | 200 | 3.5 tok/s |
+
+Average 65.02 s per 200-token answer,
+~3.49 tok/s. Model load to `/health` ok: ~23 s
+(server log timestamps 0.19 s → 22.89 s). Same speed class as Ollama,
+which is expected — Ollama's runner is llama.cpp-based.
+
+Verbatim sample (unedited):
+
+**Q: ধানের ব্লাস্ট রোগের লক্ষণ কী কী? সংক্ষেপে বলুন।** (65.86 s)
+
+> ধানের ব্লাস্ট রোগের লক্ষণ হলো:
+> 
+> 1. ধানের পাতা বা পাতাগুলিতে সামান্য বা বিশাল রোগামূলের দেখা।
+> 2. রোগামূল সামান্য বা বিশাল হতে থাকে পাতার মাধ্যমে।
+> 3. পাতার মাধ্যমে রোগামূল প্রবেশ করে এবং পাতার স
+
+## AgroMind integration smoke test (real, local)
+
+The built server code (`dist/src/services/llm.js`) was run with
+`LLM_PROVIDER=ollama OLLAMA_MODEL=qwen2.5:3b` and one verified chunk
+("খরার সময় ধানক্ষেতে পানি ধরে রাখতে হবে এবং জমিতে আর্দ্রতা বজায় রাখতে হবে।").
+`generateGroundedAnswer` returned in **59.6 s** (including model load):
+
+```json
+{"draft": {"answer": "খরার সময় ধানক্ষেতে পানি ধরে রাখতে এবং জমিতে আর্দ্রতা বজায় রাখতে হবে।", "sourceIndexes": [0]}, "failureReason": null}
+```
+
+So the JSON-mode grounded path works end to end against a local model,
+and with a source excerpt to copy from, the answer was correct Bangla.
+
+## Honest quality notes
+
+- **Ungrounded Bangla from both small models is poor.** Answers are
+  repetitive, grammatically broken, mix in English fragments, and contain
+  nonsense (e.g. Qwen linking urea to dogs; Gemma repeating the same
+  blast-symptom line). Neither model stopped before the token cap.
+  Free-running, they are **not** safe to show farmers.
+- **Grounded use is the only sane mode**, which is how AgroMind calls the
+  LLM anyway: the model only rephrases verified excerpts, output must be
+  strict JSON citing real chunk indexes, and anything ungrounded is
+  rejected in favour of the source-only fallback. The smoke test above
+  shows that path working; the free-running answers above show why the
+  guardrails must stay on.
+- **Latency on this shared VM (~55–67 s per answer) is far too slow for
+  interactive use.** On an unloaded machine with free RAM these quantized
+  models are typically much faster, but that was not measured here and is
+  not claimed. The 120 s Ollama timeout in the server code exists because
+  of exactly this CPU-inference reality.
+- Conclusion stands: **production = Gemini**. Local Ollama/llama.cpp is a
+  working offline fallback for grounded Q&A on a suitable machine, not a
+  replacement, and photo diagnosis remains Gemini-only.
