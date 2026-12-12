@@ -37,6 +37,7 @@ import {
 import { PageHeader, EmptyState, ErrorState, ActivationState, PageSkeleton } from '@/components/common/States';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { RiskBadge } from '@/components/common/RiskBadge';
+import { DistrictRiskChartCard } from '@/components/domain/viz/VizCards';
 import MapView, { type MapMarker } from '@/components/domain/MapView';
 import { useAreaRisk, useFarms, useFarmRisks } from '@/api/hooks';
 import { useDistricts } from '@/api/hooks';
@@ -342,6 +343,8 @@ export default function OfficerDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {areaRiskQuery.data ? <DistrictRiskChartCard areaRisk={areaRiskQuery.data} /> : null}
 
       <Card className="mt-5">
         <CardHeader>
