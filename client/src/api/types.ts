@@ -1298,6 +1298,45 @@ export interface AdvisorAskInput {
   cropKey?: string;
   /** Selected farm; lets the assistant answer from the farm's own data. */
   farmId?: string;
+  /**
+   * How the question text was produced. Voice questions are browser
+   * speech-recognition transcripts (bn-BD); no audio is uploaded/stored.
+   */
+  inputSource?: 'typed' | 'voice_transcript';
+  /** Recent conversation turns; server keeps a sliding window of them. */
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+}
+
+export interface OcrFertilizerInput {
+  /** Base64 data URL (jpeg/png/webp, decoded ≤ 2 MB). */
+  imageDataUrl: string;
+  language: SupportedLanguage;
+}
+
+export interface OcrFertilizerResult {
+  unclear: boolean;
+  unclearReasonBn: string | null;
+  unclearReasonEn: string | null;
+  /** Verified-list product the label matched, or null (honest unclear). */
+  product: {
+    id: string;
+    name: string;
+    nameBn: string;
+    formula: string;
+    category: string;
+    selectable: boolean;
+    composition: Record<string, number> | null;
+  } | null;
+  /** Text as printed on the label (unverified OCR reading). */
+  extracted: {
+    name: string | null;
+    nameBn: string | null;
+    npk: string | null;
+    weight: string | null;
+    manufacturer: string | null;
+  };
+  constrainedToVerifiedList: true;
+  disclaimer: { en: string; bn: string };
 }
 
 export interface DiagnoseInput {
@@ -1342,6 +1381,18 @@ export interface AdvisorAskResult {
   sources: AdvisorSource[];
   dataGaps: string[];
   disclaimer: { en: string; bn: string };
+  /** Token-optimization / RAG audit metadata (model, routing, cache...). */
+  meta?: {
+    modelUsed?: string;
+    routingTier?: 'cheap' | 'standard';
+    routingReason?: string;
+    contextCache?: string;
+    retrievalMode?: string;
+    rerankMode?: string;
+    hydeUsed?: boolean;
+    historyTurnsKept?: number;
+    historyTurnsOmitted?: number;
+  };
 }
 
 export interface CropCatalogEntry {
@@ -1736,4 +1787,131 @@ export interface PushTestResult {
   configured: boolean;
   subscriptions: number;
   sent: number;
+}
+
+/* Round-3 track E — insights (forecasting, anomaly, clustering) + viz. */
+export interface MarketPriceForecast {
+  cropKey: string;
+  isEstimate: true;
+  unit: string | null;
+  currency: string | null;
+  market: string | null;
+  marketLevel: string | null;
+  history: Array<{ date: string; low: number; high: number; mid: number; source: string }>;
+  forecast:
+    | {
+        status: 'insufficient_history';
+        isEstimate: true;
+        method: 'holt_linear_trend';
+        dataPoints: number;
+        spanDays: number;
+        minDataPoints: number;
+        minSpanDays: number;
+        points: [];
+      }
+    | {
+        status: 'ok';
+        isEstimate: true;
+        method: 'holt_linear_trend';
+        dataPoints: number;
+        spanDays: number;
+        residualStdDev: number;
+        confidence: 'low' | 'medium';
+        points: Array<{
+          date: string;
+          horizonDays: number;
+          estimate: number;
+          lower: number;
+          upper: number;
+        }>;
+      };
+}
+
+export interface YieldList {
+  sourceYear: string;
+  bandPercent: number;
+  crops: Array<{
+    cropKey: string;
+    variants: Array<{
+      variantKey: string | null;
+      nameEn: string;
+      nameBn: string;
+      kgPerAcre: number;
+    }>;
+  }>;
+}
+
+export interface FarmAnomalies {
+  farmId: string;
+  available: boolean;
+  reason: string | null;
+  ndvi: {
+    status: 'ok' | 'insufficient_observations';
+    method: 'median_mad_modified_z';
+    observations: number;
+    minObservations?: number;
+    median?: number;
+    mad?: number;
+    anomalies: Array<{
+      date: string;
+      ndvi: number;
+      direction: 'below_typical' | 'above_typical';
+      modifiedZ: number | null;
+    }>;
+    sourceName: string;
+    sourceUrl: string;
+  } | null;
+  weather: {
+    status: 'ok' | 'unavailable';
+    source: string;
+    recentWindow: { startDate: string; endDate: string };
+    baselineYears: number;
+    deviations: Array<{
+      variable: 'tempMax' | 'precip';
+      recentMean: number;
+      baselineMean: number;
+      baselineStdDev: number;
+      zScore: number;
+      flagged: boolean;
+      recentDays: number;
+      baselineDays: number;
+    }>;
+  } | null;
+}
+
+export interface OfficerSegments {
+  status: 'ok' | 'insufficient_farms';
+  method: 'k_means';
+  farmCount: number;
+  minFarms?: number;
+  k?: number;
+  features?: string[];
+  iterations?: number;
+  segments: Array<{
+    cluster: number;
+    farmCount: number;
+    avgRiskRank: number;
+    avgSizeInDecimal: number | null;
+    avgCropCount: number;
+    topDistricts: Array<{ district: string; count: number }>;
+    topCrops: Array<{ crop: string; count: number }>;
+    riskLevels: { unknown: number; low: number; moderate: number; high: number };
+  }>;
+  byDistrict: Array<{ district: string; count: number }>;
+  byCrop: Array<{ crop: string; count: number }>;
+  byRiskLevel: { unknown: number; low: number; moderate: number; high: number };
+}
+
+export interface RiskTrajectory {
+  district: string;
+  districtBn: string;
+  isEstimate: true;
+  method: 'heuristic_thresholds_on_open_meteo_forecast';
+  days: Array<{
+    date: string;
+    heat: 'low' | 'moderate' | 'high' | 'unknown';
+    heavyRain: 'low' | 'moderate' | 'high' | 'unknown';
+    coldWave: 'low' | 'moderate' | 'high' | 'unknown';
+    overall: 'low' | 'moderate' | 'high' | 'unknown';
+  }>;
 }

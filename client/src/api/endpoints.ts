@@ -41,6 +41,8 @@ import type {
   AdvisorAskResult,
   DiagnoseInput,
   DiagnoseResult,
+  OcrFertilizerInput,
+  OcrFertilizerResult,
   CropCatalogEntry,
   CropRecommendationResult,
   CropCareLog,
@@ -81,6 +83,11 @@ import type {
   SupportReportInput,
   User,
   CropYieldInfo,
+  FarmAnomalies,
+  MarketPriceForecast,
+  OfficerSegments,
+  RiskTrajectory,
+  YieldList,
   PushPublicKey,
   PushTestResult,
 } from './types';
@@ -109,6 +116,7 @@ export const api = {
     remove: (id: string) => apiRequest<undefined>(`/farms/${id}`, { method: 'DELETE' }),
     risk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk`),
     ndvi: (id: string) => apiRequest<FarmNdvi>(`/farms/${id}/ndvi`),
+    anomalies: (id: string) => apiRequest<FarmAnomalies>(`/farms/${id}/anomalies`),
     weather: (id: string, params: { start?: string; end?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.start) search.set('start', params.start);
@@ -255,9 +263,16 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         body: input,
         timeoutMs: 60_000,
       }),
+    ocrFertilizer: (input: OcrFertilizerInput) =>
+      apiRequest<OcrFertilizerResult>('/assistant/ocr-fertilizer', {
+        method: 'POST',
+        body: input,
+        timeoutMs: 60_000,
+      }),
   },
   officer: {
     messageThreads: () => apiRequest<OfficerMessageThread[]>('/officer/message-threads'),
+    segments: () => apiRequest<OfficerSegments>('/officer/segments'),
     farmers: (params: { page?: number; limit?: number; district?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.page) search.set('page', String(params.page));
@@ -453,8 +468,17 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         `/market/crops/${encodeURIComponent(key)}`,
         { unwrap: false },
       ).then((res) => res.data),
+    forecast: (key: string) =>
+      apiRequest<{ source: string; retrievedAt: string; data: MarketPriceForecast }>(
+        `/market/crops/${encodeURIComponent(key)}/forecast`,
+        { unwrap: false },
+      ).then((res) => res.data),
   },
   yield: {
+    list: () =>
+      apiRequest<{ source: string; data: YieldList }>('/yield', { unwrap: false }).then(
+        (res) => res.data,
+      ),
     crop: (key: string) =>
       apiRequest<{ source: string; data: CropYieldInfo }>(
         `/yield/${encodeURIComponent(key)}`,
@@ -480,6 +504,11 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         districtBn: res.data.districtBn,
         days: res.data.days,
       })),
+    riskTrajectory: (district: string) =>
+      apiRequest<{ source: string; retrievedAt: string; data: RiskTrajectory }>(
+        `/weather/risk-trajectory?district=${encodeURIComponent(district)}`,
+        { unwrap: false },
+      ).then((res) => res.data),
   },
   push: {
     publicKey: () => apiRequest<PushPublicKey>('/push/public-key'),
