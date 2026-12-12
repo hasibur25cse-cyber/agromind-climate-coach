@@ -1,6 +1,11 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
+import {
+  __setRedisClientForTests,
+  clearMemoryCache,
+  type RedisLike,
+} from '../src/services/cache.js';
 import {
   MARKET_CROPS,
   estimateMarketPrice,
@@ -247,5 +252,52 @@ describe('GET /api/market routes', () => {
     const res = await request(app).get('/api/market/crops/not-a-crop');
     expect(res.status).toBe(404);
     expect(res.body.success).toBe(false);
+  });
+});
+
+describe('market endpoints survive cache failure (2026-12-13 prod 500 regression)', () => {
+  afterEach(() => {
+    __setRedisClientForTests(undefined);
+    clearMemoryCache();
+  });
+
+  it('GET /api/market/crops is 200 when every Redis command throws', async () => {
+    const broken: RedisLike = {
+      get: async () => {
+        throw new Error('Invalid URL');
+      },
+      set: async () => {
+        throw new Error('Invalid URL');
+      },
+      del: async () => {
+        throw new Error('Invalid URL');
+      },
+    };
+    __setRedisClientForTests(broken);
+    clearMemoryCache();
+    const res = await request(app).get('/api/market/crops');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.crops.length).toBeGreaterThanOrEqual(13);
+  });
+
+  it('GET /api/market/crops/:key/forecast is 200 when Redis throws', async () => {
+    const broken: RedisLike = {
+      get: async () => {
+        throw new Error('connection refused');
+      },
+      set: async () => {
+        throw new Error('connection refused');
+      },
+      del: async () => {
+        throw new Error('connection refused');
+      },
+    };
+    __setRedisClientForTests(broken);
+    clearMemoryCache();
+    const res = await request(app).get('/api/market/crops/rice/forecast');
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.forecast.status).toBeDefined();
   });
 });
