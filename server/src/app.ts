@@ -13,6 +13,7 @@ import { requestIdMiddleware } from './middleware/requestId.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
 import { healthRoutes } from './routes/health.routes.js';
+import { systemRoutes } from './routes/system.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { farmRoutes } from './routes/farm.routes.js';
 import { cropCareRoutes } from './routes/cropCare.routes.js';
@@ -38,6 +39,9 @@ import { pestRoutes } from './routes/pest.routes.js';
 import { communityRoutes } from './routes/community.routes.js';
 import { weatherRoutes } from './routes/weather.routes.js';
 import { pushRoutes } from './routes/push.routes.js';
+import { mcpHttpRoutes } from './mcp/http.js';
+import { registerMcpTools } from './services/aiStatus.js';
+import { agentsRoutes } from './routes/agents.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -103,7 +107,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
       origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id'],
+      // MCP Streamable HTTP clients send MCP-Protocol-Version (and, in
+      // stateful setups, Mcp-Session-Id / Last-Event-Id) — allow them so
+      // browser-based MCP hosts are not blocked by CORS preflight.
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Request-Id',
+        'MCP-Protocol-Version',
+        'Mcp-Session-Id',
+        'Last-Event-Id',
+      ],
+      exposedHeaders: ['Mcp-Session-Id'],
     }),
   );
 
@@ -142,6 +157,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // Health and System Diagnostics
   app.use('/api/health', healthRoutes);
+  app.use('/api/system', systemRoutes);
 
   // Domain API Routes
   app.use('/api/auth', authRoutes);
@@ -169,6 +185,17 @@ app.use('/api/farms', noteRoutes);
   app.use('/api/community', communityRoutes);
   app.use('/api/weather', weatherRoutes);
   app.use('/api/push', pushRoutes);
+  app.use('/api/agents', agentsRoutes);
+
+  // MCP server (Streamable HTTP, stateless, read-only public agriculture
+  // data — see src/mcp/README.md). Mounted outside /api so MCP clients
+  // connect to a clean /mcp URL; it has its own rate limiter.
+  app.use('/mcp', mcpHttpRoutes);
+  // Integration: report the real mounted MCP tools in ai-status.
+  registerMcpTools(
+    ['crop_recommendations', 'market_prices', 'weather_forecast', 'pest_risks', 'yield_estimate'],
+    { enabled: true },
+  );
 
   // In production, serve the built SPA from the same origin. Development keeps
   // the Vite dev server and proxy in charge of the client.
