@@ -261,9 +261,15 @@ export interface ICommunityMedia {
   /** Photos: base64 data URL (validated server-side, ~2 MB cap) when
    *  object storage is not configured. */
   dataUrl?: string;
-  /** Videos: external link only. Photos: public object-storage URL
-   *  (Backblaze B2) when B2 is configured — then dataUrl is absent. */
+  /** Videos: external link only. Photos: display URL. For B2-stored
+   *  photos this is a fresh presigned GET URL generated per read
+   *  (private bucket) or the public URL when B2_PUBLIC_URL is set —
+   *  it is never persisted for key-backed photos. */
   url?: string;
+  /** Photos stored in Backblaze B2: the object key persisted in
+   *  MongoDB. Server-side only; stripped from API responses, which
+   *  carry a fresh `url` instead. */
+  key?: string;
 }
 
 export interface ICommunityAuthor {
