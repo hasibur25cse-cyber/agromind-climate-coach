@@ -258,9 +258,11 @@ export type IncentiveStatus = 'none' | 'requested' | 'reviewing' | 'arranged';
 
 export interface ICommunityMedia {
   type: CommunityMediaType;
-  /** Photos are stored as base64 data URLs (validated server-side, ~2 MB cap). */
+  /** Photos: base64 data URL (validated server-side, ~2 MB cap) when
+   *  object storage is not configured. */
   dataUrl?: string;
-  /** Videos are never stored as binaries — only an external link. */
+  /** Videos: external link only. Photos: public object-storage URL
+   *  (Backblaze B2) when B2 is configured — then dataUrl is absent. */
   url?: string;
 }
 
