@@ -31,6 +31,8 @@ import { Alert } from '@/components/ui/alert';
 import { Select } from '@/components/ui/input';
 import { PageHeader, ErrorState, EmptyState, StatsSkeleton, ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
+import { AdminStatsChartCard } from '@/components/domain/viz/VizCards';
+import { AiStatusCard } from '@/components/domain/AiStatusCard';
 import {
   useAdminAuditLog,
   useAdminStats,
@@ -103,6 +105,7 @@ export default function AdminDashboardPage() {
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminHealth });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.aiStatus });
     void queryClient.invalidateQueries({ queryKey: queryKeys.adminAuditLog(auditPage, auditAction || undefined) });
   };
 
@@ -215,6 +218,8 @@ export default function AdminDashboardPage() {
               hint={`${t('admin.dashboard.supportOpenHint')}: ${formatNumber(stats.support.open, i18n.language)}`}
             />
           </section>
+
+          <AdminStatsChartCard stats={stats} />
         </>
       )}
 
@@ -400,6 +405,8 @@ export default function AdminDashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <AiStatusCard className="mt-6" />
 
       <Card className="mt-6">
         <CardHeader>
