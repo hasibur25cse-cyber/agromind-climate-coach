@@ -1,0 +1,1225 @@
+{
+  "runDate": "2026-12-12",
+  "summary": {
+    "totalItems": 45,
+    "positiveItems": 41,
+    "negativeItems": 4,
+    "corpusChunks": 46,
+    "precisionAt": {
+      "1": 0.8537,
+      "3": 0.3252,
+      "5": 0.2
+    },
+    "recallAt": {
+      "1": 0.8415,
+      "3": 0.939,
+      "5": 0.9634
+    },
+    "hitAt": {
+      "1": 0.8537,
+      "3": 0.9512,
+      "5": 0.9756
+    },
+    "mrr": 0.9033,
+    "groundingPassRate": 0.9756,
+    "meanUnsupportedClaims": 0.0244,
+    "negativeRejectionRate": 0.75,
+    "byLang": {
+      "bn": {
+        "items": 30,
+        "recallAt5": 0.95,
+        "hitAt5": 0.9667,
+        "groundingPassRate": 0.9667
+      },
+      "en": {
+        "items": 11,
+        "recallAt5": 1,
+        "hitAt5": 1,
+        "groundingPassRate": 1
+      }
+    },
+    "items": [
+      {
+        "id": "bn-heat-01",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-28",
+          "seed-4",
+          "seed-0",
+          "seed-1",
+          "seed-15"
+        ],
+        "topScore": 12,
+        "firstRelevantRank": 3,
+        "precisionAt": {
+          "1": 0,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 0,
+          "3": 0.5,
+          "5": 0.5
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-heat-02",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-1",
+          "seed-4",
+          "seed-0",
+          "seed-28",
+          "seed-3"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-heat-03",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-2",
+          "seed-3",
+          "seed-6",
+          "seed-19",
+          "seed-28"
+        ],
+        "topScore": 12,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-heat-04",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-3",
+          "seed-0",
+          "seed-2",
+          "seed-1",
+          "seed-14"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-heat-05",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-4",
+          "seed-28",
+          "seed-3",
+          "seed-0",
+          "seed-1"
+        ],
+        "topScore": 16,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-01",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-5",
+          "seed-10",
+          "seed-12",
+          "seed-9",
+          "seed-1"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.6666666666666666,
+          "5": 0.4
+        },
+        "recallAt": {
+          "1": 0.5,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-02",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-28",
+          "seed-6",
+          "seed-21",
+          "seed-3",
+          "seed-4"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 2,
+        "precisionAt": {
+          "1": 0,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 0,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-03",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-7",
+          "seed-15",
+          "seed-0",
+          "seed-16",
+          "seed-2"
+        ],
+        "topScore": 14,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-04",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-8",
+          "seed-15",
+          "seed-18",
+          "seed-25",
+          "seed-9"
+        ],
+        "topScore": 16,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-05",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-9",
+          "seed-8",
+          "seed-15",
+          "seed-16",
+          "seed-18"
+        ],
+        "topScore": 8,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-06",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-10",
+          "seed-20",
+          "seed-12",
+          "seed-14",
+          "seed-15"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-07",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-11",
+          "seed-0",
+          "seed-10",
+          "seed-15",
+          "seed-16"
+        ],
+        "topScore": 12,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-08",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-12",
+          "seed-10",
+          "seed-14",
+          "seed-18",
+          "seed-2"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-rain-09",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-13",
+          "seed-18",
+          "seed-28",
+          "seed-6",
+          "seed-8"
+        ],
+        "topScore": 2,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-01",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-14",
+          "seed-18",
+          "seed-0",
+          "seed-2",
+          "seed-12"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-02",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-15",
+          "seed-14",
+          "seed-2",
+          "seed-0",
+          "seed-1"
+        ],
+        "topScore": 12,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-03",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-16",
+          "seed-15",
+          "seed-2",
+          "seed-0",
+          "seed-21"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-04",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-14",
+          "seed-17",
+          "seed-18",
+          "seed-20",
+          "seed-10"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": 2,
+        "precisionAt": {
+          "1": 0,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 0,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-05",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-18",
+          "seed-28",
+          "seed-6",
+          "seed-13",
+          "seed-19"
+        ],
+        "topScore": 14,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-06",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-0",
+          "seed-1",
+          "seed-10",
+          "seed-12",
+          "seed-14"
+        ],
+        "topScore": 2,
+        "firstRelevantRank": null,
+        "precisionAt": {
+          "1": 0,
+          "3": 0,
+          "5": 0
+        },
+        "recallAt": {
+          "1": 0,
+          "3": 0,
+          "5": 0
+        },
+        "unsupportedClaims": [
+          "20"
+        ],
+        "grounded": false,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-07",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-20",
+          "seed-18",
+          "seed-14",
+          "seed-27",
+          "seed-12"
+        ],
+        "topScore": 14,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-drought-08",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-21",
+          "seed-15",
+          "seed-2",
+          "seed-0",
+          "seed-1"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-01",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-22",
+          "seed-11",
+          "seed-23",
+          "seed-26",
+          "seed-27"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-02",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-23",
+          "seed-14",
+          "seed-17",
+          "seed-18",
+          "seed-20"
+        ],
+        "topScore": 10,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-03",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-23",
+          "seed-24",
+          "seed-22",
+          "seed-28",
+          "seed-8"
+        ],
+        "topScore": 4,
+        "firstRelevantRank": 2,
+        "precisionAt": {
+          "1": 0,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 0,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-04",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-25",
+          "seed-0",
+          "seed-15",
+          "seed-16",
+          "seed-2"
+        ],
+        "topScore": 8,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-05",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-26",
+          "seed-27",
+          "seed-10",
+          "seed-11",
+          "seed-12"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-06",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-12",
+          "seed-14",
+          "seed-18",
+          "seed-20",
+          "seed-27"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": 5,
+        "precisionAt": {
+          "1": 0,
+          "3": 0,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 0,
+          "3": 0,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-07",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-28",
+          "seed-4",
+          "seed-0",
+          "seed-1",
+          "seed-2"
+        ],
+        "topScore": 18,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "bn-cold-08",
+        "lang": "bn",
+        "negative": false,
+        "retrievedIds": [
+          "seed-29",
+          "seed-2",
+          "seed-22",
+          "seed-28",
+          "seed-4"
+        ],
+        "topScore": 14,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-rice",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-30",
+          "seed-31",
+          "seed-32",
+          "seed-33",
+          "seed-34"
+        ],
+        "topScore": 23,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-wheat",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-31",
+          "seed-30",
+          "seed-32",
+          "seed-33",
+          "seed-34"
+        ],
+        "topScore": 19,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-lentil",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-32",
+          "seed-30",
+          "seed-31",
+          "seed-33",
+          "seed-34"
+        ],
+        "topScore": 19,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-potato",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-34",
+          "seed-30",
+          "seed-31",
+          "seed-33",
+          "seed-41"
+        ],
+        "topScore": 11,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-maize",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-41",
+          "seed-30",
+          "seed-31",
+          "seed-32",
+          "seed-33"
+        ],
+        "topScore": 17,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-tomato",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-45",
+          "seed-30",
+          "seed-31",
+          "seed-32",
+          "seed-33"
+        ],
+        "topScore": 13,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-kc-onion",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-46",
+          "seed-30",
+          "seed-31",
+          "seed-33",
+          "seed-41"
+        ],
+        "topScore": 15,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-rot-01",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-36",
+          "seed-37",
+          "seed-39",
+          "seed-38",
+          "seed-0"
+        ],
+        "topScore": 16,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-rot-02",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-37",
+          "seed-38",
+          "seed-39",
+          "seed-30",
+          "seed-32"
+        ],
+        "topScore": 20,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-rot-03",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-38",
+          "seed-37",
+          "seed-36",
+          "seed-39",
+          "seed-0"
+        ],
+        "topScore": 16,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "en-rot-04",
+        "lang": "en",
+        "negative": false,
+        "retrievedIds": [
+          "seed-39",
+          "seed-36",
+          "seed-37",
+          "seed-38",
+          "seed-34"
+        ],
+        "topScore": 16,
+        "firstRelevantRank": 1,
+        "precisionAt": {
+          "1": 1,
+          "3": 0.3333333333333333,
+          "5": 0.2
+        },
+        "recallAt": {
+          "1": 1,
+          "3": 1,
+          "5": 1
+        },
+        "unsupportedClaims": [],
+        "grounded": true,
+        "correctlyRejected": null
+      },
+      {
+        "id": "neg-mustard-kc",
+        "lang": "en",
+        "negative": true,
+        "retrievedIds": [
+          "seed-30",
+          "seed-31",
+          "seed-32",
+          "seed-33",
+          "seed-34"
+        ],
+        "topScore": 6,
+        "firstRelevantRank": null,
+        "precisionAt": {},
+        "recallAt": {},
+        "unsupportedClaims": [],
+        "grounded": false,
+        "correctlyRejected": false
+      },
+      {
+        "id": "neg-price-bn",
+        "lang": "bn",
+        "negative": true,
+        "retrievedIds": [],
+        "topScore": 0,
+        "firstRelevantRank": null,
+        "precisionAt": {},
+        "recallAt": {},
+        "unsupportedClaims": [],
+        "grounded": false,
+        "correctlyRejected": true
+      },
+      {
+        "id": "neg-dose-en",
+        "lang": "en",
+        "negative": true,
+        "retrievedIds": [
+          "seed-28",
+          "seed-4",
+          "seed-0",
+          "seed-1",
+          "seed-10"
+        ],
+        "topScore": 4,
+        "firstRelevantRank": null,
+        "precisionAt": {},
+        "recallAt": {},
+        "unsupportedClaims": [],
+        "grounded": false,
+        "correctlyRejected": true
+      },
+      {
+        "id": "neg-pump-en",
+        "lang": "en",
+        "negative": true,
+        "retrievedIds": [
+          "seed-1",
+          "seed-14",
+          "seed-17",
+          "seed-18",
+          "seed-20"
+        ],
+        "topScore": 2,
+        "firstRelevantRank": null,
+        "precisionAt": {},
+        "recallAt": {},
+        "unsupportedClaims": [],
+        "grounded": false,
+        "correctlyRejected": true
+      }
+    ]
+  },
+  "judge": null,
+  "judgeSkipReason": "EVAL_JUDGE not set"
+}
