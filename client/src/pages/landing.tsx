@@ -484,6 +484,50 @@ export default function LandingPage() {
         </div>
       </section>
 
+
+      {/* Business teaser (Round 3 G): compact strip to the public /docs page.
+          Proposed prices are labelled proposed; no traction is claimed. */}
+      <section id="business" className="cv-auto scroll-mt-24 pb-10 sm:pb-12">
+        <div className="container">
+          <Reveal>
+            <div className="rounded-3xl border border-primary/25 bg-card px-6 py-6 shadow-sm sm:px-8">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="min-w-0 max-w-xl">
+                  <p className="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                    {t('r3g.teaserEyebrow')}
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl">{t('r3g.teaserTitle')}</h2>
+                  <p className="mt-1.5 text-sm leading-7 text-muted-foreground">
+                    {t('r3g.teaserBody')}
+                  </p>
+                  <p className="mt-2 text-xs text-muted-foreground">{t('r3g.teaserNote')}</p>
+                </div>
+                <div className="shrink-0">
+                  <ul className="flex flex-wrap gap-2 lg:justify-end">
+                    {[t('r3g.teaserFarmer'), t('r3g.teaserOfficer'), t('r3g.teaserApi')].map(
+                      (label) => (
+                        <li
+                          key={label}
+                          className="rounded-full border border-primary/25 bg-primary-soft/40 px-3 py-1.5 text-xs font-semibold text-primary"
+                        >
+                          {label}
+                        </li>
+                      ),
+                    )}
+                  </ul>
+                  <Button asChild size="lg" className="mt-4 w-full lg:w-auto">
+                    <Link to="/docs">
+                      {t('r3g.teaserCta')}
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       <section id="faq" className="cv-auto scroll-mt-24 border-y border-border bg-sand/70 py-12 sm:py-16">
         <div className="container">
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">

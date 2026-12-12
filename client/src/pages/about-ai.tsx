@@ -24,6 +24,7 @@ import { Card } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { AiStatusCard } from '@/components/domain/AiStatusCard';
+import { YieldPlotlyCard } from '@/components/domain/viz/InsightsCards';
 
 const sections = [
   { id: 'weather', icon: CloudSun, titleKey: 'aboutAi.dataTitle' },
@@ -404,6 +405,8 @@ export default function AboutAiPage() {
                 ))}
               </ul>
             </Section>
+
+            <YieldPlotlyCard />
 
             <Card className="border-accent/25 bg-accent-soft/50 p-6">
               <div className="flex items-start gap-3">
