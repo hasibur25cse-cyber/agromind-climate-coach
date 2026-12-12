@@ -11,7 +11,7 @@ import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { notifyOfficerAdvice } from '../services/push.js';
-import { resolveStoredMedia } from '../services/objectStorage.js';
+import { resolveMediaForRead, resolveStoredMedia } from '../services/objectStorage.js';
 
 const router = Router();
 
@@ -103,10 +103,18 @@ async function commentCounts(postIds: string[]): Promise<Map<string, number>> {
   return new Map(rows.map((row) => [String(row._id), row.count]));
 }
 
-function serializePost(post: ICommunityPostDocument, commentCount = 0): Record<string, unknown> {
+async function serializePost(
+  post: ICommunityPostDocument,
+  commentCount = 0,
+): Promise<Record<string, unknown>> {
   const json = post.toJSON() as unknown as Record<string, unknown>;
   json.pinned = Boolean(json.pinned);
   json.commentCount = commentCount;
+  // B2 photos persist only the object key (private bucket); attach a
+  // fresh presigned display URL for this response.
+  json.media = await resolveMediaForRead(
+    (json.media as ICommunityMedia | null | undefined) ?? null,
+  );
   return json;
 }
 
@@ -115,10 +123,10 @@ function serializePost(post: ICommunityPostDocument, commentCount = 0): Record<s
  * needs $ifNull so legacy posts without the pinned field order correctly).
  * Mirrors the shape serializePost produces for Mongoose documents.
  */
-function serializeAggregatedPost(
+async function serializeAggregatedPost(
   doc: Record<string, unknown>,
   commentCount = 0,
-): Record<string, unknown> {
+): Promise<Record<string, unknown>> {
   const { _id, __v, pinnedFlag, ...rest } = doc;
   const author = rest.author as
     | (Record<string, unknown> & { toJSON?: () => Record<string, unknown> })
@@ -136,6 +144,9 @@ function serializeAggregatedPost(
     delete authorJson.__v;
     rest.author = authorJson;
   }
+  rest.media = await resolveMediaForRead(
+    (rest.media as ICommunityMedia | null | undefined) ?? null,
+  );
   return {
     ...rest,
     id: String(_id),
@@ -201,8 +212,10 @@ router.get(
 
       res.status(200).json({
         success: true,
-        data: posts.map((post) =>
-          serializeAggregatedPost(post, counts.get(String(post._id)) ?? 0),
+        data: await Promise.all(
+          posts.map((post) =>
+            serializeAggregatedPost(post, counts.get(String(post._id)) ?? 0),
+          ),
         ),
       });
     } catch (error) {
@@ -222,7 +235,7 @@ router.post(
       const user = req.user!;
       const input = req.body as CreatePostInput;
       // Track 5: photos go to Backblaze B2 when configured (stored as
-      // media.url); otherwise the base64 data URL is stored as before.
+      // media.key, presigned per read); otherwise base64 as before.
       // A B2 failure falls back to base64 — the post is never lost.
       const media = await resolveStoredMedia(validateMedia(input.media));
 
@@ -283,7 +296,7 @@ router.post(
         }).catch(() => undefined);
       }
 
-      res.status(201).json({ success: true, data: serializePost(post, 0) });
+      res.status(201).json({ success: true, data: await serializePost(post, 0) });
     } catch (error) {
       next(error);
     }
@@ -361,7 +374,7 @@ router.patch(
       await post.save();
 
       const counts = await commentCounts([post.id as string]);
-      res.status(200).json({ success: true, data: serializePost(post, counts.get(post.id as string) ?? 0) });
+      res.status(200).json({ success: true, data: await serializePost(post, counts.get(post.id as string) ?? 0) });
     } catch (error) {
       next(error);
     }
@@ -392,7 +405,7 @@ router.patch(
       await post.save();
 
       const counts = await commentCounts([post.id as string]);
-      res.status(200).json({ success: true, data: serializePost(post, counts.get(post.id as string) ?? 0) });
+      res.status(200).json({ success: true, data: await serializePost(post, counts.get(post.id as string) ?? 0) });
     } catch (error) {
       next(error);
     }

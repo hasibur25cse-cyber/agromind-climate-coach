@@ -28,6 +28,7 @@ import {
 import { env } from '../config/env.js';
 import { getDbStatus, isDbConnected } from '../config/db.js';
 import { activeLlmModel, isLlmConfigured } from '../services/llm.js';
+import { resolveMediaForRead } from '../services/objectStorage.js';
 
 const router = Router();
 
@@ -1405,14 +1406,16 @@ router.get(
         commentRows.map((row) => [String(row._id), row.count]),
       );
 
-      const data = posts.map((post) => {
+      const data = await Promise.all(posts.map(async (post) => {
         const lean = post as unknown as LeanRecord;
         const base = withId(lean);
         // Photo data URLs can be ~2 MB each — the moderation list only needs
-        // to know the media kind and any external video URL, not the payload.
+        // to know the media kind and a display URL, not the payload. B2
+        // photos persist only the key (private bucket), so presign per read.
+        const resolved = await resolveMediaForRead(post.media ?? null);
         const media =
-          post.media != null
-            ? { type: post.media.type, url: post.media.url ?? null }
+          resolved != null
+            ? { type: resolved.type, url: resolved.url ?? null }
             : null;
         return {
           ...base,
@@ -1420,7 +1423,7 @@ router.get(
           media,
           commentCount: commentCountByPost.get(String(post._id)) ?? 0,
         };
-      });
+      }));
 
       res.status(200).json({
         success: true,
