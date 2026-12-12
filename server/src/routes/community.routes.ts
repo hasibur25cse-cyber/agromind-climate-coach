@@ -11,6 +11,7 @@ import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { notifyOfficerAdvice } from '../services/push.js';
+import { resolveStoredMedia } from '../services/objectStorage.js';
 
 const router = Router();
 
@@ -220,7 +221,10 @@ router.post(
     try {
       const user = req.user!;
       const input = req.body as CreatePostInput;
-      const media = validateMedia(input.media);
+      // Track 5: photos go to Backblaze B2 when configured (stored as
+      // media.url); otherwise the base64 data URL is stored as before.
+      // A B2 failure falls back to base64 — the post is never lost.
+      const media = await resolveStoredMedia(validateMedia(input.media));
 
       if (!input.text && !media) {
         throw new AppError('Write something or attach a photo / video link', 400, 'EMPTY_POST');

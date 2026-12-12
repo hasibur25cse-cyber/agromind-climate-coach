@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { isDbConnected, getDbStatus } from '../config/db.js';
+import { getStorageModes } from '../services/storageModes.js';
 
 const router = Router();
 
@@ -19,6 +20,11 @@ router.get('/', (_req: Request, res: Response): void => {
       status: dbStatus,
       ready,
     },
+    // Track 5 storage backends: configuration state only (env-gated).
+    // e.g. vector.retrieval is 'keyword' until DATABASE_URL + an
+    // embedding key are set; objectStorage.mode 'base64' until B2_* are
+    // set; cache.mode 'memory' until REDIS_URL is set.
+    storage: getStorageModes(),
     uptimeSeconds: Math.floor(process.uptime()),
     version: '1.0.0',
   });

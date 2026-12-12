@@ -27,7 +27,7 @@ import {
 } from '../data/marketData.js';
 import { env } from '../config/env.js';
 import { getDbStatus, isDbConnected } from '../config/db.js';
-import { isLlmConfigured } from '../services/llm.js';
+import { activeLlmModel, isLlmConfigured } from '../services/llm.js';
 
 const router = Router();
 
@@ -703,7 +703,7 @@ router.get(
           llm: {
             configured: isLlmConfigured(),
             provider: env.LLM_PROVIDER,
-            model: env.LLM_MODEL,
+            model: activeLlmModel(),
           },
           knowledge: {
             sources: sourceTotal,
