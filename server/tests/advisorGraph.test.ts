@@ -18,6 +18,8 @@ vi.mock('../src/services/qaRetrieval.js', () => ({
 vi.mock('../src/services/llm.js', () => ({
   generateGroundedAnswer: mockGenerate,
   isLlmConfigured: mockLlmConfigured,
+  // Round 3 Track A: HyDE generator; null = fall back to original query.
+  generateHypotheticalDocument: vi.fn(async () => null),
 }));
 
 import { askAdvisorLegacy } from '../src/services/advisorQa.js';
@@ -49,7 +51,7 @@ describe('LangGraph advisor routing', () => {
       question: 'What is the correct pesticide dose for rice?',
       language: 'en',
     });
-    expect(visited).toEqual(['classify_intent', 'retrieval', 'safety_gate']);
+    expect(visited).toEqual(['classify_intent', 'query_rewrite', 'retrieval', 'safety_gate']);
     expect(result.escalated).toBe(true);
     expect(result.escalationReason).toBe('CHEMICAL_DOSE_ESCALATED');
     expect(result.sources[0].chunkId).toBe('chunk-1');
@@ -64,6 +66,7 @@ describe('LangGraph advisor routing', () => {
     });
     expect(visited).toEqual([
       'classify_intent',
+      'query_rewrite',
       'retrieval',
       'safety_gate',
       'farm_route',
@@ -102,6 +105,7 @@ describe('LangGraph advisor routing', () => {
     });
     expect(visited).toEqual([
       'classify_intent',
+      'query_rewrite',
       'retrieval',
       'safety_gate',
       'farm_route',
@@ -133,6 +137,7 @@ describe('LangGraph advisor routing', () => {
     });
     expect(visited).toEqual([
       'classify_intent',
+      'query_rewrite',
       'retrieval',
       'safety_gate',
       'farm_route',

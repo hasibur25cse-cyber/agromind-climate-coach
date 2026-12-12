@@ -277,7 +277,7 @@ describe('Track 5: pgvector store (mocked pg pool)', () => {
       ],
       embed: async (text) => (text === 'one' ? fakeEmbedding : null),
     });
-    expect(result).toEqual({ total: 2, embedded: 1, skipped: 1 });
+    expect(result).toEqual({ total: 2, embedded: 1, skipped: 1, duplicatesSkipped: 0, semanticSubChunks: 0 });
     expect(queries).toHaveLength(1); // only the successful chunk upserted
   });
 
