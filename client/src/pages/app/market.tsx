@@ -40,6 +40,7 @@ import type {
   MarketPriceHistoryPoint,
 } from '@/api/types';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
+import { MarketForecastCard } from '@/components/domain/viz/InsightsCards';
 
 /**
  * Crop Market tab (Round 2, Phase B1 — plan point 1).
@@ -376,6 +377,8 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
           </CardContent>
         </Card>
       ) : null}
+
+      <MarketForecastCard cropKey={detail.key} />
 
       {/* Estimate — prominently labelled, never presented as a forecast */}
       {estimate ? (

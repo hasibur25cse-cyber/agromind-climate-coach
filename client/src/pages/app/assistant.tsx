@@ -22,6 +22,9 @@ import {
 } from '@/lib/assistant';
 import { displayCrops } from '@/lib/crops';
 import { DiagnoseCard } from './DiagnoseCard';
+import { OcrFertilizerCard } from './OcrFertilizerCard';
+import { VoiceQuestionButton } from './VoiceQuestionButton';
+import { mergeTranscript } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 
 interface ChatMessage {
@@ -55,6 +58,10 @@ export default function AssistantPage() {
     { id: 0, role: 'assistant', text: t('assistant.greeting') },
   ]);
   const [input, setInput] = useState('');
+  // Voice questions: transcript fills the box (editable before send) and
+  // is labelled voice_transcript; no audio is uploaded or stored.
+  const [inputSource, setInputSource] = useState<'typed' | 'voice_transcript'>('typed');
+  const voiceBaseRef = useRef('');
   const [busyAction, setBusyAction] = useState<QuickAction | 'ask' | null>(null);
   const [awaitingSymptoms, setAwaitingSymptoms] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -68,13 +75,34 @@ export default function AssistantPage() {
 
   const fail = () => toast({ description: t('errors.server'), variant: 'error' });
 
-  const askAdvisor = async (question: string, cropKey?: string) => {
+  const askAdvisor = async (
+    question: string,
+    cropKey?: string,
+    source: 'typed' | 'voice_transcript' = 'typed',
+  ) => {
     setBusyAction('ask');
     try {
       // The selected farm travels with the question so the server can route
       // to the farm's own data (dose tables, risk snapshots, care tasks)
       // and answer directly in this chat.
-      const result = await api.advisor.ask({ question, language, cropKey, farmId: selectedFarm?.id });
+      // Recent turns travel as history; the server sliding-window trims
+      // them (default last 6) and honestly labels omitted older turns.
+      // The greeting (id 0) and the current question are excluded.
+      const history = messages
+        .filter((message) => message.id !== 0)
+        .slice(-12)
+        .map((message) => ({
+          role: message.role,
+          content: message.text.slice(0, 1000),
+        }));
+      const result = await api.advisor.ask({
+        question,
+        language,
+        cropKey,
+        farmId: selectedFarm?.id,
+        inputSource: source,
+        history: history.length > 0 ? history : undefined,
+      });
       push({ role: 'assistant', text: result.answer, sources: result.sources });
     } catch {
       fail();
@@ -193,13 +221,15 @@ export default function AssistantPage() {
     event.preventDefault();
     const question = input.trim();
     if (!question || busyAction) return;
+    const source = inputSource;
     setInput('');
+    setInputSource('typed');
     push({ role: 'user', text: question });
     if (awaitingSymptoms) {
       setAwaitingSymptoms(false);
-      await askAdvisor(question, selectedCrop || crops[0]?.entry.name);
+      await askAdvisor(question, selectedCrop || crops[0]?.entry.name, source);
     } else {
-      await askAdvisor(question, selectedCrop || undefined);
+      await askAdvisor(question, selectedCrop || undefined, source);
     }
   };
 
@@ -224,6 +254,10 @@ export default function AssistantPage() {
       <DiagnoseCard
         cropOptions={crops.map((crop) => crop.entry.name)}
         officerLink={selectedFarm ? `/app/farms/${selectedFarm.id}` : '/app/help'}
+      />
+
+      <OcrFertilizerCard
+        fertilizerLink={selectedFarm ? `/app/farms/${selectedFarm.id}?tab=fertilizer` : '/app/help'}
       />
 
       {farms.length === 0 ? (
@@ -324,6 +358,16 @@ export default function AssistantPage() {
               placeholder={awaitingSymptoms ? t('assistant.symptomsPlaceholder') : t('assistant.placeholder')}
               aria-label={t('assistant.placeholder')}
               disabled={busyAction !== null}
+            />
+            <VoiceQuestionButton
+              disabled={busyAction !== null}
+              onStart={() => {
+                voiceBaseRef.current = input;
+                setInputSource('voice_transcript');
+              }}
+              onTranscript={(transcript) =>
+                setInput(mergeTranscript(voiceBaseRef.current, transcript))
+              }
             />
             <Button type="submit" disabled={!input.trim() || busyAction !== null} aria-label={t('assistant.send')}>
               <Send className="h-4 w-4" aria-hidden="true" />

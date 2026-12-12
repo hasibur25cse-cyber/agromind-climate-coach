@@ -7,6 +7,7 @@ import { useDistricts, useWeatherForecast } from '@/api/hooks';
 import type { ForecastDay } from '@/api/types';
 import { fetchOpenMeteoForecast } from '@/lib/forecastFallback';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
+import { RiskTrajectoryStrip } from '@/components/domain/viz/InsightsCards';
 
 /**
  * Dashboard "আগামী ৭ দিনের আবহাওয়া" (next 7 days) forecast card.
@@ -238,6 +239,7 @@ export function DashboardForecastCard({
             {t('forecast.heavyRainHint')}
           </Alert>
         ) : null}
+        <RiskTrajectoryStrip district={district} />
         <p className="mt-3 text-2xs text-muted-foreground">{t('forecast.source')}</p>
       </CardContent>
     </Card>

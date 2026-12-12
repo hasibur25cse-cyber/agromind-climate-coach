@@ -49,6 +49,7 @@ import { RotationTab } from './tabs/RotationTab';
 import { FertilizerTab } from './tabs/FertilizerTab';
 import { FarmCropsSection } from './FarmCropsSection';
 import { FarmNdviCard } from './FarmNdviCard';
+import { FarmAnomalyCard } from '@/components/domain/viz/InsightsCards';
 import { FarmLedgerCard } from './FarmLedgerCard';
 import { useAuth } from '@/providers/AuthProvider';
 
@@ -450,6 +451,7 @@ export default function FarmDetailPage() {
       ) : null}
       <FarmCropsSection farm={farm} />
       <FarmNdviCard farmId={farm.id} />
+      <FarmAnomalyCard farmId={farm.id} />
       <FarmLedgerCard farmId={farm.id} canWrite={Boolean(user && user.id === farm.owner)} />
 
       <Tabs value={tab} onValueChange={onTabChange}>
