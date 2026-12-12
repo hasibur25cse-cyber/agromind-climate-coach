@@ -11,10 +11,21 @@
     "test:watch": "vitest",
     "lint": "tsc --noEmit",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
-    "seed:knowledge": "tsx src/scripts/seedKnowledge.ts"
+    "seed:knowledge": "tsx src/scripts/seedKnowledge.ts",
+    "mcp:stdio": "tsx src/mcp/stdio.ts",
+    "storage:init-vectors": "tsx src/scripts/initVectorStore.ts",
+    "storage:ingest-vectors": "tsx src/scripts/initVectorStore.ts --ingest",
+    "demo:adk": "tsx src/scripts/adkDemo.ts"
   },
   "dependencies": {
     "@agromind/shared": "*",
+    "@ai-sdk/google": "^4.0.139",
+    "@aws-sdk/client-s3": "^3.1189.0",
+    "@google/adk": "^2.6.0",
+    "@langchain/core": "^1.5.4",
+    "@langchain/langgraph": "^1.8.0",
+    "@mastra/core": "^1.89.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
@@ -22,12 +33,14 @@
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
+    "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.24.9",
+    "pg": "^8.23.1",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
     "web-push": "^4.0.0",
-    "zod": "^3.24.2"
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
@@ -36,6 +49,7 @@
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.8",
     "@types/node": "^22.13.4",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.2",
     "@types/web-push": "^3.6.4",
     "mongodb-memory-server": "^10.1.3",
