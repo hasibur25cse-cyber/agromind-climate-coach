@@ -29,9 +29,15 @@ const envSchema = z.object({
       'JWT_SECRET must be at least 16 characters. How to get it: Generate one using `node -e "console.log(require(\x27crypto\x27).randomBytes(32).toString(\x27hex\x27))"` or `openssl rand -base64 32`.',
   }),
   CLIENT_URL: z.string().default('http://localhost:5173'),
-  LLM_PROVIDER: z.enum(['gemini', 'openai', 'anthropic', 'mock']).default('gemini'),
+  // Production default is Gemini (cloud). 'ollama' switches the text LLM to a
+  // locally-running Ollama server for offline/local use — see docs/local-llm.md.
+  // With no LLM_* env set, behaviour is exactly as before (Gemini).
+  LLM_PROVIDER: z.enum(['gemini', 'ollama', 'openai', 'anthropic', 'mock']).default('gemini'),
   LLM_API_KEY: z.string().optional().default(''),
   LLM_MODEL: z.string().default('gemini-1.5-flash'),
+  // Local LLM (only used when LLM_PROVIDER=ollama). No API key needed.
+  OLLAMA_BASE_URL: z.string().url().default('http://127.0.0.1:11434'),
+  OLLAMA_MODEL: z.string().default('qwen2.5:3b'),
   NASA_POWER_BASE_URL: z.string().url().default('https://power.larc.nasa.gov/api'),
   ADMIN_EMAIL: z.string().email().optional(),
   ADMIN_PASSWORD: z.string().min(8).optional(),
@@ -47,6 +53,46 @@ const envSchema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // --- Optional AI subsystems (all optional; zero-env works) ---
+  // GET /api/system/ai-status reports the real resulting modes.
+  // Plain strings on purpose: a malformed optional value must degrade the
+  // subsystem, never crash boot.
+  MCP_ENABLED: z.string().optional(),
+  MCP_HTTP_PATH: z.string().optional(),
+  LANGGRAPH_ENABLED: z.string().optional(),
+  MASTRA_ENABLED: z.string().optional(),
+  GOOGLE_ADK_ENABLED: z.string().optional(),
+  // --- Track 5 storage (all optional, env-gated; see docs/storage.md) ---
+  // With NONE of these set the server behaves exactly as before: keyword
+  // RAG retrieval, base64 community photos, in-memory cache.
+  // Postgres + pgvector (e.g. Neon) for semantic RAG retrieval.
+  DATABASE_URL: z.string().optional(),
+  // Redis (e.g. Upstash, rediss://…) for forecast/market response cache.
+  REDIS_URL: z.string().optional(),
+  // Backblaze B2 (S3-compatible) for community photo storage. All five
+  // must be set for B2 mode; otherwise photos stay base64 in MongoDB.
+  // B2_ENDPOINT is the bucket's S3 endpoint, e.g.
+  // https://s3.us-west-004.backblazeb2.com (region is derived from it).
+  B2_ENDPOINT: z.string().optional(),
+  B2_ACCESS_KEY_ID: z.string().optional(),
+  B2_SECRET_ACCESS_KEY: z.string().optional(),
+  B2_BUCKET: z.string().optional(),
+  B2_PUBLIC_URL: z.string().optional(),
+  // Gemini key alias shared by the vector-embedding path (Track 5) and the
+  // agent frameworks (Track 3: Mastra market analyst, Google ADK advisor).
+  // When unset, the existing LLM_API_KEY is reused (embeddings only if
+  // LLM_PROVIDER=gemini); with no key at all, retrieval stays keyword-based
+  // and the agents return their honest structured no-LLM fallback.
+  GEMINI_API_KEY: z.string().optional(),
+  EMBEDDING_MODEL: z.string().default('text-embedding-004'),
+  // Advisor Q&A pipeline engine (Track 3, 2026-12-12): 'langgraph' runs the
+  // intent → retrieval → corrective-retry → grounding-self-check StateGraph
+  // (services/advisorGraph.ts); 'legacy' runs the original sequential
+  // pipeline (services/advisorQa.ts). Both share every step function and
+  // produce identical results; the flag is a rollback switch, not a feature
+  // gate. Default 'langgraph' — the existing advisor test suite passes
+  // unchanged against the graph (see tests/advisorGraph.test.ts parity).
+  ADVISOR_ENGINE: z.enum(['langgraph', 'legacy']).default('langgraph'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
