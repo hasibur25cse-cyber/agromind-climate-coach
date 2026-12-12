@@ -2,6 +2,7 @@ import { app } from './app.js';
 import { env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { logger } from './config/logger.js';
+import { startScheduler } from './services/scheduler.js';
 
 async function bootstrap() {
   try {
@@ -25,7 +26,12 @@ async function bootstrap() {
         );
       });
 
+    // Automated flows (risk-alert push + market board-check reminder).
+    // Env-gated, OFF by default — see docs/pipelines.md.
+    const scheduler = startScheduler();
+
     const shutdown = async (signal: string) => {
+      scheduler?.stop();
       logger.info(`Received ${signal}. Shutting down gracefully...`);
       server.close(async () => {
         await disconnectDB();

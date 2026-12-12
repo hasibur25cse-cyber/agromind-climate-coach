@@ -9,6 +9,7 @@ import type { ServerResponse } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
+import { redactPiiText } from './config/redact.js';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { apiRateLimiter } from './middleware/rateLimiter.js';
@@ -42,6 +43,10 @@ import { pushRoutes } from './routes/push.routes.js';
 import { mcpHttpRoutes } from './mcp/http.js';
 import { registerMcpTools } from './services/aiStatus.js';
 import { agentsRoutes } from './routes/agents.routes.js';
+import { farmReportMarkdownRoutes, formatsRoutes } from './routes/formats.routes.js';
+import { embeddingsRoutes } from './routes/embeddings.routes.js';
+import { webhooksRoutes } from './routes/webhooks.routes.js';
+import { eventsRoutes } from './routes/events.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -133,7 +138,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
         ignore: (req) => req.url === '/api/health' || req.url?.startsWith('/api/health?') === true,
       },
       serializers: {
-        req: (req) => ({ method: req.method, url: req.url, remoteAddress: req.remoteAddress }),
+        // URL query strings can carry emails/tokens — scrub before logging
+        // (the logger's deep sanitizer is the second layer; see redact.ts).
+        req: (req) => ({ method: req.method, url: redactPiiText(req.url ?? ''), remoteAddress: req.remoteAddress }),
         res: (res) => ({ statusCode: res.statusCode }),
       },
     }),
@@ -186,6 +193,14 @@ app.use('/api/farms', noteRoutes);
   app.use('/api/weather', weatherRoutes);
   app.use('/api/push', pushRoutes);
   app.use('/api/agents', agentsRoutes);
+  // Round-3 track D format exports: Markdown farm report + JSONL/YAML.
+  app.use('/api/farms', farmReportMarkdownRoutes);
+  app.use('/api/formats', formatsRoutes);
+  // Round 3 track C (additive): embeddings model-serving, outbound
+  // webhooks (dispatch env-gated), SSE live notifications.
+  app.use('/api/embeddings', embeddingsRoutes);
+  app.use('/api/webhooks', webhooksRoutes);
+  app.use('/api/events', eventsRoutes);
 
   // MCP server (Streamable HTTP, stateless, read-only public agriculture
   // data — see src/mcp/README.md). Mounted outside /api so MCP clients
