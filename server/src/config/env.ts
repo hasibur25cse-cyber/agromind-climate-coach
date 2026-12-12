@@ -69,8 +69,11 @@ const envSchema = z.object({
   DATABASE_URL: z.string().optional(),
   // Redis (e.g. Upstash, rediss://…) for forecast/market response cache.
   REDIS_URL: z.string().optional(),
-  // Backblaze B2 (S3-compatible) for community photo storage. All five
-  // must be set for B2 mode; otherwise photos stay base64 in MongoDB.
+  // Backblaze B2 (S3-compatible) for community photo storage. The first
+  // four must be set for B2 mode; otherwise photos stay base64 in
+  // MongoDB. B2_PUBLIC_URL is optional: free-tier buckets are private,
+  // so photos are served via presigned GET URLs unless a public base
+  // URL (public bucket / CDN) is configured here.
   // B2_ENDPOINT is the bucket's S3 endpoint, e.g.
   // https://s3.us-west-004.backblazeb2.com (region is derived from it).
   B2_ENDPOINT: z.string().optional(),
