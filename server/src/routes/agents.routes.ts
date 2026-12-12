@@ -4,6 +4,8 @@ import { AuditLog } from '../models/AuditLog.js';
 import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { advisorRateLimiter } from '../middleware/rateLimiter.js';
+import { roleGuard } from '../middleware/roleGuard.js';
+import { AppError } from '../middleware/AppError.js';
 
 /**
  * Agent-framework endpoints (Track 3, 2026-12-12):
@@ -84,6 +86,62 @@ router.post(
         },
       });
       res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * External MCP consumption (Round 3 track C, env-gated by
+ * EXTERNAL_MCP_ENABLED): the server consumes the official
+ * @modelcontextprotocol/server-filesystem over stdio, read-only and
+ * scoped to the docs directory (agents/externalMcp.ts, docs/mcp-used.md).
+ *   GET  /api/agents/external-mcp/status   honest enabled/available/tools
+ *   POST /api/agents/external-mcp/read-doc { relativePath } (officer/admin)
+ * With the env unset, status reports enabled:false and read-doc is 503 —
+ * nothing is spawned.
+ */
+router.get(
+  '/external-mcp/status',
+  authenticate,
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { externalMcp } = await import('../agents/externalMcp.js');
+      res.status(200).json({ success: true, data: await externalMcp.status() });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+const readDocSchema = z.object({
+  relativePath: z.string().trim().min(1).max(300),
+});
+
+router.post(
+  '/external-mcp/read-doc',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  advisorRateLimiter,
+  validate({ body: readDocSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { externalMcp, EXTERNAL_MCP_SERVER_PACKAGE } =
+        await import('../agents/externalMcp.js');
+      if (!externalMcp.enabled) {
+        throw new AppError(
+          'External MCP is not enabled on this server (set EXTERNAL_MCP_ENABLED=true).',
+          503,
+          'EXTERNAL_MCP_NOT_ENABLED',
+        );
+      }
+      const { relativePath } = req.body as z.infer<typeof readDocSchema>;
+      const text = await externalMcp.readDoc(relativePath);
+      res.status(200).json({
+        success: true,
+        data: { relativePath, server: EXTERNAL_MCP_SERVER_PACKAGE, transport: 'stdio', text },
+      });
     } catch (error) {
       next(error);
     }

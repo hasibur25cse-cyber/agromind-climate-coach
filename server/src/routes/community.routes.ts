@@ -11,6 +11,8 @@ import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { notifyOfficerAdvice } from '../services/push.js';
+import { publishLiveEvent } from '../services/eventBus.js';
+import { dispatchWebhookEvent } from '../services/webhooks.js';
 import { resolveMediaForRead, resolveStoredMedia } from '../services/objectStorage.js';
 
 const router = Router();
@@ -294,6 +296,36 @@ router.post(
           officerName: user.name,
           preview: input.text ?? '',
         }).catch(() => undefined);
+      }
+
+      // Round 3 track C: SSE live signal + signed outbound webhook
+      // (dispatch env-gated by WEBHOOKS_ENABLED; both fire-and-forget so
+      // delivery can never fail the post itself).
+      const eventDistrict =
+        input.section === 'officer-advice'
+          ? (district ?? authorDistrict ?? null)
+          : (district ?? null);
+      const eventPayload = {
+        postId: post.id,
+        section: input.section,
+        scope: input.scope,
+        district: eventDistrict,
+        authorRole: user.role,
+        authorName: user.name,
+        preview: (input.text ?? '').slice(0, 200),
+      };
+      publishLiveEvent({
+        type:
+          input.section === 'officer-advice'
+            ? 'officer_advice.created'
+            : 'community.post.created',
+        district: eventDistrict,
+        payload: eventPayload,
+      });
+      if (input.section === 'officer-advice') {
+        void dispatchWebhookEvent('officer_advice.created', eventPayload).catch(
+          () => undefined,
+        );
       }
 
       res.status(201).json({ success: true, data: await serializePost(post, 0) });

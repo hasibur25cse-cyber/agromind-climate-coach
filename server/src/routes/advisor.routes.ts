@@ -13,6 +13,23 @@ const askSchema = z.object({
   language: z.enum(['bn', 'en']).default('bn'),
   cropKey: z.string().trim().max(40).optional(),
   farmId: z.string().trim().max(40).optional(),
+  // Bangla voice questions arrive as a browser speech-recognition
+  // transcript (Web Speech API, bn-BD) and are answered exactly like a
+  // typed question. No audio is uploaded or stored — only this label
+  // records how the text was produced. See docs/formats.md (Audio).
+  inputSource: z.enum(['typed', 'voice_transcript']).default('typed'),
+  // Recent conversation turns (additive, optional). The server keeps a
+  // sliding window (ADVISOR_HISTORY_TURNS, default 6) and honestly
+  // labels omitted older turns; history is context, never a source.
+  history: z
+    .array(
+      z.object({
+        role: z.enum(['user', 'assistant']),
+        content: z.string().trim().min(1).max(1000),
+      }),
+    )
+    .max(20)
+    .optional(),
 });
 
 // POST /api/advisor/ask
@@ -24,7 +41,8 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = req.body as z.infer<typeof askSchema>;
-      const result = await askAdvisor({ ...body, farmerId: req.user!.id });
+      const { inputSource, ...question } = body;
+      const result = await askAdvisor({ ...question, farmerId: req.user!.id });
 
       await AuditLog.create({
         actor: req.user!.id,
@@ -36,10 +54,14 @@ router.post(
           farmId: body.farmId,
           intent: result.intent,
           questionLength: body.question.length,
+          inputSource,
           grounded: result.grounded,
           escalated: result.escalated,
           sourceChunkIds: result.sources.map((source) => source.chunkId),
           dataGaps: result.dataGaps,
+          // Token-optimization / RAG audit: model, routing, cache,
+          // retrieval mode, HyDE, history window (no question text).
+          advisorMeta: result.meta ?? null,
         },
       });
 

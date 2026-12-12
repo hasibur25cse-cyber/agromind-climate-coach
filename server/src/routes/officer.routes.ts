@@ -11,6 +11,7 @@ import { AppError } from '../middleware/AppError.js';
 import { RISK_TYPES } from '../risk/engine.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
+import { segmentFarms, type FarmFeatures } from '../services/insights.js';
 
 const router = Router();
 
@@ -390,6 +391,45 @@ router.get(
         data,
         meta: { count: data.length, limit: 1000, evaluatedAt: new Date() },
       });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+
+// GET /api/officer/segments — Round-3 track E clustering/segmentation.
+// Real k-means (deterministic, TS) over farm features (log size, crop
+// count, latest risk rank) for farms inside the officer's existing
+// scope, plus plain counts by district / crop / risk level. Aggregate
+// only: no farmer names, phones or other personal data leave this route.
+router.get(
+  '/segments',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+      const scope = officerScope(req, district);
+      const farms = await Farm.find(scope)
+        .select('district crop crops sizeInDecimal')
+        .limit(1000);
+      const risks = await latestRisksForFarms(farms.map((farm) => farm._id));
+      const riskRankByFarm = new Map<string, number>();
+      for (const risk of risks) {
+        const rank = LEVEL_RANK[risk.level];
+        if (rank > (riskRankByFarm.get(risk.farmId) ?? 0)) {
+          riskRankByFarm.set(risk.farmId, rank);
+        }
+      }
+      const features: FarmFeatures[] = farms.map((farm) => ({
+        district: farm.district,
+        crop: farm.crop?.name ?? farm.crops?.[0]?.name ?? 'unknown',
+        riskRank: riskRankByFarm.get(farm.id as string) ?? 0,
+        sizeInDecimal: farm.sizeInDecimal ?? null,
+        cropCount: farm.crops?.length ?? (farm.crop?.name ? 1 : 0),
+      }));
+      res.status(200).json({ success: true, data: segmentFarms(features) });
     } catch (error) {
       next(error);
     }

@@ -2,6 +2,7 @@ import { Router, Request, Response } from 'express';
 import { AppError } from '../middleware/AppError.js';
 import { getMarketCropDetail } from '../data/marketData.js';
 import {
+  CROP_YIELDS,
   YIELD_BAND_PERCENT,
   YIELD_SOURCE,
   YIELD_SOURCE_YEAR,
@@ -16,7 +17,26 @@ const router = Router();
 // rice) return available: false so the client hides the estimator rather
 // than guessing. Expected income may only be derived when incomePrice is
 // present: a dated board price per kg for the same produce form.
-router.get('/:cropKey', (req: Request, res: Response): void => {
+
+// GET /api/yield — all verified BBS yield figures (Round-3 track E,
+// Plotly yield-comparison chart on About-AI). Same source stamps as the
+// per-crop endpoint; no figure without a BBS table entry.
+router.get('/', (_req: Request, res: Response): void => {
+  res.status(200).json({
+    success: true,
+    source: YIELD_SOURCE,
+    data: {
+      sourceYear: YIELD_SOURCE_YEAR,
+      bandPercent: YIELD_BAND_PERCENT,
+      crops: CROP_YIELDS.map((crop) => ({
+        cropKey: crop.cropKey,
+        variants: crop.variants,
+      })),
+    },
+  });
+});
+
+router.get('/:cropKey' , (req: Request, res: Response): void => {
   const cropKey = req.params.cropKey;
   const market = getMarketCropDetail(cropKey);
   if (!market) {

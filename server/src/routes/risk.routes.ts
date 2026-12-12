@@ -14,6 +14,8 @@ import {
   WeatherServiceError,
 } from '../services/nasaPower.js';
 import { evaluateLatestRisks, RISK_TYPES } from '../risk/engine.js';
+import { publishLiveEvent } from '../services/eventBus.js';
+import { dispatchWebhookEvent } from '../services/webhooks.js';
 
 const router = Router();
 
@@ -154,6 +156,28 @@ router.post(
           }),
         ),
       ]);
+
+      // Round 3 track C: SSE live signal to the farm owner + signed
+      // outbound webhook per alert (dispatch env-gated by
+      // WEBHOOKS_ENABLED; fire-and-forget, never fails the refresh).
+      for (const snapshot of alertSnapshots) {
+        const alertPayload = {
+          farmId: farm.id,
+          district: farm.district,
+          riskType: snapshot.riskType,
+          level: snapshot.level,
+          score: snapshot.score,
+          ruleId: snapshot.ruleId,
+          dataThrough,
+        };
+        publishLiveEvent({
+          type: 'risk.alert',
+          userId: String(farm.owner),
+          district: farm.district,
+          payload: alertPayload,
+        });
+        void dispatchWebhookEvent('risk.alert', alertPayload).catch(() => undefined);
+      }
 
       res.status(200).json({
         success: true,

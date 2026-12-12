@@ -7,6 +7,7 @@ import {
   listMarketCrops,
 } from '../data/marketData.js';
 import { cacheGetJson, cacheSetJson } from '../services/cache.js';
+import { forecastPrices } from '../services/insights.js';
 
 const router = Router();
 
@@ -71,6 +72,48 @@ router.get('/crops/:key', (req: Request, res: Response, next: NextFunction): voi
       source: MARKET_DATA_SOURCE,
       retrievedAt: MARKET_SNAPSHOT_RETRIEVED_AT,
       data: detail,
+    };
+  }).catch(next);
+});
+
+
+// GET /api/market/crops/:key/forecast
+// Round-3 track E: Holt linear-trend price forecast from the REAL dated
+// board-price history only. Sparse history (the current seed has one
+// point per crop) returns an explicit insufficient_history state with
+// NO forecast values — points are never invented to fill the chart.
+router.get('/crops/:key/forecast', (req: Request, res: Response, next: NextFunction): void => {
+  sendCached(res, `market:crops:${req.params.key}:forecast`, () => {
+    const detail = getMarketCropDetail(req.params.key);
+    if (!detail) return null;
+    const history = detail.priceHistory;
+    const forecast = forecastPrices(
+      history.map((point) => ({
+        date: point.priceDate,
+        value: (point.low + point.high) / 2,
+      })),
+    );
+    const last = history[history.length - 1];
+    return {
+      success: true,
+      source: MARKET_DATA_SOURCE,
+      retrievedAt: MARKET_SNAPSHOT_RETRIEVED_AT,
+      data: {
+        cropKey: req.params.key,
+        isEstimate: true,
+        unit: last?.unit ?? null,
+        currency: last?.currency ?? null,
+        market: last?.market ?? null,
+        marketLevel: last?.marketLevel ?? null,
+        history: history.map((point) => ({
+          date: point.priceDate,
+          low: point.low,
+          high: point.high,
+          mid: (point.low + point.high) / 2,
+          source: point.source,
+        })),
+        forecast,
+      },
     };
   }).catch(next);
 });

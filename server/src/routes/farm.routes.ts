@@ -15,6 +15,8 @@ import { CropStage } from '@agromind/shared';
 import { validateObjectId } from '../middleware/validateObjectId.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { getNdviSummary } from '../services/modisNdvi.js';
+import { detectNdviAnomalies, weatherDeviation } from '../services/insights.js';
+import { getWeatherRange } from '../services/nasaPower.js';
 
 const router = Router();
 
@@ -405,6 +407,131 @@ router.delete(
       res.status(200).json({
         success: true,
         message: 'Farm and associated risk/advice records successfully deleted',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+
+// GET /api/farms/:id/anomalies — Round-3 track E anomaly detection.
+// NDVI flags: deviation from the farm's own MODIS median (MAD modified
+// z-score). Weather flags: recent 14-day NASA POWER means vs the same
+// calendar window in the previous 3 years (climatology baseline).
+// Too little real data on either side -> honest insufficient/unavailable
+// state; nothing is ever fabricated. Same read-access rule as /:id/ndvi.
+router.get(
+  '/:id/anomalies',
+  authenticate,
+  roleGuard('farmer', 'officer', 'admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farm = await Farm.findById(req.params.id);
+      if (!farm) {
+        throw new AppError('Farm not found', 404, 'NOT_FOUND');
+      }
+      assertFarmReadAccess(farm, req.user!);
+
+      const coordinates = farm.location?.coordinates;
+      const longitude = Array.isArray(coordinates) ? coordinates[0] : undefined;
+      const latitude = Array.isArray(coordinates) ? coordinates[1] : undefined;
+      const hasCoordinates =
+        typeof latitude === 'number' &&
+        typeof longitude === 'number' &&
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        !(latitude === 0 && longitude === 0);
+
+      if (!hasCoordinates) {
+        res.status(200).json({
+          success: true,
+          data: {
+            farmId: farm.id,
+            available: false,
+            reason: 'no_coordinates',
+            ndvi: null,
+            weather: null,
+          },
+        });
+        return;
+      }
+
+      const summary = await getNdviSummary(latitude, longitude, { years: 1 });
+      const ndvi = detectNdviAnomalies(summary.observations ?? []);
+
+      // Weather deviation vs NASA POWER climatology. Recent window ends
+      // 7 days ago (NASA POWER publication lag); baseline is the same
+      // 14-day calendar window 1–3 years earlier, pooled.
+      const iso = (d: Date) => d.toISOString().slice(0, 10);
+      const recentEnd = new Date(Date.now() - 7 * 86_400_000);
+      const recentStart = new Date(recentEnd.getTime() - 13 * 86_400_000);
+      const shiftYears = (d: Date, years: number) => {
+        const copy = new Date(d);
+        copy.setUTCFullYear(copy.getUTCFullYear() - years);
+        return copy;
+      };
+      const ranges = [
+        { startDate: iso(recentStart), endDate: iso(recentEnd) },
+        ...[1, 2, 3].map((years) => ({
+          startDate: iso(shiftYears(recentStart, years)),
+          endDate: iso(shiftYears(recentEnd, years)),
+        })),
+      ];
+      const settled = await Promise.allSettled(
+        ranges.map((range) =>
+          getWeatherRange({ latitude, longitude, ...range }),
+        ),
+      );
+      let weather: {
+        status: 'ok' | 'unavailable';
+        source: string;
+        recentWindow: { startDate: string; endDate: string };
+        baselineYears: number;
+        deviations: ReturnType<typeof weatherDeviation>[];
+      } = {
+        status: 'unavailable',
+        source: 'NASA POWER',
+        recentWindow: ranges[0],
+        baselineYears: 3,
+        deviations: [],
+      };
+      if (settled[0].status === 'fulfilled') {
+        const recentDays = settled[0].value.days;
+        const baselineDays = settled
+          .slice(1)
+          .flatMap((result) => (result.status === 'fulfilled' ? result.value.days : []));
+        const deviations = [
+          weatherDeviation(
+            'tempMax',
+            recentDays.map((d) => d.tmax).filter((v): v is number => v !== null),
+            baselineDays.map((d) => d.tmax).filter((v): v is number => v !== null),
+          ),
+          weatherDeviation(
+            'precip',
+            recentDays.map((d) => d.precipitation).filter((v): v is number => v !== null),
+            baselineDays.map((d) => d.precipitation).filter((v): v is number => v !== null),
+          ),
+        ].filter((d) => d !== null);
+        if (deviations.length > 0) {
+          weather = { ...weather, status: 'ok', deviations };
+        }
+      }
+
+      res.status(200).json({
+        success: true,
+        data: {
+          farmId: farm.id,
+          available: true,
+          reason: null,
+          ndvi: {
+            ...ndvi,
+            sourceName: summary.sourceName,
+            sourceUrl: summary.sourceUrl,
+          },
+          weather,
+        },
       });
     } catch (error) {
       next(error);
