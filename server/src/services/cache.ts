@@ -31,6 +31,7 @@ const memory = new Map<string, MemoryEntry>();
 let redisClient: Redis | null = null;
 let injectedClient: RedisLike | null | undefined; // tests only
 let redisErrorLogged = false;
+let redisDisabled = false; // construction failed once: never retry per-request
 
 export function getCacheMode(): 'redis' | 'memory' {
   return getStorageModes().cache.mode;
@@ -38,21 +39,48 @@ export function getCacheMode(): 'redis' | 'memory' {
 
 function getRedis(): RedisLike | null {
   if (injectedClient !== undefined) return injectedClient;
-  if (!env.REDIS_URL) return null;
+  if (redisDisabled) return null;
+  // Env values pasted into a hosting dashboard often carry surrounding
+  // whitespace/quotes; ioredis throws synchronously ("Invalid URL") on
+  // those. Construction must NEVER throw into a request (2026-12-13:
+  // market + weather endpoints 500'd in production while health stayed
+  // green, because this constructor sat outside every try/catch).
+  const url = env.REDIS_URL?.trim().replace(/^["']|["']$/g, '').trim();
+  if (!url) return null;
   if (!redisClient) {
-    redisClient = new Redis(env.REDIS_URL, {
-      // Fail fast into the memory fallback instead of queueing commands
-      // behind a dead connection and stalling requests.
-      maxRetriesPerRequest: 1,
-      enableOfflineQueue: false,
-      connectTimeout: 5_000,
-    });
-    redisClient.on('error', (error) => {
-      if (!redisErrorLogged) {
-        redisErrorLogged = true;
-        logger.warn({ err: error }, 'Redis cache error; falling back to in-memory cache');
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'redis:' && parsed.protocol !== 'rediss:') {
+        throw new Error(`Unsupported REDIS_URL protocol: ${parsed.protocol}`);
       }
-    });
+    } catch (error) {
+      redisDisabled = true;
+      logger.warn(
+        { err: error },
+        'REDIS_URL is not a valid redis:// or rediss:// URL; using in-memory cache',
+      );
+      return null;
+    }
+    try {
+        redisClient = new Redis(url, {
+        // Fail fast into the memory fallback instead of queueing commands
+        // behind a dead connection and stalling requests.
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+        connectTimeout: 5_000,
+      });
+      redisClient.on('error', (error) => {
+        if (!redisErrorLogged) {
+          redisErrorLogged = true;
+          logger.warn({ err: error }, 'Redis cache error; falling back to in-memory cache');
+        }
+      });
+    } catch (error) {
+      redisDisabled = true;
+      redisClient = null;
+      logger.warn({ err: error }, 'Redis client construction failed; using in-memory cache');
+      return null;
+    }
   }
   return redisClient as unknown as RedisLike;
 }
