@@ -11,6 +11,7 @@ import LandingPage from '@/pages/landing';
 
 
 const AboutAiPage = lazy(() => import('@/pages/about-ai'));
+const DocsPage = lazy(() => import('@/pages/docs'));
 const LoginPage = lazy(() => import('@/pages/login'));
 const RegisterPage = lazy(() => import('@/pages/register'));
 const DashboardPage = lazy(() => import('@/pages/app/dashboard'));
@@ -98,6 +99,7 @@ function AppRoutes() {
         <Route element={<PublicLayout />}>
           <Route index element={<LandingPage />} />
           <Route path="about-ai" element={<AboutAiPage />} />
+          <Route path="docs" element={<DocsPage />} />
           <Route path="403" element={<ForbiddenPage />} />
           <Route path="offline" element={<OfflinePage />} />
           <Route path="*" element={<NotFoundPage />} />
