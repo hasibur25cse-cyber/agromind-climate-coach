@@ -807,6 +807,21 @@ export interface IAdvisorAskInput {
   cropKey?: string;
   /** Selected farm on the assistant page; enables farm-data routing. */
   farmId?: string;
+  /** Recent conversation turns; server keeps a sliding window of them. */
+  history?: Array<{ role: 'user' | 'assistant'; content: string }>;
+}
+
+/** Token-optimization / RAG audit metadata (Round 3 Track A, additive). */
+export interface IAdvisorAskMeta {
+  modelUsed?: string;
+  routingTier?: 'cheap' | 'standard';
+  routingReason?: string;
+  contextCache?: 'hit' | 'created' | 'disabled' | 'below_min_tokens' | 'error_fallback';
+  retrievalMode?: 'keyword' | 'vector' | 'hybrid-rrf';
+  rerankMode?: 'lexical-embedding' | 'lexical-only' | 'bge-cross-encoder';
+  hydeUsed?: boolean;
+  historyTurnsKept?: number;
+  historyTurnsOmitted?: number;
 }
 
 export interface IAdvisorAskResult {
@@ -820,6 +835,8 @@ export interface IAdvisorAskResult {
   sources: IAdvisorSource[];
   dataGaps: string[];
   disclaimer: { en: string; bn: string };
+  /** How the answer was produced (model/routing/cache/retrieval audit). */
+  meta?: IAdvisorAskMeta;
 }
 
 export interface IAuditLog {
