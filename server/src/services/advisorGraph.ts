@@ -4,7 +4,9 @@ import {
   generateGroundedAnswer,
   isLlmConfigured,
   type GroundedAnswerDraft,
+  type LlmCallMeta,
 } from './llm.js';
+import { trimConversationHistory } from './tokenOptimization.js';
 import {
   retrieveVerifiedChunksForQuestion,
   type QaRetrievalContext,
@@ -23,7 +25,9 @@ import {
   fallbackAnswer,
   fertilizerAnswer,
   isChemicalDoseQuestion,
+  promptInjectionRefusal,
   resolveFarmContext,
+  resolveRetrievalQuery,
   toSource,
   weatherRiskAnswer,
   type AskAdvisorOptions,
@@ -35,7 +39,7 @@ import {
  *
  * The advisor Q&A flow as an explicit StateGraph:
  *
- *   intent ──► retrieval ──► safety_gate ──► farm_route ──► corrective_retry
+ *   intent ──► query_rewrite ──► retrieval ──► safety_gate ──► farm_route ──► corrective_retry
  *                  │              │               │                  │
  *                  │         (escalated)     (routed answer)         ▼
  *                  │              └──────► END ◄──┘              generate
@@ -62,6 +66,8 @@ import {
 export interface AdvisorGraphDeps {
   retrieve: typeof retrieveVerifiedChunksForQuestion;
   generate: typeof generateGroundedAnswer;
+  /** HyDE query rewriting (env-gated inside; default = original query). */
+  resolveQuery: typeof resolveRetrievalQuery;
   llmConfigured: typeof isLlmConfigured;
   resolveFarm: typeof resolveFarmContext;
   cropAdvice: typeof cropAdviceAnswer;
@@ -73,6 +79,7 @@ export interface AdvisorGraphDeps {
 const defaultDeps: AdvisorGraphDeps = {
   retrieve: retrieveVerifiedChunksForQuestion,
   generate: generateGroundedAnswer,
+  resolveQuery: resolveRetrievalQuery,
   llmConfigured: isLlmConfigured,
   resolveFarm: resolveFarmContext,
   cropAdvice: cropAdviceAnswer,
@@ -102,6 +109,10 @@ const AdvisorState = Annotation.Root({
   draft: overwrite<GroundedAnswerDraft | null>(() => null),
   finalDraft: overwrite<GroundedAnswerDraft | null>(() => null),
   unsupportedClaims: overwrite<string[]>(() => []),
+  /** HyDE: query actually used for first-pass retrieval. */
+  retrievalQuery: overwrite<string>(() => ''),
+  hydeUsed: overwrite<boolean>(() => false),
+  llmMeta: overwrite<LlmCallMeta | undefined>(() => undefined),
   result: overwrite<IAdvisorAskResult | null>(() => null),
   /** Node names in execution order — observability + routing tests. */
   visited: Annotation<string[]>({
@@ -128,9 +139,25 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     return { intent, farmContext, cropKey, retrievalContext, visited: ['classify_intent'] };
   };
 
+  // HyDE query rewriting (ADVISOR_HYDE=1; default off = original query).
+  // The hypothetical passage widens retrieval only; it is never shown to
+  // the farmer and never counts as a source. Failure = original query.
+  const queryRewriteNode = async (state: State): Promise<Partial<State>> => {
+    // Prompt-injection guard before HyDE: the safety gate refuses the
+    // question, and no LLM (HyDE included) ever sees the attempt.
+    if (promptInjectionRefusal(state.options.question, state.language, state.intent)) {
+      return { retrievalQuery: state.options.question, hydeUsed: false, visited: ['query_rewrite'] };
+    }
+    const { retrievalQuery, hydeUsed } = await deps.resolveQuery(
+      state.options.question,
+      state.language,
+    );
+    return { retrievalQuery, hydeUsed, visited: ['query_rewrite'] };
+  };
+
   const retrievalNode = async (state: State): Promise<Partial<State>> => {
     const chunks = await deps.retrieve({
-      question: state.options.question,
+      question: state.retrievalQuery || state.options.question,
       cropKey: state.cropKey,
       context: state.retrievalContext,
     });
@@ -138,6 +165,12 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
   };
 
   const safetyGateNode = (state: State): Partial<State> => {
+    // Prompt-injection guard first (identical to legacy): instruction-
+    // override attempts are refused before any routed/generated answer.
+    const injectionRefusal = promptInjectionRefusal(state.options.question, state.language, state.intent);
+    if (injectionRefusal) {
+      return { visited: ['safety_gate'], result: injectionRefusal };
+    }
     if (!isChemicalDoseQuestion(state.options.question)) {
       return { visited: ['safety_gate'] };
     }
@@ -205,27 +238,33 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     if (!deps.llmConfigured() || state.contextChunks.length === 0) {
       return { draft: null, firstDraft: null, generationAttempt: 0, visited: ['generate'] };
     }
-    const { draft } = await deps.generate({
+    const { draft, meta } = await deps.generate({
       question: state.options.question,
       language: state.language,
       cropKey: state.cropKey,
       chunks: state.contextChunks,
       escalate: false,
+      topChunkScore: state.chunks[0]?.score,
+      intent: state.intent,
+      history: state.options.history,
     });
-    return { draft, firstDraft: draft, generationAttempt: 0, visited: ['generate'] };
+    return { draft, firstDraft: draft, generationAttempt: 0, llmMeta: meta, visited: ['generate'] };
   };
 
   const regenerateNode = async (state: State): Promise<Partial<State>> => {
     logger.info('Advisor self-check rejected a draft with unsupported claims; regenerating with strict grounding');
-    const { draft } = await deps.generate({
+    const { draft, meta } = await deps.generate({
       question: state.options.question,
       language: state.language,
       cropKey: state.cropKey,
       chunks: state.contextChunks,
       escalate: false,
       strictGrounding: true,
+      topChunkScore: state.chunks[0]?.score,
+      intent: state.intent,
+      history: state.options.history,
     });
-    return { draft, generationAttempt: 1, visited: ['regenerate'] };
+    return { draft, generationAttempt: 1, llmMeta: meta ?? state.llmMeta, visited: ['regenerate'] };
   };
 
   /**
@@ -291,6 +330,18 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
         sources: selected.map(toSource),
         dataGaps: [],
         disclaimer: ADVISOR_QA_DISCLAIMER,
+        meta: {
+          ...state.llmMeta,
+          retrievalMode: state.chunks[0]?.retrievalMode,
+          rerankMode: state.chunks[0]?.rerankMode,
+          hydeUsed: state.hydeUsed,
+          historyTurnsKept: trimConversationHistory(state.options.history, {
+            language: state.language,
+          }).turns.length,
+          historyTurnsOmitted: trimConversationHistory(state.options.history, {
+            language: state.language,
+          }).omittedTurns,
+        },
       },
     };
   };
@@ -311,6 +362,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
 
   return new StateGraph(AdvisorState)
     .addNode('classify_intent', intentNode)
+    .addNode('query_rewrite', queryRewriteNode)
     .addNode('retrieval', retrievalNode)
     .addNode('safety_gate', safetyGateNode)
     .addNode('farm_route', farmRouteNode)
@@ -321,7 +373,8 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     .addNode('finalize', finalizeNode)
     .addNode('fallback', fallbackNode)
     .addEdge(START, 'classify_intent')
-    .addEdge('classify_intent', 'retrieval')
+    .addEdge('classify_intent', 'query_rewrite')
+    .addEdge('query_rewrite', 'retrieval')
     .addEdge('retrieval', 'safety_gate')
     .addConditionalEdges('safety_gate', (state: State) => (state.result ? END : 'farm_route'))
     .addConditionalEdges('farm_route', (state: State) => (state.result ? END : 'corrective_retry'))

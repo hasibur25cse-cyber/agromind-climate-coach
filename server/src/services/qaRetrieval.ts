@@ -1,6 +1,15 @@
 import { KnowledgeChunk } from '../models/KnowledgeChunk.js';
 import { getCropCatalogEntry } from '../data/crops.js';
 import { isVectorStoreConfigured, semanticRetrieveChunks } from './vectorStore.js';
+import { embedText, isEmbeddingsConfigured } from './embeddings.js';
+import {
+  isHybridSearchEnabled,
+  isRerankEnabled,
+  reciprocalRankFusion,
+  rerankChunks,
+  type RerankMode,
+} from './ragUpgrades.js';
+import { logger } from '../config/logger.js';
 
 export interface RetrievedQaChunk {
   id: string;
@@ -12,6 +21,9 @@ export interface RetrievedQaChunk {
   sourceUrl: string;
   retrievedAt: string;
   score: number;
+  /** Round 3 Track A audit labels: how this chunk was retrieved/reranked. */
+  retrievalMode?: 'keyword' | 'vector' | 'hybrid-rrf';
+  rerankMode?: RerankMode;
 }
 
 const MAX_CHUNKS = 5;
@@ -23,7 +35,12 @@ const STOPWORDS = new Set([
   'করা', 'করব', 'হয়', 'হবে', 'উচিত', 'একটি', 'একটা', 'থেকে', 'সাথে', 'সম্পর্কে', 'বলুন',
 ]);
 
-function tokenize(text: string): string[] {
+/**
+ * Question tokenizer (stopword-filtered, bn+en). Exported for the RAG
+ * evaluation harness (src/eval/ragEval.ts) so offline evaluation scores
+ * chunks with exactly the production tokenization — no drift.
+ */
+export function tokenizeQaQuestion(text: string): string[] {
   return [
     ...new Set(
       text
@@ -85,6 +102,12 @@ export function scoreQaChunk(chunk: {
   if (cropKey) {
     const metadataCrop = typeof chunk.metadata?.cropKey === 'string' ? chunk.metadata.cropKey : null;
     if (metadataCrop === cropKey || chunk.crop === cropKey) score += 4;
+    else if (chunk.crop || metadataCrop) {
+      // Chunk is tagged for a DIFFERENT crop (e.g. rice Kc values must not
+      // answer a mustard Kc question): demote by the match bonus so
+      // same-topic/other-crop chunks cannot pass as this crop's answer.
+      score -= 4;
+    }
     if (cropWords(cropKey).some((word) => haystack.includes(word.toLowerCase()))) score += 1;
   }
   // Contextual RAG boosts: same district, same season, same growth stage.
@@ -101,43 +124,12 @@ export function scoreQaChunk(chunk: {
   return score;
 }
 
-export async function retrieveVerifiedChunksForQuestion(options: {
-  question: string;
+async function keywordRetrieveChunks(options: {
+  terms: string[];
   cropKey?: string;
-  limit?: number;
-  /** Contextual RAG: farm context used in chunk scoring. */
+  limit: number;
   context?: QaRetrievalContext;
-  /** Corrective RAG: extra terms added by the retry in advisorQa. */
-  extraTerms?: string[];
 }): Promise<RetrievedQaChunk[]> {
-  const extra = (options.extraTerms ?? []).map((term) => term.trim().toLowerCase()).filter(Boolean);
-  const terms = [...new Set([...tokenize(options.question), ...extra])];
-  if (terms.length === 0) return [];
-
-  // Track 5: semantic (pgvector) retrieval is attempted ONLY when
-  // DATABASE_URL and an embedding key are configured. Any failure or a
-  // result under the similarity floor returns [] from the vector path
-  // and the keyword scoring below runs exactly as before.
-  if (isVectorStoreConfigured()) {
-    const semantic = await semanticRetrieveChunks(
-      extra.length > 0 ? `${options.question} ${extra.join(' ')}` : options.question,
-      { cropKey: options.cropKey, stage: options.context?.stage ?? null, limit: options.limit ?? MAX_CHUNKS },
-    );
-    if (semantic.length > 0) {
-      return semantic.map((row) => ({
-        id: row.chunkId,
-        text: row.text,
-        topic: row.topic,
-        cropStage: row.cropStage,
-        sourceTitle: row.sourceTitle,
-        publisher: row.publisher,
-        sourceUrl: row.sourceUrl,
-        retrievedAt: row.retrievedAt,
-        score: row.score,
-      }));
-    }
-  }
-
   const chunks = await KnowledgeChunk.find({ status: 'verified' })
     .populate('source', 'title publisher url status retrievedAt')
     .lean();
@@ -171,7 +163,7 @@ export async function retrieveVerifiedChunksForQuestion(options: {
         crop: record.crop,
         cropStage: record.cropStage ?? null,
       },
-      terms,
+      options.terms,
       options.cropKey,
       options.context,
     );
@@ -192,9 +184,131 @@ export async function retrieveVerifiedChunksForQuestion(options: {
             ? source.retrievedAt
             : new Date().toISOString(),
       score,
+      retrievalMode: 'keyword',
     });
   }
 
   scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-  return scored.slice(0, options.limit ?? MAX_CHUNKS);
+  return scored.slice(0, options.limit);
+}
+
+/**
+ * Rerank retrieved chunks when RAG_RERANK=1 (Round 3 Track A). Embeddings
+ * are used only when an embedding key is configured; otherwise the
+ * lexical-only ordering runs and is labelled exactly that. Any failure
+ * returns the original order — reranking can never lose chunks.
+ */
+async function maybeRerank(
+  question: string,
+  chunks: RetrievedQaChunk[],
+): Promise<RetrievedQaChunk[]> {
+  if (!isRerankEnabled() || chunks.length <= 1) return chunks;
+  try {
+    let embeddings: { query: number[]; byChunkId: Map<string, number[]> } | undefined;
+    if (isEmbeddingsConfigured()) {
+      const queryEmbedding = await embedText(question, 'RETRIEVAL_QUERY');
+      if (queryEmbedding) {
+        const byChunkId = new Map<string, number[]>();
+        for (const chunk of chunks) {
+          const chunkEmbedding = await embedText(chunk.text, 'RETRIEVAL_DOCUMENT');
+          if (chunkEmbedding) byChunkId.set(chunk.id, chunkEmbedding);
+        }
+        if (byChunkId.size > 0) embeddings = { query: queryEmbedding, byChunkId };
+      }
+    }
+    const { chunks: reranked, mode } = await rerankChunks(question, chunks, { embeddings });
+    logger.info({ mode, chunkCount: chunks.length }, 'Retrieved chunks reranked');
+    return reranked.map((chunk) => ({ ...chunk, rerankMode: mode }));
+  } catch (error) {
+    logger.warn({ err: error }, 'Rerank failed; keeping original retrieval order');
+    return chunks;
+  }
+}
+
+export async function retrieveVerifiedChunksForQuestion(options: {
+  question: string;
+  cropKey?: string;
+  limit?: number;
+  /** Contextual RAG: farm context used in chunk scoring. */
+  context?: QaRetrievalContext;
+  /** Corrective RAG: extra terms added by the retry in advisorQa. */
+  extraTerms?: string[];
+}): Promise<RetrievedQaChunk[]> {
+  const extra = (options.extraTerms ?? []).map((term) => term.trim().toLowerCase()).filter(Boolean);
+  const terms = [...new Set([...tokenizeQaQuestion(options.question), ...extra])];
+  if (terms.length === 0) return [];
+  const limit = options.limit ?? MAX_CHUNKS;
+
+  // Track 5: semantic (pgvector) retrieval is attempted ONLY when
+  // DATABASE_URL and an embedding key are configured. Any failure or a
+  // result under the similarity floor returns [] from the vector path
+  // and the keyword scoring below runs exactly as before.
+  if (isVectorStoreConfigured()) {
+    const hybrid = isHybridSearchEnabled();
+    // Hybrid fusion wants a wider candidate pool from each list.
+    const candidateLimit = hybrid ? Math.max(limit * 2, 10) : limit;
+    const semantic = await semanticRetrieveChunks(
+      extra.length > 0 ? `${options.question} ${extra.join(' ')}` : options.question,
+      { cropKey: options.cropKey, stage: options.context?.stage ?? null, limit: candidateLimit },
+    );
+    const vectorChunks: RetrievedQaChunk[] = semantic.map((row) => ({
+      id: row.chunkId,
+      text: row.text,
+      topic: row.topic,
+      cropStage: row.cropStage,
+      sourceTitle: row.sourceTitle,
+      publisher: row.publisher,
+      sourceUrl: row.sourceUrl,
+      retrievedAt: row.retrievedAt,
+      score: row.score,
+      retrievalMode: 'vector',
+    }));
+
+    if (hybrid && vectorChunks.length > 0) {
+      // Hybrid search (RAG_HYBRID_SEARCH=1): fuse keyword + vector with
+      // Reciprocal Rank Fusion. Fused score is normalized to the same
+      // 0-10 scale the advisor's weak-match threshold expects
+      // (top of both lists = 10, top of one list only = 5).
+      const keywordChunks = await keywordRetrieveChunks({
+        terms,
+        cropKey: options.cropKey,
+        limit: candidateLimit,
+        context: options.context,
+      });
+      if (keywordChunks.length > 0) {
+        const fused = reciprocalRankFusion(
+          [
+            { name: 'keyword', items: keywordChunks },
+            { name: 'vector', items: vectorChunks },
+          ],
+          (chunk) => chunk.id,
+        );
+        logger.info(
+          { keywordHits: keywordChunks.length, vectorHits: vectorChunks.length },
+          'Hybrid keyword+vector retrieval fused with RRF',
+        );
+        const fusedChunks = fused.slice(0, limit).map((entry) => ({
+          ...entry.item,
+          score: Math.round(entry.fusedScore * 1000) / 100,
+          retrievalMode: 'hybrid-rrf' as const,
+        }));
+        return maybeRerank(options.question, fusedChunks);
+      }
+      // No keyword hits: vector results stand on their own scores.
+      return maybeRerank(options.question, vectorChunks.slice(0, limit));
+    }
+
+    if (vectorChunks.length > 0) {
+      return maybeRerank(options.question, vectorChunks.slice(0, limit));
+    }
+  }
+
+  // Keyword-only path: unchanged scoring, unchanged order.
+  const keywordChunks = await keywordRetrieveChunks({
+    terms,
+    cropKey: options.cropKey,
+    limit,
+    context: options.context,
+  });
+  return maybeRerank(options.question, keywordChunks);
 }

@@ -4,6 +4,12 @@ import { logger } from '../config/logger.js';
 import { KnowledgeChunk } from '../models/KnowledgeChunk.js';
 import { EMBEDDING_DIMENSIONS, embedText, type EmbeddingTaskType } from './embeddings.js';
 import { getStorageModes } from './storageModes.js';
+import {
+  dedupChunksByEmbedding,
+  dedupThreshold,
+  isSemanticChunkingEnabled,
+  splitSemanticChunks,
+} from './ragUpgrades.js';
 
 /**
  * Postgres + pgvector store for knowledge-chunk embeddings (Track 5).
@@ -250,37 +256,104 @@ export interface IngestionDeps {
   loadChunks?: () => Promise<IngestibleChunk[]>;
   embed?: (text: string, taskType: EmbeddingTaskType) => Promise<number[] | null>;
   pool?: VectorPool;
+  /** Round 3 Track A: dedup cosine threshold (default 0.95 / env). */
+  dedupThreshold?: number;
+  /** Round 3 Track A: semantic chunking of long texts (default env). */
+  semanticChunking?: boolean;
 }
 
 export interface IngestionResult {
   total: number;
   embedded: number;
   skipped: number;
+  /** Near-duplicate chunks skipped by semantic dedup (cosine > threshold). */
+  duplicatesSkipped: number;
+  /** Extra sub-chunks created by semantic chunking (0 when disabled). */
+  semanticSubChunks: number;
 }
 
 /**
  * Embed every verified chunk and upsert it into pgvector.
  * Chunks whose embedding fails are skipped and counted — never stored
  * with a placeholder vector.
+ *
+ * Round 3 Track A:
+ *  - Semantic dedup: a chunk whose embedding cosine similarity to an
+ *    already-kept chunk exceeds the threshold (default 0.95,
+ *    RAG_DEDUP_THRESHOLD) is skipped and counted in duplicatesSkipped.
+ *  - Semantic chunking (RAG_SEMANTIC_CHUNKING=1): long knowledge texts
+ *    split on heading/paragraph/topic boundaries into sub-chunks with
+ *    ids `<chunkId>#s<index>`; short texts keep their original id/text.
  */
 export async function ingestVerifiedChunks(deps: IngestionDeps = {}): Promise<IngestionResult> {
   const loadChunks = deps.loadChunks ?? loadVerifiedChunksForIngestion;
   const embed = deps.embed ?? embedText;
   const targetPool = deps.pool ?? getVectorPool();
+  const semanticChunking = deps.semanticChunking ?? isSemanticChunkingEnabled();
 
   const chunks = await loadChunks();
-  let embedded = 0;
-  let skipped = 0;
+
+  // Expand into embeddable units (semantic sub-chunks when enabled).
+  const units: IngestibleChunk[] = [];
+  let semanticSubChunks = 0;
   for (const chunk of chunks) {
-    const embedding = await embed(chunk.text, 'RETRIEVAL_DOCUMENT');
+    if (!semanticChunking) {
+      units.push(chunk);
+      continue;
+    }
+    const parts = await splitSemanticChunks(chunk.text, {
+      embed: (text) => embed(text, 'RETRIEVAL_DOCUMENT'),
+    });
+    if (parts.length <= 1) {
+      units.push(chunk);
+    } else {
+      semanticSubChunks += parts.length - 1;
+      for (const part of parts) {
+        units.push({ ...chunk, chunkId: `${chunk.chunkId}#s${part.index}`, text: part.text });
+      }
+    }
+  }
+
+  const embeddedUnits: Array<IngestibleChunk & { embedding: number[] }> = [];
+  let skipped = 0;
+  for (const unit of units) {
+    const embedding = await embed(unit.text, 'RETRIEVAL_DOCUMENT');
     if (!embedding) {
       skipped += 1;
       continue;
     }
-    await upsertChunkEmbedding({ ...chunk, embedding }, targetPool);
-    embedded += 1;
+    embeddedUnits.push({ ...unit, embedding });
   }
-  return { total: chunks.length, embedded, skipped };
+
+  const { kept, duplicates } = dedupChunksByEmbedding(
+    embeddedUnits,
+    deps.dedupThreshold ?? dedupThreshold(),
+  );
+  if (duplicates.length > 0) {
+    logger.info(
+      {
+        duplicatesSkipped: duplicates.length,
+        threshold: deps.dedupThreshold ?? dedupThreshold(),
+        examples: duplicates.slice(0, 5).map((dup) => ({
+          chunkId: dup.item.chunkId,
+          matchedId: dup.matchedId,
+          similarity: Math.round(dup.similarity * 1000) / 1000,
+        })),
+      },
+      'Semantic dedup skipped near-duplicate chunks at ingest',
+    );
+  }
+
+  for (const unit of kept) {
+    await upsertChunkEmbedding(unit, targetPool);
+  }
+  return {
+    total: chunks.length,
+    embedded: kept.length,
+    skipped,
+    duplicatesSkipped: duplicates.length,
+    semanticSubChunks,
+  };
 }
 
 /**

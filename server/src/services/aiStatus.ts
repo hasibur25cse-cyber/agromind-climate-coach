@@ -61,11 +61,39 @@ export interface AiStatus {
   };
   agents: AgentStatus[];
   ragMode: 'vector(pgvector)' | 'keyword';
+  /** Round 3 Track A token-optimization + RAG upgrade modes (env-derived). */
+  tokenOptimization: {
+    geminiContextCache: boolean;
+    cheapModelRouting: boolean;
+    cheapModel: string;
+    historyWindowTurns: number;
+  };
+  ragUpgrades: {
+    hybridSearch: boolean;
+    hyde: boolean;
+    rerank: 'off' | 'lexical-embedding' | 'bge-attempted-lexical-fallback';
+    semanticDedupThreshold: number;
+    semanticChunking: boolean;
+  };
   cacheMode: 'redis' | 'memory';
   objectStorage: 'b2' | 'mongodb-base64';
   localLlm: {
     ollamaConfigured: boolean;
     benchmarkDoc: string;
+  };
+  /** Round 3 track C integrations, from the same env flags the
+   *  services themselves read (docs/mcp-used.md). */
+  integrations: {
+    externalMcp: {
+      /** EXTERNAL_MCP_ENABLED truthy; availability is probed at
+       *  GET /api/agents/external-mcp/status, not claimed here. */
+      enabled: boolean;
+      server: string;
+      transport: 'stdio';
+    };
+    webhooks: { dispatchEnabled: boolean };
+    embeddings: { configured: boolean; endpoint: string };
+    sse: { enabled: boolean; path: string };
   };
   version: string;
   commit: string | null;
@@ -234,6 +262,32 @@ export function buildAiStatus(
     },
     agents,
     ragMode: storage.vector.configured ? 'vector(pgvector)' : 'keyword',
+    tokenOptimization: {
+      geminiContextCache: envLike.GEMINI_CONTEXT_CACHE === '1',
+      cheapModelRouting: envLike.LLM_MODEL_ROUTING === '1',
+      cheapModel: envLike.LLM_CHEAP_MODEL?.trim() || 'gemini-2.0-flash-lite',
+      historyWindowTurns: (() => {
+        const raw = Number(envLike.ADVISOR_HISTORY_TURNS);
+        return Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 20) : 6;
+      })(),
+    },
+    ragUpgrades: {
+      hybridSearch: envLike.RAG_HYBRID_SEARCH === '1' && storage.vector.configured,
+      hyde: envLike.ADVISOR_HYDE === '1',
+      // BGE is never claimed from env alone: the optional package must
+      // actually load and score (meta.rerankMode is the runtime proof).
+      rerank:
+        envLike.RAG_RERANK !== '1'
+          ? 'off'
+          : envLike.RAG_RERANK_BGE === '1'
+            ? 'bge-attempted-lexical-fallback'
+            : 'lexical-embedding',
+      semanticDedupThreshold: (() => {
+        const raw = Number(envLike.RAG_DEDUP_THRESHOLD);
+        return Number.isFinite(raw) && raw > 0 && raw <= 1 ? raw : 0.95;
+      })(),
+      semanticChunking: envLike.RAG_SEMANTIC_CHUNKING === '1',
+    },
     cacheMode: storage.cache.configured ? 'redis' : 'memory',
     objectStorage: storage.objectStorage.configured ? 'b2' : 'mongodb-base64',
     localLlm: {
@@ -241,6 +295,22 @@ export function buildAiStatus(
       // the ollama provider also counts as configured.
       ollamaConfigured: hasValue(envLike.OLLAMA_BASE_URL) || llmProvider === 'ollama',
       benchmarkDoc: 'docs/local-llm-benchmark.md',
+    },
+    integrations: {
+      externalMcp: {
+        enabled: isTruthy(envLike.EXTERNAL_MCP_ENABLED),
+        server: '@modelcontextprotocol/server-filesystem',
+        transport: 'stdio',
+      },
+      webhooks: { dispatchEnabled: isTruthy(envLike.WEBHOOKS_ENABLED) },
+      embeddings: {
+        configured:
+          storage.vector.embeddingsConfigured ||
+          hasValue(envLike.GEMINI_API_KEY) ||
+          (llmProvider === 'gemini' && hasValue(envLike.LLM_API_KEY)),
+        endpoint: '/api/embeddings',
+      },
+      sse: { enabled: true, path: '/api/events/stream' },
     },
     version: '1.0.0',
     commit,

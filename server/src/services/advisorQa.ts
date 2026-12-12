@@ -9,10 +9,19 @@ import type {
   SupportedLanguage,
 } from '@agromind/shared';
 import mongoose from 'mongoose';
-import { generateGroundedAnswer, isLlmConfigured, type GroundedAnswerDraft } from './llm.js';
+import {
+  generateGroundedAnswer,
+  generateHypotheticalDocument,
+  isLlmConfigured,
+  type GroundedAnswerDraft,
+  type LlmCallMeta,
+} from './llm.js';
+import { buildHydeRetrievalQuery } from './ragUpgrades.js';
+import { trimConversationHistory, type ConversationTurn } from './tokenOptimization.js';
 import { retrieveVerifiedChunksForQuestion, type QaRetrievalContext, type RetrievedQaChunk } from './qaRetrieval.js';
 import { buildExpansionTerms, classifyAdvisorIntent } from './advisorIntent.js';
 import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingCheck.js';
+import { detectPromptInjection } from './promptGuard.js';
 import { recommendCrops, seasonKeyForDate, type SeasonKey } from './cropRecommend.js';
 import { evaluateFertilizerDose } from '../risk/fertilizerDose.js';
 import { inferCropKeyFromText } from '../data/crops.js';
@@ -28,6 +37,38 @@ const CHEMICAL_DOSE_PATTERN =
 /** Safety escalation check — shared verbatim by the legacy pipeline and the LangGraph pipeline. */
 export function isChemicalDoseQuestion(question: string): boolean {
   return CHEMICAL_DOSE_PATTERN.test(question);
+}
+
+/**
+ * Prompt-injection refusal (Round 3, track F) — shared verbatim by the
+ * legacy pipeline and the LangGraph pipeline. Returns the fixed refusal
+ * result when the question tries to override the assistant's instructions
+ * (see promptGuard.ts), or null for an ordinary question. Runs before any
+ * LLM call, so the model never sees the injection attempt; no sources are
+ * attached and nothing from the attempt is echoed back.
+ */
+export function promptInjectionRefusal(
+  question: string,
+  language: SupportedLanguage,
+  intent: AdvisorIntent,
+): IAdvisorAskResult | null {
+  const kind = detectPromptInjection(question);
+  if (!kind) return null;
+  logger.warn({ injectionKind: kind, intent }, 'Advisor prompt-injection attempt refused');
+  return {
+    answer:
+      language === 'bn'
+        ? 'দুঃখিত, এই ধরনের অনুরোধে সাড়া দেওয়া যায় না। আমি শুধু যাচাইকৃত সূত্রের ভিত্তিতে কৃষি-বিষয়ক প্রশ্নের উত্তর দিই। আপনার ফসল বা খামার নিয়ে প্রশ্ন করুন।'
+        : 'Sorry, I cannot help with that kind of request. I only answer agriculture questions from verified sources. Please ask about your crop or farm.',
+    language,
+    grounded: false,
+    escalated: true,
+    escalationReason: 'PROMPT_INJECTION_REFUSED',
+    intent,
+    sources: [],
+    dataGaps: ['PROMPT_INJECTION_REFUSED'],
+    disclaimer: ADVISOR_QA_DISCLAIMER,
+  };
 }
 
 /**
@@ -395,30 +436,56 @@ export function careScheduleAnswer(context: FarmContext, language: SupportedLang
 /* grounding, then strip any sentence that is still unsupported.       */
 /* ------------------------------------------------------------------ */
 
+export interface CheckedAnswer {
+  draft: GroundedAnswerDraft;
+  meta?: LlmCallMeta;
+}
+
 async function generateCheckedAnswer(options: {
   question: string;
   language: SupportedLanguage;
   cropKey?: string;
   chunks: Parameters<typeof generateGroundedAnswer>[0]['chunks'];
-}): Promise<GroundedAnswerDraft | null> {
+  topChunkScore?: number;
+  intent?: string;
+  history?: ConversationTurn[];
+}): Promise<CheckedAnswer | null> {
   const chunkTexts = options.chunks.map((chunk) => chunk.text);
 
   const first = await generateGroundedAnswer({ ...options, escalate: false });
   if (!first.draft) return null;
-  if (findUnsupportedClaims(first.draft.answer, chunkTexts).length === 0) return first.draft;
+  if (findUnsupportedClaims(first.draft.answer, chunkTexts).length === 0) {
+    return { draft: first.draft, meta: first.meta };
+  }
 
   logger.info('Advisor self-check rejected a draft with unsupported claims; regenerating with strict grounding');
   const second = await generateGroundedAnswer({ ...options, escalate: false, strictGrounding: true });
   if (second.draft) {
     const unsupported = findUnsupportedClaims(second.draft.answer, chunkTexts);
-    if (unsupported.length === 0) return second.draft;
+    if (unsupported.length === 0) return { draft: second.draft, meta: second.meta };
     const stripped = stripUnsupportedSentences(second.draft.answer, unsupported);
-    if (stripped) return { ...second.draft, answer: stripped };
+    if (stripped) return { draft: { ...second.draft, answer: stripped }, meta: second.meta };
   }
 
   const unsupported = findUnsupportedClaims(first.draft.answer, chunkTexts);
   const stripped = stripUnsupportedSentences(first.draft.answer, unsupported);
-  return stripped ? { ...first.draft, answer: stripped } : null;
+  return stripped ? { draft: { ...first.draft, answer: stripped }, meta: first.meta } : null;
+}
+
+/**
+ * HyDE query rewriting shared by legacy + LangGraph (parity): when
+ * ADVISOR_HYDE=1, retrieval uses question + hypothetical passage;
+ * otherwise (default) the original question, unchanged. The hypothetical
+ * passage is retrieval-only, never shown or cited.
+ */
+export async function resolveRetrievalQuery(
+  question: string,
+  language: SupportedLanguage,
+): Promise<{ retrievalQuery: string; hydeUsed: boolean }> {
+  const result = await buildHydeRetrievalQuery(question, (q) =>
+    generateHypotheticalDocument(q, language),
+  );
+  return { retrievalQuery: result.retrievalQuery, hydeUsed: result.hydeUsed };
 }
 
 /* ------------------------------------------------------------------ */
@@ -431,6 +498,8 @@ export interface AskAdvisorOptions {
   cropKey?: string;
   farmId?: string;
   farmerId?: string;
+  /** Recent conversation turns; sliding-window trimmed before use. */
+  history?: ConversationTurn[];
 }
 
 /**
@@ -457,8 +526,17 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
     stage: farmContext?.stage ?? null,
   };
 
+  // Prompt-injection guard: instruction-override attempts are refused
+  // before HyDE/retrieval or any routed/generated answer (no LLM sees them).
+  const injectionRefusal = promptInjectionRefusal(options.question, language, intent);
+  if (injectionRefusal) return injectionRefusal;
+
+  const { retrievalQuery, hydeUsed } = await resolveRetrievalQuery(
+    options.question,
+    language,
+  );
   let chunks = await retrieveVerifiedChunksForQuestion({
-    question: options.question,
+    question: retrievalQuery,
     cropKey,
     context: retrievalContext,
   });
@@ -518,15 +596,20 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
     sourceUrl: chunk.sourceUrl,
   }));
 
+  const trimmedHistory = trimConversationHistory(options.history, { language });
   if (isLlmConfigured() && contextChunks.length > 0) {
-    const draft = await generateCheckedAnswer({
+    const checked = await generateCheckedAnswer({
       question: options.question,
       language,
       cropKey,
       chunks: contextChunks,
+      topChunkScore: chunks[0]?.score,
+      intent,
+      history: options.history,
     });
 
-    if (draft) {
+    if (checked) {
+      const { draft, meta } = checked;
       const selected = draft.sourceIndexes
         .map((index) => chunks[index])
         .filter((chunk): chunk is RetrievedQaChunk => Boolean(chunk));
@@ -539,6 +622,14 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
         sources: selected.map(toSource),
         dataGaps: [],
         disclaimer: ADVISOR_QA_DISCLAIMER,
+        meta: {
+          ...meta,
+          retrievalMode: chunks[0]?.retrievalMode,
+          rerankMode: chunks[0]?.rerankMode,
+          hydeUsed,
+          historyTurnsKept: trimmedHistory.turns.length,
+          historyTurnsOmitted: trimmedHistory.omittedTurns,
+        },
       };
     }
   }

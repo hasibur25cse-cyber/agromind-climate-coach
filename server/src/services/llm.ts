@@ -1,6 +1,20 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import type { RetrievedChunk } from './retrieval.js';
+import {
+  getOrCreateContextCache,
+  isContextCacheEnabled,
+  type ContextCacheOutcome,
+} from './geminiContextCache.js';
+import {
+  cheapModelName,
+  decideModelRouting,
+  isModelRoutingEnabled,
+  renderHistoryBlock,
+  trimConversationHistory,
+  type ConversationTurn,
+  type ModelRoutingDecision,
+} from './tokenOptimization.js';
 
 export interface GroundedActionDraft {
   text: string;
@@ -12,9 +26,18 @@ export interface GroundedAdviceDraft {
   whyThisAdvice: string;
 }
 
+/** Token-optimization audit metadata (Round 3 Track A). */
+export interface LlmCallMeta {
+  modelUsed: string;
+  routingTier: 'cheap' | 'standard';
+  routingReason: string;
+  contextCache: ContextCacheOutcome;
+}
+
 export interface LlmGenerationResult {
   draft: GroundedAdviceDraft | null;
   failureReason: string | null;
+  meta?: LlmCallMeta;
 }
 
 interface LlmContext {
@@ -53,22 +76,44 @@ export function activeLlmModel(): string {
 }
 
 type LlmTextResult =
-  | { text: string; finishReason: string; failureReason: null }
-  | { text: null; finishReason: string; failureReason: string };
+  | { text: string; finishReason: string; failureReason: null; meta: LlmCallMeta }
+  | { text: null; finishReason: string; failureReason: string; meta: LlmCallMeta };
 
 /**
- * One JSON-mode text completion from the active provider.
+ * One text completion from the active provider.
  * - gemini (production default): Google Gemini generateContent, API key auth.
  * - ollama (local/offline): POST {OLLAMA_BASE_URL}/api/chat, no key.
  * Both paths return the raw model text; callers validate it exactly the
  * same way, so grounding checks do not depend on the provider.
+ *
+ * Round 3 Track A: `stableContext` (instructions + verified excerpts) is
+ * the cacheable prefix. When GEMINI_CONTEXT_CACHE=1 it is sent once via
+ * the cachedContents API and referenced by name; on any cache failure the
+ * full prompt (stableContext + prompt) is sent uncached, unchanged.
+ * `model` overrides the Gemini model (cheap-model routing); Ollama
+ * ignores both options. Zero new env = previous request shape.
  */
 async function callTextLlm(options: {
   prompt: string;
+  stableContext?: string;
+  model?: string;
+  routing?: ModelRoutingDecision;
+  jsonMode?: boolean;
   temperature: number;
   maxOutputTokens: number;
   logLabel: string;
 }): Promise<LlmTextResult> {
+  const jsonMode = options.jsonMode ?? true;
+  const fullPrompt = options.stableContext
+    ? `${options.stableContext}\n\n${options.prompt}`
+    : options.prompt;
+  const meta: LlmCallMeta = {
+    modelUsed: activeLlmModel(),
+    routingTier: options.routing?.tier ?? 'standard',
+    routingReason: options.routing?.reason ?? 'routing_not_applied',
+    contextCache: 'disabled',
+  };
+
   if (env.LLM_PROVIDER === 'ollama') {
     const baseUrl = env.OLLAMA_BASE_URL.replace(/\/+$/, '');
     try {
@@ -77,9 +122,9 @@ async function callTextLlm(options: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           model: env.OLLAMA_MODEL,
-          messages: [{ role: 'user', content: options.prompt }],
+          messages: [{ role: 'user', content: fullPrompt }],
           stream: false,
-          format: 'json',
+          ...(jsonMode ? { format: 'json' } : {}),
           options: {
             temperature: options.temperature,
             num_predict: options.maxOutputTokens,
@@ -93,33 +138,53 @@ async function callTextLlm(options: {
           { status: response.status, model: env.OLLAMA_MODEL, provider: 'ollama' },
           `${options.logLabel} failed; source-only fallback will be used`,
         );
-        return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}` };
+        return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}`, meta };
       }
 
       const payload = (await response.json()) as OllamaChatResponse;
       const text = payload.message?.content;
       const finishReason = payload.done_reason ?? 'unknown';
-      if (!text) return { text: null, finishReason, failureReason: 'empty_response' };
-      return { text, finishReason, failureReason: null };
+      if (!text) return { text: null, finishReason, failureReason: 'empty_response', meta };
+      return { text, finishReason, failureReason: null, meta };
     } catch (error) {
       logger.warn(
         { err: error, model: env.OLLAMA_MODEL, provider: 'ollama' },
         `${options.logLabel} errored; source-only fallback will be used`,
       );
-      return { text: null, finishReason: 'unknown', failureReason: 'request_error' };
+      return { text: null, finishReason: 'unknown', failureReason: 'request_error', meta };
     }
   }
 
-  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
-  const body = {
-    contents: [{ role: 'user', parts: [{ text: options.prompt }] }],
+  const model = options.model ?? env.LLM_MODEL;
+  meta.modelUsed = model;
+
+  // Gemini explicit context caching (env-gated, graceful fallback).
+  let cachedContent: string | null = null;
+  if (options.stableContext && isContextCacheEnabled()) {
+    const cache = await getOrCreateContextCache({
+      model,
+      stableContext: options.stableContext,
+    });
+    meta.contextCache = cache.outcome;
+    cachedContent = cache.name;
+  }
+
+  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const body: Record<string, unknown> = {
+    contents: [
+      {
+        role: 'user',
+        parts: [{ text: cachedContent ? options.prompt : fullPrompt }],
+      },
+    ],
     generationConfig: {
       temperature: options.temperature,
       maxOutputTokens: options.maxOutputTokens,
-      responseMimeType: 'application/json',
+      ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
       thinkingConfig: { thinkingBudget: 0 },
     },
   };
+  if (cachedContent) body.cachedContent = cachedContent;
 
   try {
     const response = await fetch(url, {
@@ -134,32 +199,40 @@ async function callTextLlm(options: {
 
     if (!response.ok) {
       logger.warn(
-        { status: response.status, model: env.LLM_MODEL },
+        { status: response.status, model },
         `${options.logLabel} failed; source-only fallback will be used`,
       );
-      return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}` };
+      return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}`, meta };
     }
 
     const payload = (await response.json()) as GeminiResponse;
     const finishReason = payload.candidates?.[0]?.finishReason ?? 'unknown';
     const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return { text: null, finishReason, failureReason: 'empty_response' };
-    return { text, finishReason, failureReason: null };
+    if (!text) return { text: null, finishReason, failureReason: 'empty_response', meta };
+    return { text, finishReason, failureReason: null, meta };
   } catch (error) {
     logger.warn(
-      { err: error, model: env.LLM_MODEL },
+      { err: error, model },
       `${options.logLabel} errored; source-only fallback will be used`,
     );
-    return { text: null, finishReason: 'unknown', failureReason: 'request_error' };
+    return { text: null, finishReason: 'unknown', failureReason: 'request_error', meta };
   }
 }
 
-function buildPrompt(context: LlmContext, chunks: RetrievedChunk[]): string {
+/**
+ * Advice prompt split for context caching: `stable` (instructions +
+ * verified excerpts) is cacheable; `dynamic` (this farm's risk values)
+ * changes per request. Uncached, the two are concatenated.
+ */
+function buildAdvicePromptParts(
+  context: LlmContext,
+  chunks: RetrievedChunk[],
+): { stable: string; dynamic: string } {
   const numberedChunks = chunks
     .map((chunk, index) => `[${index}] (${chunk.publisher}) ${chunk.text}`)
     .join('\n');
 
-  return `You are an agronomic advisory writer for smallholder rice farmers in Bangladesh.
+  const stable = `You are an agronomic advisory writer for smallholder rice farmers in Bangladesh.
 Write in ${context.language === 'en' ? 'English' : 'simple, plain Bangla'}.
 Use ONLY the verified source excerpts listed below. Do not add pesticide names, doses, varieties, numbers, or claims that are not present in the excerpts.
 Do not invent weather values. You may refer to the supplied risk explanation.
@@ -167,18 +240,20 @@ Produce 3 to 5 short, concrete, imperative actions a farmer can take now.
 Each action must cite the excerpt it is based on using chunkIndex.
 Also write whyThisAdvice: 2 to 3 sentences linking the supplied weather risk to the cited guidance.
 
-Target risk: ${context.riskType} (${context.level})
+Verified source excerpts:
+${numberedChunks}`;
+
+  const dynamic = `Target risk: ${context.riskType} (${context.level})
 Risk explanation (Bangla, from the verified rule engine): ${context.explanation}
 Observed value: ${context.observedValue ?? 'unknown'} ${context.unit ?? ''}
 Threshold: ${context.threshold ?? 'unknown'} ${context.unit ?? ''}
 Crop: ${context.crop}
 Crop stage: ${context.stage ?? 'unknown'}
 
-Verified source excerpts:
-${numberedChunks}
-
 Return strict JSON only, with this exact shape:
 {"actions":[{"text":"...","chunkIndex":0}],"whyThisAdvice":"..."}`;
+
+  return { stable, dynamic };
 }
 
 function extractJson(text: string): unknown {
@@ -228,34 +303,49 @@ export interface GroundedAnswerDraft {
 export interface GroundedAnswerResult {
   draft: GroundedAnswerDraft | null;
   failureReason: string | null;
+  /** Token-optimization audit metadata: model, routing, cache outcome. */
+  meta?: LlmCallMeta;
 }
 
-function buildAnswerPrompt(options: {
+/**
+ * Answer prompt split for context caching: `stable` (instructions +
+ * verified excerpts) is cacheable across repeat questions over the same
+ * excerpts; `dynamic` carries crop, trimmed conversation history and the
+ * farmer's question. History is context only, never a verified source.
+ */
+function buildAnswerPromptParts(options: {
   question: string;
   language: 'bn' | 'en';
   cropKey?: string;
   chunks: RetrievedChunk[];
   escalate: boolean;
   strictGrounding?: boolean;
-}): string {
+  history?: ConversationTurn[];
+}): { stable: string; dynamic: string } {
   const numberedChunks = options.chunks
     .map((chunk, index) => `[${index}] (${chunk.publisher}) ${chunk.text}`)
     .join('\n');
 
-  return `You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.
+  const stable = `You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.
 Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}.
 Use ONLY the verified source excerpts below. Do not add pesticide names, fertilizer doses, product names, numbers, varieties, or claims that are not present in the excerpts.
 If the excerpts do not contain the answer, say clearly that no verified source was found and advise asking the local agriculture officer. Do not guess.
 ${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. If a helpful detail has no matching excerpt text, leave it out instead of approximating it.' : ''}
 ${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Tell the farmer to ask the local agriculture officer and follow the product label.' : ''}
-Crop: ${options.cropKey ?? 'not specified'}
-Question: ${options.question}
 
 Verified source excerpts:
-${numberedChunks}
+${numberedChunks}`;
+
+  const historyBlock = renderHistoryBlock(
+    trimConversationHistory(options.history, { language: options.language }),
+  );
+  const dynamic = `Crop: ${options.cropKey ?? 'not specified'}
+${historyBlock ? `${historyBlock}\n` : ''}Question: ${options.question}
 
 Return strict JSON only, with this exact shape:
 {"answer":"...","sourceIndexes":[0]}`;
+
+  return { stable, dynamic };
 }
 
 function validateAnswerDraft(
@@ -286,21 +376,70 @@ export async function generateGroundedAnswer(options: {
   escalate: boolean;
   /** Self-check retry: regenerate with the strict grounding instruction. */
   strictGrounding?: boolean;
+  /** Best retrieval score, for cheap-model routing eligibility. */
+  topChunkScore?: number;
+  intent?: string;
+  /** Recent conversation turns (sliding-window trimmed before use). */
+  history?: ConversationTurn[];
 }): Promise<GroundedAnswerResult> {
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
   if (options.chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };
 
+  // Cheap-model routing (env-gated): simple questions whose output is
+  // already constrained by strong retrieval may use the lite model.
+  // Escalation and strict-grounding retries always use the standard model.
+  const routing = decideModelRouting({
+    question: options.question,
+    intent: options.intent,
+    chunkCount: options.chunks.length,
+    topChunkScore: options.topChunkScore,
+    escalate: options.escalate,
+    strictGrounding: options.strictGrounding,
+  });
+
+  const parts = buildAnswerPromptParts(options);
   const result = await callTextLlm({
-    prompt: buildAnswerPrompt(options),
+    prompt: parts.dynamic,
+    stableContext: parts.stable,
+    model: routing.routedCheap ? routing.model : undefined,
+    routing,
     temperature: 0.1,
     maxOutputTokens: 1200,
     logLabel: 'Q&A LLM request',
   });
-  if (!result.text) return { draft: null, failureReason: result.failureReason };
+  if (!result.text) return { draft: null, failureReason: result.failureReason, meta: result.meta };
 
   const draft = validateAnswerDraft(extractJson(result.text), options.chunks);
-  if (!draft) return { draft: null, failureReason: 'invalid_answer' };
-  return { draft, failureReason: null };
+  if (!draft) return { draft: null, failureReason: 'invalid_answer', meta: result.meta };
+  return { draft, failureReason: null, meta: result.meta };
+}
+
+/**
+ * HyDE hypothetical-document generation (Round 3 Track A). Produces a
+ * short hypothetical answer passage used ONLY to widen retrieval — it is
+ * never shown to the farmer and never treated as a verified source.
+ * Uses the cheap model when routing is enabled (retrieval-only text does
+ * not need the standard model). Returns null on any failure; the caller
+ * falls back to the original query.
+ */
+export async function generateHypotheticalDocument(
+  question: string,
+  language: 'bn' | 'en',
+): Promise<string | null> {
+  if (!isLlmConfigured()) return null;
+  const result = await callTextLlm({
+    prompt: `Write a short hypothetical passage (3-4 sentences) that might appear in a verified Bangladesh agriculture guide answering this farmer question. Use the vocabulary such a guide would use (crop names, growth stages, practices). This passage is only a search aid, not advice. Write in ${language === 'en' ? 'English' : 'Bangla'}.
+Question: ${question}`,
+    model:
+      env.LLM_PROVIDER === 'gemini' && isModelRoutingEnabled() ? cheapModelName() : undefined,
+    jsonMode: false,
+    temperature: 0.3,
+    maxOutputTokens: 256,
+    logLabel: 'HyDE generation request',
+  });
+  if (!result.text) return null;
+  const text = result.text.trim();
+  return text.length >= 20 ? text.slice(0, 1200) : null;
 }
 
 export type DiagnosisLikelihood = 'high' | 'medium' | 'low';
@@ -448,23 +587,20 @@ function validateDiagnosisDraft(
 }
 
 /**
- * Photo-based crop disease/pest identification via Gemini vision.
- * Gemini-only: the local Ollama provider is text-only (see docs/local-llm.md).
- * Returns a null draft on any failure — the caller must surface an honest
- * error, never a fabricated diagnosis.
+ * One Gemini-vision JSON completion (photo diagnosis + fertilizer-label
+ * OCR share it). Gemini-only: the local Ollama provider is text-only (see
+ * docs/local-llm.md), so it fails honestly instead of pretending to see.
+ * The image is sent to Gemini for this request only — never stored here.
  */
-export async function diagnoseCropPhoto(options: {
+async function callGeminiVision(options: {
+  prompt: string;
   imageBase64: string;
   mimeType: string;
-  cropKey?: string;
-  knownPests: KnownPestName[];
-}): Promise<DiagnosisResult> {
-  if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
-  // Photo diagnosis needs a vision model. The local Ollama text models
-  // (e.g. qwen2.5:3b, gemma2:2b) cannot see images, so fail honestly
-  // instead of pretending to diagnose. Production (Gemini) is unaffected.
+  logLabel: string;
+}): Promise<{ text: string; failureReason: null } | { text: null; failureReason: string }> {
+  if (!isLlmConfigured()) return { text: null, failureReason: 'not_configured' };
   if (env.LLM_PROVIDER !== 'gemini') {
-    return { draft: null, failureReason: 'vision_not_supported_by_provider' };
+    return { text: null, failureReason: 'vision_not_supported_by_provider' };
   }
 
   const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
@@ -473,7 +609,7 @@ export async function diagnoseCropPhoto(options: {
       {
         role: 'user',
         parts: [
-          { text: buildDiagnosisPrompt(options) },
+          { text: options.prompt },
           { inlineData: { mimeType: options.mimeType, data: options.imageBase64 } },
         ],
       },
@@ -500,22 +636,165 @@ export async function diagnoseCropPhoto(options: {
     if (!response.ok) {
       logger.warn(
         { status: response.status, model: env.LLM_MODEL },
-        'Photo diagnosis LLM request failed',
+        `${options.logLabel} LLM request failed`,
       );
-      return { draft: null, failureReason: `http_${response.status}` };
+      return { text: null, failureReason: `http_${response.status}` };
     }
 
     const payload = (await response.json()) as GeminiResponse;
     const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return { draft: null, failureReason: 'empty_response' };
-
-    const draft = validateDiagnosisDraft(extractJson(text), options.knownPests);
-    if (!draft) return { draft: null, failureReason: 'invalid_diagnosis' };
-    return { draft, failureReason: null };
+    if (!text) return { text: null, failureReason: 'empty_response' };
+    return { text, failureReason: null };
   } catch (error) {
-    logger.warn({ err: error, model: env.LLM_MODEL }, 'Photo diagnosis LLM request errored');
-    return { draft: null, failureReason: 'request_error' };
+    logger.warn({ err: error, model: env.LLM_MODEL }, `${options.logLabel} LLM request errored`);
+    return { text: null, failureReason: 'request_error' };
   }
+}
+
+/**
+ * Photo-based crop disease/pest identification via Gemini vision.
+ * Returns a null draft on any failure — the caller must surface an honest
+ * error, never a fabricated diagnosis.
+ */
+export async function diagnoseCropPhoto(options: {
+  imageBase64: string;
+  mimeType: string;
+  cropKey?: string;
+  knownPests: KnownPestName[];
+}): Promise<DiagnosisResult> {
+  const result = await callGeminiVision({
+    prompt: buildDiagnosisPrompt(options),
+    imageBase64: options.imageBase64,
+    mimeType: options.mimeType,
+    logLabel: 'Photo diagnosis',
+  });
+  if (!result.text) return { draft: null, failureReason: result.failureReason };
+
+  const draft = validateDiagnosisDraft(extractJson(result.text), options.knownPests);
+  if (!draft) return { draft: null, failureReason: 'invalid_diagnosis' };
+  return { draft, failureReason: null };
+}
+
+export interface KnownFertilizerName {
+  id: string;
+  name: string;
+  nameBn: string;
+}
+
+/** Text read off the sack label itself (unverified — shown as "as printed"). */
+export interface FertilizerLabelText {
+  name: string | null;
+  nameBn: string | null;
+  /** N-P-K grade exactly as printed, e.g. "18-46-0"; null when not legible. */
+  npk: string | null;
+  weight: string | null;
+  manufacturer: string | null;
+}
+
+export interface FertilizerOcrDraft {
+  /** Id from the verified fertilizer list, or null when nothing matches. */
+  matchedProductId: string | null;
+  extracted: FertilizerLabelText;
+  unclear: boolean;
+  unclearReasonBn: string | null;
+  unclearReasonEn: string | null;
+}
+
+export interface FertilizerOcrResult {
+  draft: FertilizerOcrDraft | null;
+  failureReason: string | null;
+}
+
+function buildFertilizerOcrPrompt(known: KnownFertilizerName[]): string {
+  const knownList = known.map((item) => `- ${item.id}: ${item.name} (${item.nameBn})`).join('\n');
+  return `You are reading a fertilizer sack/bag label photo for a smallholder farmer in Bangladesh (OCR).
+Read ONLY text that is actually legible in the photo. Never guess a name, grade, weight, or manufacturer that you cannot read.
+Match the product to EXACTLY ONE id from this verified list, or use null when the label does not clearly match any of them:
+${knownList}
+Extract the printed fields: name (as printed, Latin script if present), nameBn (as printed in Bangla if present), npk (the printed N-P-K grade like "46-0-0" or "18-46-0", only if clearly legible), weight (as printed, e.g. "50 kg"), manufacturer (as printed). Use null for any field that is not legible.
+If the photo is blurry, too dark, not a fertilizer label, or the product name cannot be read, set unclear to true and matchedProductId to null, and briefly explain what photo would help.
+NEVER give application doses, mixing advice, or pesticide names. This is label reading only.
+Write unclearReasonBn in simple, plain Bangla and unclearReasonEn in simple English (null when clear).
+
+Return strict JSON only, with this exact shape:
+{"matchedProductId":"urea","extracted":{"name":"Urea","nameBn":null,"npk":"46-0-0","weight":"50 kg","manufacturer":null},"unclear":false,"unclearReasonBn":null,"unclearReasonEn":null}`;
+}
+
+function cleanLabelField(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string') return null;
+  const text = value.replace(/\s+/g, ' ').trim();
+  if (!text || text.length > maxLength) return null;
+  return text;
+}
+
+/** Accept only a plausible printed N-P-K grade (digits, dots, dashes). */
+function cleanNpk(value: unknown): string | null {
+  const text = cleanLabelField(value, 24);
+  if (!text) return null;
+  return /^\d{1,2}(\.\d{1,2})?\s*[-–:]\s*\d{1,2}(\.\d{1,2})?\s*[-–:]\s*\d{1,2}(\.\d{1,2})?$/.test(text)
+    ? text.replace(/\s+/g, '')
+    : null;
+}
+
+export function validateFertilizerOcrDraft(
+  value: unknown,
+  known: KnownFertilizerName[],
+): FertilizerOcrDraft | null {
+  if (!value || typeof value !== 'object') return null;
+  const record = value as Record<string, unknown>;
+  const extractedRaw =
+    record.extracted && typeof record.extracted === 'object'
+      ? (record.extracted as Record<string, unknown>)
+      : {};
+  const extracted: FertilizerLabelText = {
+    name: cleanLabelField(extractedRaw.name, 120),
+    nameBn: cleanLabelField(extractedRaw.nameBn, 120),
+    npk: cleanNpk(extractedRaw.npk),
+    weight: cleanLabelField(extractedRaw.weight, 40),
+    manufacturer: cleanLabelField(extractedRaw.manufacturer, 120),
+  };
+  const unclearReasonBn = cleanLabelField(record.unclearReasonBn, 400);
+  const unclearReasonEn = cleanLabelField(record.unclearReasonEn, 400);
+
+  // Code-enforced constraint: only ids from the verified list may match.
+  // Anything else (invented product, brand name, chemical) becomes an
+  // honest unclear — the extracted label text is still shown as printed.
+  const claimedId = typeof record.matchedProductId === 'string' ? record.matchedProductId.trim() : '';
+  const matched = known.some((item) => item.id === claimedId) ? claimedId : null;
+
+  if (record.unclear === true || !matched) {
+    return {
+      matchedProductId: null,
+      extracted,
+      unclear: true,
+      unclearReasonBn,
+      unclearReasonEn,
+    };
+  }
+  return { matchedProductId: matched, extracted, unclear: false, unclearReasonBn: null, unclearReasonEn: null };
+}
+
+/**
+ * Fertilizer-sack label OCR via Gemini vision, constrained in code to the
+ * verified fertilizer list. Returns a null draft on any failure — the
+ * caller must surface an honest error, never a fabricated reading.
+ */
+export async function ocrFertilizerLabel(options: {
+  imageBase64: string;
+  mimeType: string;
+  knownFertilizers: KnownFertilizerName[];
+}): Promise<FertilizerOcrResult> {
+  const result = await callGeminiVision({
+    prompt: buildFertilizerOcrPrompt(options.knownFertilizers),
+    imageBase64: options.imageBase64,
+    mimeType: options.mimeType,
+    logLabel: 'Fertilizer label OCR',
+  });
+  if (!result.text) return { draft: null, failureReason: result.failureReason };
+
+  const draft = validateFertilizerOcrDraft(extractJson(result.text), options.knownFertilizers);
+  if (!draft) return { draft: null, failureReason: 'invalid_ocr' };
+  return { draft, failureReason: null };
 }
 
 export function isLlmConfigured(): boolean {
@@ -533,8 +812,10 @@ export async function generateGroundedAdvice(
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
   if (chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };
 
+  const parts = buildAdvicePromptParts(context, chunks);
   const result = await callTextLlm({
-    prompt: buildPrompt(context, chunks),
+    prompt: parts.dynamic,
+    stableContext: parts.stable,
     temperature: 0.2,
     maxOutputTokens: 2048,
     logLabel: 'LLM request',
@@ -551,7 +832,7 @@ export async function generateGroundedAdvice(
         'LLM returned no text; grounded source fallback will be used',
       );
     }
-    return { draft: null, failureReason };
+    return { draft: null, failureReason, meta: result.meta };
   }
 
   const parsed = extractJson(result.text);
@@ -571,7 +852,8 @@ export async function generateGroundedAdvice(
     return {
       draft: null,
       failureReason: `${stage}:${result.finishReason}:${result.text.length}`,
+      meta: result.meta,
     };
   }
-  return { draft, failureReason: null };
+  return { draft, failureReason: null, meta: result.meta };
 }
