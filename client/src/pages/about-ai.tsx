@@ -7,6 +7,7 @@ import {
   BadgeCheck,
   BookOpenCheck,
   CloudSun,
+  Cpu,
   ExternalLink,
   Gauge,
   Quote,
@@ -22,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { AiStatusCard } from '@/components/domain/AiStatusCard';
 
 const sections = [
   { id: 'weather', icon: CloudSun, titleKey: 'aboutAi.dataTitle' },
@@ -29,6 +31,7 @@ const sections = [
   { id: 'rules', icon: Table2, titleKey: 'aboutAi.rulesTitle' },
   { id: 'advice', icon: BookOpenCheck, titleKey: 'aboutAi.adviceTitle' },
   { id: 'confidence', icon: BadgeCheck, titleKey: 'aboutAi.confidenceTitle' },
+  { id: 'ai-status', icon: Cpu, titleKey: 'aiStatus.title' },
   { id: 'limits', icon: Ban, titleKey: 'aboutAi.limitsTitle' },
   { id: 'not-do', icon: ShieldX, titleKey: 'aboutAi.notDoTitle' },
   { id: 'roadmap', icon: Wind, titleKey: 'aboutAi.roadmapTitle' },
@@ -346,6 +349,11 @@ export default function AboutAiPage() {
                   t('aboutAi.confidenceListFour'),
                 ]}
               />
+            </Section>
+
+            <Section id="ai-status" icon={Cpu} title={t('aiStatus.title')}>
+              <p className="mt-3 leading-8 text-muted-foreground">{t('aiStatus.subtitle')}</p>
+              <AiStatusCard showHeader={false} className="mt-4" />
             </Section>
 
             <Section id="limits" icon={Ban} title={t('aboutAi.limitsTitle')} tone="destructive">
