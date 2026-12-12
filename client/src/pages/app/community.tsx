@@ -246,9 +246,9 @@ function PostCard({ post }: { post: CommunityPost }) {
 
         {post.text ? <p className="whitespace-pre-line text-sm leading-relaxed">{post.text}</p> : null}
 
-        {post.media?.type === 'photo' && post.media.dataUrl ? (
+        {post.media?.type === 'photo' && (post.media.url || post.media.dataUrl) ? (
           <img
-            src={post.media.dataUrl}
+            src={post.media.url ?? post.media.dataUrl}
             alt=""
             className="max-h-96 w-full rounded-xl object-cover"
             loading="lazy"
