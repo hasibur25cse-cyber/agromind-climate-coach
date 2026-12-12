@@ -138,7 +138,7 @@ function SequenceChips({
             cropKey={item.cropKey}
             cropName={item.cropName}
             alt={cropLabel(t, item.cropKey)}
-            className="h-6 w-6 rounded-full"
+            className="h-11 w-11 rounded-full ring-1 ring-border"
           />
           {cropLabel(t, item.cropKey)} · {monthLabel(item.startMonth, language)}–
           {monthLabel(item.endMonth, language)}
@@ -287,7 +287,7 @@ function WaterBudgetTable({ evaluation, language, t }: { evaluation: RotationEva
                     cropKey={budget.cropKey}
                     cropName={budget.cropName}
                     alt={budget.cropName}
-                    className="h-8 w-8 rounded-lg"
+                    className="h-14 w-14 rounded-lg ring-1 ring-border"
                   />
                   {budget.cropName}
                 </span>
@@ -1111,7 +1111,7 @@ export function RotationTab({ farm }: { farm: Farm }) {
                     cropKey={row.cropKey}
                     cropName={row.cropName}
                     alt={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
-                    className="h-10 w-10 rounded-lg"
+                    className="h-14 w-14 rounded-lg ring-1 ring-border"
                   />
                   <Input
                     className="min-w-0 flex-1"
