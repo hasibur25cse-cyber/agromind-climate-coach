@@ -12,6 +12,7 @@ import {
   marketOverviewData,
   yieldData,
 } from './agentData.js';
+import { externalMcp, isExternalMcpEnabled, type ExternalMcpStatus } from './externalMcp.js';
 
 /**
  * Mastra market-analyst agent (Track 3, 2026-12-12).
@@ -72,6 +73,56 @@ export const marketAnalystTools = {
   districtForecastTool,
 };
 
+/**
+ * External MCP tools (Round 3 track C): these Mastra tools do not read
+ * the filesystem directly — they call the official external
+ * @modelcontextprotocol/server-filesystem over stdio through
+ * agents/externalMcp.ts (read-only allowlist, scoped to the docs
+ * directory). They are only attached to the agent when
+ * EXTERNAL_MCP_ENABLED is set and the external server actually answers;
+ * otherwise the agent runs with exactly its original tool set.
+ */
+export const externalDocsListTool = createTool({
+  id: 'external-docs-list',
+  description:
+    'List AgroMind project documentation files via the external filesystem MCP server (read-only, scoped to the docs directory).',
+  inputSchema: z.object({}),
+  execute: async () => {
+    try {
+      return { available: true, listing: await externalMcp.listDocs() };
+    } catch (error) {
+      return {
+        available: false,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  },
+});
+
+export const externalDocsReadTool = createTool({
+  id: 'external-docs-read',
+  description:
+    'Read one AgroMind documentation file (relative path inside the docs directory, e.g. "AGENT_FRAMEWORKS.md") via the external filesystem MCP server. Read-only.',
+  inputSchema: z.object({
+    relativePath: z.string().describe('Path relative to the docs directory'),
+  }),
+  execute: async ({ relativePath }) => {
+    try {
+      const text = await externalMcp.readDoc(relativePath);
+      // Cap what enters the model context; the doc itself is unchanged.
+      return { available: true, relativePath, text: text.slice(0, 12_000) };
+    } catch (error) {
+      return {
+        available: false,
+        relativePath,
+        error: error instanceof Error ? error.message : String(error),
+      };
+    }
+  },
+});
+
+export const externalMcpTools = { externalDocsListTool, externalDocsReadTool };
+
 const INSTRUCTIONS = `You are the AgroMind market analyst for smallholder farmers in Bangladesh.
 Answer ONLY from the tool results. Never invent a price, date, yield or forecast.
 Prices are the latest published government-board snapshot (DAM/TCB), NOT live prices — always state the price date, unit, market level and source when you quote one.
@@ -89,7 +140,10 @@ export function marketAnalystApiKey(): string {
  * LanguageModel) — production passes nothing and gets Gemini via
  * @ai-sdk/google using the configured key/model.
  */
-export function createMarketAnalystAgent(modelOverride?: unknown): Agent {
+export function createMarketAnalystAgent(
+  modelOverride?: unknown,
+  extraTools: Record<string, unknown> = {},
+): Agent {
   const model =
     modelOverride ??
     createGoogleGenerativeAI({ apiKey: marketAnalystApiKey() })(
@@ -101,8 +155,35 @@ export function createMarketAnalystAgent(modelOverride?: unknown): Agent {
     instructions: INSTRUCTIONS,
     // Mastra accepts AI SDK language models; the override is a test stub.
     model: model as never,
-    tools: marketAnalystTools,
+    tools: { ...marketAnalystTools, ...extraTools } as never,
   });
+}
+
+/**
+ * Build the agent with the external-MCP docs tools attached when (and
+ * only when) EXTERNAL_MCP_ENABLED is set and the external filesystem
+ * MCP server genuinely answers over stdio. Any failure degrades to the
+ * original tool set — the status is returned so callers can report
+ * exactly what happened instead of claiming MCP was used.
+ */
+export async function createMarketAnalystAgentWithExternalMcp(
+  modelOverride?: unknown,
+): Promise<{ agent: Agent; externalMcpStatus: ExternalMcpStatus | null }> {
+  if (!isExternalMcpEnabled()) {
+    return { agent: createMarketAnalystAgent(modelOverride), externalMcpStatus: null };
+  }
+  const status = await externalMcp.status();
+  if (!status.available) {
+    logger.warn(
+      { error: status.error },
+      'External MCP enabled but unavailable; market analyst runs without docs tools',
+    );
+    return { agent: createMarketAnalystAgent(modelOverride), externalMcpStatus: status };
+  }
+  return {
+    agent: createMarketAnalystAgent(modelOverride, externalMcpTools),
+    externalMcpStatus: status,
+  };
 }
 
 export interface MarketAnalystResult {
@@ -209,7 +290,15 @@ export async function runMarketAnalyst(
   if (!deps.agent && !apiKey) return buildFallback('fallback_no_llm');
 
   try {
-    const agent = deps.agent ?? createMarketAnalystAgent();
+    // External MCP docs tools join only when enabled + genuinely
+    // available (see createMarketAnalystAgentWithExternalMcp).
+    let externalMcpStatus: ExternalMcpStatus | null = null;
+    let agent = deps.agent;
+    if (!agent) {
+      const built = await createMarketAnalystAgentWithExternalMcp();
+      agent = built.agent;
+      externalMcpStatus = built.externalMcpStatus;
+    }
     const prompt = [
       `Farmer question (${options.language === 'bn' ? 'answer in simple Bangla' : 'answer in English'}): ${options.question}`,
       cropKey ? `Crop key hint: ${cropKey}` : '',
@@ -230,7 +319,18 @@ export async function runMarketAnalyst(
       answer: text,
       cropKey,
       district,
-      data: { toolCalls },
+      data: {
+        toolCalls,
+        externalMcp: externalMcpStatus
+          ? {
+              enabled: externalMcpStatus.enabled,
+              available: externalMcpStatus.available,
+              server: externalMcpStatus.server,
+              transport: externalMcpStatus.transport,
+              tools: externalMcpStatus.tools.map((tool) => tool.name),
+            }
+          : { enabled: false, available: false },
+      },
       disclaimer: DISCLAIMER,
     };
   } catch (error) {
