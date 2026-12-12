@@ -32,7 +32,15 @@ async function sendCached(
   cacheKey: string,
   build: () => MarketResponseBody | null,
 ): Promise<void> {
-  const cached = await cacheGetJson<MarketResponseBody>(cacheKey);
+  // Cache is an optimisation only: any cache-layer failure (including a
+  // misconfigured REDIS_URL) must fall through to the direct build,
+  // never a 500 (2026-12-13 production regression).
+  let cached: MarketResponseBody | null = null;
+  try {
+    cached = await cacheGetJson<MarketResponseBody>(cacheKey);
+  } catch {
+    cached = null;
+  }
   if (cached && cached.success === true) {
     res.status(200).json(cached);
     return;
@@ -41,7 +49,11 @@ async function sendCached(
   if (!body) {
     throw new AppError('Market crop not found', 404, 'NOT_FOUND');
   }
-  await cacheSetJson(cacheKey, body, MARKET_CACHE_TTL_SECONDS);
+  try {
+    await cacheSetJson(cacheKey, body, MARKET_CACHE_TTL_SECONDS);
+  } catch {
+    // Response is already built; caching failure is not the client's problem.
+  }
   res.status(200).json(body);
 }
 
@@ -87,12 +99,19 @@ router.get('/crops/:key/forecast', (req: Request, res: Response, next: NextFunct
     const detail = getMarketCropDetail(req.params.key);
     if (!detail) return null;
     const history = detail.priceHistory;
-    const forecast = forecastPrices(
-      history.map((point) => ({
-        date: point.priceDate,
-        value: (point.low + point.high) / 2,
-      })),
-    );
+    // Forecast is an optional enrichment: if it ever throws, serve the
+    // real history with an explicit unavailable state instead of a 500.
+    let forecast: ReturnType<typeof forecastPrices> | { status: 'unavailable' };
+    try {
+      forecast = forecastPrices(
+        history.map((point) => ({
+          date: point.priceDate,
+          value: (point.low + point.high) / 2,
+        })),
+      );
+    } catch {
+      forecast = { status: 'unavailable' };
+    }
     const last = history[history.length - 1];
     return {
       success: true,
