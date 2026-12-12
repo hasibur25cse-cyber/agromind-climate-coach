@@ -13,9 +13,12 @@
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "seed:knowledge": "tsx src/scripts/seedKnowledge.ts",
     "mcp:stdio": "tsx src/mcp/stdio.ts",
+    "mcp:external-smoke": "tsx src/scripts/externalMcpSmoke.ts",
     "storage:init-vectors": "tsx src/scripts/initVectorStore.ts",
     "storage:ingest-vectors": "tsx src/scripts/initVectorStore.ts --ingest",
-    "demo:adk": "tsx src/scripts/adkDemo.ts"
+    "demo:adk": "tsx src/scripts/adkDemo.ts",
+    "eval:rag": "tsx src/scripts/evalRag.ts",
+    "eval:judge": "EVAL_JUDGE=1 tsx src/scripts/evalRag.ts"
   },
   "dependencies": {
     "@agromind/shared": "*",
@@ -27,6 +30,7 @@
     "@langchain/langgraph": "^1.8.0",
     "@mastra/core": "^1.89.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server-filesystem": "^2.4.3",
     "bcryptjs": "^2.4.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
