@@ -3,13 +3,11 @@ import request from 'supertest';
 import jwt from 'jsonwebtoken';
 
 vi.mock('web-push', () => ({
-  default: {
-    setVapidDetails: vi.fn(),
-    sendNotification: vi.fn().mockResolvedValue({ statusCode: 201 }),
-  },
+  setVapidDetails: vi.fn(),
+  sendNotification: vi.fn().mockResolvedValue({ statusCode: 201 }),
 }));
 
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { app } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { Farm } from '../src/models/Farm.js';
