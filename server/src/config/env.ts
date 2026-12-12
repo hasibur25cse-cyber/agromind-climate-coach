@@ -96,6 +96,62 @@ const envSchema = z.object({
   // gate. Default 'langgraph' — the existing advisor test suite passes
   // unchanged against the graph (see tests/advisorGraph.test.ts parity).
   ADVISOR_ENGINE: z.enum(['langgraph', 'legacy']).default('langgraph'),
+  // --- Round-3 track D: automated flows + formats (all optional) ---
+  // In-server scheduler (risk-alert push + market board-check reminder).
+  // OFF unless SCHEDULER_ENABLED=true; cron expressions are 5-field,
+  // evaluated in SCHEDULER_TIMEZONE. SCHEDULER_CONFIG_PATH may point to a
+  // YAML config file (subset in docs/formats.md); env values win over it.
+  // See docs/pipelines.md. Plain strings: a malformed optional value must
+  // degrade the scheduler, never crash boot.
+  SCHEDULER_ENABLED: z.string().optional(),
+  SCHEDULER_TIMEZONE: z.string().optional(),
+  SCHEDULER_RISK_CRON: z.string().optional(),
+  SCHEDULER_MARKET_CRON: z.string().optional(),
+  SCHEDULER_RISK_COOLDOWN_HOURS: z.string().optional(),
+  SCHEDULER_CONFIG_PATH: z.string().optional(),
+  // Opt-in JSONL eval/benchmark log path (outcomes only, no user content).
+  EVAL_LOG_PATH: z.string().optional(),
+  // --- Round 3 track C (all optional, env-gated; zero-env = unchanged) ---
+  // External MCP consumption: when EXTERNAL_MCP_ENABLED is truthy the
+  // Mastra market-analyst agent may read AgroMind docs through the
+  // official @modelcontextprotocol/server-filesystem over stdio, scoped
+  // to EXTERNAL_MCP_DOCS_DIR (default: repo docs/). See docs/mcp-used.md.
+  EXTERNAL_MCP_ENABLED: z.string().optional(),
+  EXTERNAL_MCP_DOCS_DIR: z.string().optional(),
+  EXTERNAL_MCP_TIMEOUT_MS: z.string().optional(),
+  EXTERNAL_MCP_SERVER_ENTRY: z.string().optional(),
+  // Outbound webhooks: dispatch stays off until WEBHOOKS_ENABLED is
+  // truthy (registrations + explicit owner test deliveries still work).
+  WEBHOOKS_ENABLED: z.string().optional(),
+  // --- Round 3 Track A: token optimization + RAG upgrades (all optional) ---
+  // Zero new env = behaviour exactly as before this track. Plain strings on
+  // purpose: a malformed optional value degrades the feature, never boot.
+  // Gemini explicit context caching (cachedContents API). '1' enables;
+  // any cache error falls back to the uncached request.
+  GEMINI_CONTEXT_CACHE: z.string().optional(),
+  GEMINI_CACHE_TTL_SECONDS: z.string().optional(),
+  GEMINI_CACHE_MIN_TOKENS: z.string().optional(),
+  // Cheap-model routing: '1' lets simple intents use LLM_CHEAP_MODEL.
+  LLM_MODEL_ROUTING: z.string().optional(),
+  LLM_CHEAP_MODEL: z.string().optional(),
+  // Sliding-window history: turns kept when the client sends history.
+  ADVISOR_HISTORY_TURNS: z.string().optional(),
+  // HyDE query rewriting in the advisor graph. Default off: it costs an
+  // extra LLM call per question, so it is opt-in (see docs/rag-token-optimization.md).
+  ADVISOR_HYDE: z.string().optional(),
+  // Hybrid keyword+vector search (RRF fusion). Needs pgvector configured.
+  RAG_HYBRID_SEARCH: z.string().optional(),
+  // Reranking of retrieved chunks: '1' = lexical-embedding rerank;
+  // RAG_RERANK_BGE='1' additionally tries a local BGE cross-encoder via
+  // the optional @huggingface/transformers package (not a dependency;
+  // absence falls back to lexical-embedding, honestly labelled).
+  RAG_RERANK: z.string().optional(),
+  RAG_RERANK_BGE: z.string().optional(),
+  RAG_BGE_MODEL: z.string().optional(),
+  // Ingest-time semantic dedup cosine threshold (default 0.95 in code).
+  RAG_DEDUP_THRESHOLD: z.string().optional(),
+  // Ingest-time semantic chunking of long knowledge texts ('1' enables).
+  RAG_SEMANTIC_CHUNKING: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
