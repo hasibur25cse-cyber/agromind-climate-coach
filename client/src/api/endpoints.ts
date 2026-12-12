@@ -14,6 +14,7 @@ import type {
   MarketCropSummary,
   AdminStats,
   AdminSystemHealth,
+  AiStatus,
   AdminUser,
   AdviceFeedback,
   AdviceRecord,
@@ -500,4 +501,7 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<DeleteAccountResult>('/me', { method: 'DELETE', unwrap: false }),
   },
   health: () => apiRequest<Health>('/health', { unwrap: false }),
+  system: {
+    aiStatus: () => apiRequest<AiStatus>('/system/ai-status', { unwrap: false }),
+  },
 };

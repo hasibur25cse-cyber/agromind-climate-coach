@@ -18,6 +18,7 @@ import type {
   AdminStats,
   AdminSupportReport,
   AdminSystemHealth,
+  AiStatus,
   AdminUser,
   AdminUserOverview,
   AdviceRecord,
@@ -107,6 +108,7 @@ export const queryKeys = {
   users: (page = 1, role?: string) => ['admin', 'users', page, role ?? 'all'] as const,
   adminStats: ['admin', 'stats'] as const,
   adminHealth: ['admin', 'system-health'] as const,
+  aiStatus: ['system', 'ai-status'] as const,
   adminAuditLog: (page = 1, action?: string) =>
     ['admin', 'audit-log', page, action ?? 'all'] as const,
   adminFarms: (page = 1, search = '', district = '') =>
@@ -277,6 +279,15 @@ export function useAdminSystemHealth() {
   return useQuery<AdminSystemHealth>({
     queryKey: queryKeys.adminHealth,
     queryFn: api.admin.systemHealth,
+    ...queryDefaults,
+    staleTime: 30_000,
+  });
+}
+
+export function useAiStatus() {
+  return useQuery<AiStatus>({
+    queryKey: queryKeys.aiStatus,
+    queryFn: api.system.aiStatus,
     ...queryDefaults,
     staleTime: 30_000,
   });

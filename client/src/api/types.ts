@@ -630,6 +630,37 @@ export interface AdminAuditEntry {
   at: string;
 }
 
+// Track 8: visible AI system status (GET /api/system/ai-status, public).
+export interface AiAgentStatus {
+  id: 'langgraph' | 'mastra' | 'google-adk';
+  label: string;
+  available: boolean;
+  active: boolean;
+  source: 'env' | 'dependency' | 'advisor-engine' | 'registered' | 'none';
+  envVar: string;
+}
+
+export interface AiStatus {
+  llmProvider: string;
+  llmModel: string;
+  llmConfigured: boolean;
+  advisorEngine: 'legacy' | 'langgraph' | 'mastra' | 'google-adk';
+  mcp: {
+    enabled: boolean;
+    httpPath: string;
+    transports: string[];
+    tools: string[];
+  };
+  agents: AiAgentStatus[];
+  ragMode: 'vector(pgvector)' | 'keyword';
+  cacheMode: 'redis' | 'memory';
+  objectStorage: 'b2' | 'mongodb-base64';
+  localLlm: { ollamaConfigured: boolean; benchmarkDoc: string };
+  version: string;
+  commit: string | null;
+  generatedAt: string;
+}
+
 export interface AdminSystemHealth {
   status: 'ok' | 'degraded';
   generatedAt: string;
