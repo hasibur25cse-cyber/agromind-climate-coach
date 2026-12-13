@@ -5,11 +5,19 @@ import { IDistrict } from '@agromind/shared';
  *
  * SOURCE: Open Admin Data (openadmindata.org) - CC-BY-4.0
  * Fetched: 2026-12-10 from https://api.openadmindata.org/api/v1/countries/bd.json
- * 8 divisions, 64 districts, 495 upazilas with Bengali and English names and centroids
+ * 8 divisions, 64 districts, 503 upazilas with Bengali and English names and centroids
  *
  * District English names already in use by the app before the 2026-12-10
  * rebuild are preserved (e.g. Chittagong, CoxsBazar, Jhalokathi) so stored
  * farm records keep matching; all other values come verbatim from the source.
+ *
+ * 2026-12-13 audit follow-up: added the 8 NICAR-approved 2026 upazilas
+ * (Mokamtala, Matamuhuri, Ruhia, Bhulli, Chandraganj — NICAR 120th meeting;
+ * Fatikchhari North, Bangra, Dakshin Gafargaon — NICAR 121st meeting,
+ * gazette 2026-07-08) taking the total 495 -> 503, and corrected 15
+ * nameBn values that named a different upazila (e.g. Bogura Sadar was
+ * 'মাগুরা সদর'). English `name` values are unchanged, so saved farm/account
+ * district+upazila values keep matching.
  */
 export const OFFICIAL_DATA_SOURCE =
   'Open Admin Data (openadmindata.org) & COD-AB (HDX) - CC-BY-4.0';
@@ -25,7 +33,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Bamna', nameBn: 'বামনা' },
       { name: 'Barguna Sadar', nameBn: 'বরগুনা সদর' },
       { name: 'Betagi', nameBn: 'বেতাগী' },
-      { name: 'Patharghata', nameBn: 'চারঘাট' },
+      { name: 'Patharghata', nameBn: 'পাথরঘাটা' },
       { name: 'Taltali', nameBn: 'তালতলি' },
     ],
   },
@@ -44,7 +52,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Hijla', nameBn: 'হিজলা' },
       { name: 'Mehendiganj', nameBn: 'মেহেন্দিগঞ্জ' },
       { name: 'Muladi', nameBn: 'মুলাদী' },
-      { name: 'Ujirpur', nameBn: 'মিরপুর' },
+      { name: 'Ujirpur', nameBn: 'উজিরপুর' },
     ],
   },
   {
@@ -164,10 +172,11 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Boalkhali', nameBn: 'বোয়ালখালী' },
       { name: 'Chandanaish', nameBn: 'চন্দনাইশ' },
       { name: 'Fatikchhari', nameBn: 'ফটিকছড়ি' },
+      { name: 'Fatikchhari North', nameBn: 'ফটিকছড়ি উত্তর' },
       { name: 'Hathazari', nameBn: 'হাটহাজারী' },
       { name: 'Karnaphuli', nameBn: 'কর্ণফুলী' },
       { name: 'Lohagara', nameBn: 'লোহাগড়া' },
-      { name: 'Mirsarai', nameBn: 'সরাইল' },
+      { name: 'Mirsarai', nameBn: 'মীরসরাই' },
       { name: 'Patiya', nameBn: 'পটিয়া' },
       { name: 'Rangunia', nameBn: 'রাঙ্গুনিয়া' },
       { name: 'Raozan', nameBn: 'রাউজান' },
@@ -183,6 +192,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     coordinates: { latitude: 23.437, longitude: 91.033 },
     upazilas: [
       { name: 'Adarsha Sadar', nameBn: 'আদর্শ সদর' },
+      { name: 'Bangra', nameBn: 'বাঙ্গরা' },
       { name: 'Barura', nameBn: 'বরুড়া' },
       { name: 'Brahmanpara', nameBn: 'ব্রাহ্মণপাড়া' },
       { name: 'Burichang', nameBn: 'বুড়িচং' },
@@ -212,6 +222,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Eidgaon', nameBn: 'ঈদগাঁও' },
       { name: 'Kutubdia', nameBn: 'কুতুবদিয়া' },
       { name: 'Maheshkhali', nameBn: 'মহেশখালী' },
+      { name: 'Matamuhuri', nameBn: 'মাতামুহুরী' },
       { name: 'Pekua', nameBn: 'পেকুয়া' },
       { name: 'Ramu', nameBn: 'রামু' },
       { name: 'Teknaf', nameBn: 'টেকনাফ' },
@@ -243,7 +254,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Khagrachhari Sadar', nameBn: 'খাগড়াছড়ি সদর' },
       { name: 'Lakkhichhari', nameBn: 'লক্ষ্মীছড়ি' },
       { name: 'Mahalchhari', nameBn: 'মহালছড়ি' },
-      { name: 'Manikchhari', nameBn: 'ফটিকছড়ি' },
+      { name: 'Manikchhari', nameBn: 'মানিকছড়ি' },
       { name: 'Matiranga', nameBn: 'মাটিরাঙ্গা' },
       { name: 'Panchhari', nameBn: 'পানছড়ি' },
       { name: 'Ramgarh', nameBn: 'রামগড়' },
@@ -255,6 +266,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     districtBn: 'লক্ষ্মীপুর',
     coordinates: { latitude: 22.851, longitude: 90.854 },
     upazilas: [
+      { name: 'Chandraganj', nameBn: 'চন্দ্রগঞ্জ' },
       { name: 'Kamalnagar', nameBn: 'কমলনগর' },
       { name: 'Lakshmipur Sadar', nameBn: 'লক্ষ্মীপুর সদর' },
       { name: 'Raipur', nameBn: 'রায়পুর' },
@@ -271,7 +283,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Begumganj', nameBn: 'বেগমগঞ্জ' },
       { name: 'Chatkhil', nameBn: 'চাটখিল' },
       { name: 'Companiganj', nameBn: 'কোম্পানীগঞ্জ' },
-      { name: 'Hatiya', nameBn: 'পটিয়া' },
+      { name: 'Hatiya', nameBn: 'হাতিয়া' },
       { name: 'Kabirhat', nameBn: 'কবিরহাট' },
       { name: 'Noakhali Sadar', nameBn: 'নোয়াখালী সদর' },
       { name: 'Senbag', nameBn: 'সেনবাগ' },
@@ -528,7 +540,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Abhaynagar', nameBn: 'অভয়নগর' },
       { name: 'Bagharpara', nameBn: 'বাঘারপাড়া' },
       { name: 'Chaugachha', nameBn: 'চৌগাছা' },
-      { name: 'Jashore Sadar', nameBn: 'নাটোর সদর' },
+      { name: 'Jashore Sadar', nameBn: 'যশোর সদর' },
       { name: 'Jhikargachha', nameBn: 'ঝিকরগাছা' },
       { name: 'Keshabpur', nameBn: 'কেশবপুর' },
       { name: 'Manirampur', nameBn: 'মণিরামপুর' },
@@ -557,10 +569,10 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     upazilas: [
       { name: 'Batiaghata', nameBn: 'বটিয়াঘাটা' },
       { name: 'Dacope', nameBn: 'দাকোপ' },
-      { name: 'Dighalia', nameBn: 'কাঠালিয়া' },
+      { name: 'Dighalia', nameBn: 'দিঘলিয়া' },
       { name: 'Dumuria', nameBn: 'ডুমুরিয়া' },
       { name: 'Koyra', nameBn: 'কয়রা' },
-      { name: 'Paikgachha', nameBn: 'চৌগাছা' },
+      { name: 'Paikgachha', nameBn: 'পাইকগাছা' },
       { name: 'Phultala', nameBn: 'ফুলতলা' },
       { name: 'Rupsa', nameBn: 'রূপসা' },
       { name: 'Terokhada', nameBn: 'তেরখাদা' },
@@ -651,6 +663,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     coordinates: { latitude: 24.699, longitude: 90.43 },
     upazilas: [
       { name: 'Bhaluka', nameBn: 'ভালুকা' },
+      { name: 'Dakshin Gafargaon', nameBn: 'দক্ষিণ গফরগাঁও' },
       { name: 'Dhobaura', nameBn: 'ধোবাউড়া' },
       { name: 'Fulbaria', nameBn: 'ফুলবাড়ীয়া' },
       { name: 'Fulpur', nameBn: 'ফুলপুর' },
@@ -703,11 +716,12 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     coordinates: { latitude: 24.824, longitude: 89.38 },
     upazilas: [
       { name: 'Adamdighi', nameBn: 'আদমদিঘি' },
-      { name: 'Bogura Sadar', nameBn: 'মাগুরা সদর' },
+      { name: 'Bogura Sadar', nameBn: 'বগুড়া সদর' },
       { name: 'Dhunat', nameBn: 'ধুনট' },
       { name: 'Dupchachia', nameBn: 'দুপচাঁচিয়া' },
       { name: 'Gabtali', nameBn: 'গাবতলী' },
       { name: 'Kahaloo', nameBn: 'কাহালু' },
+      { name: 'Mokamtala', nameBn: 'মোকামতলা' },
       { name: 'Nandigram', nameBn: 'নন্দিগ্রাম' },
       { name: 'Sariakandi', nameBn: 'সারিয়াকান্দি' },
       { name: 'Shajahanpur', nameBn: 'শাজাহানপুর' },
@@ -804,7 +818,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Charghat', nameBn: 'চারঘাট' },
       { name: 'Durgapur', nameBn: 'দুর্গাপুর' },
       { name: 'Godagari', nameBn: 'গোদাগাড়ী' },
-      { name: 'Mohanpur', nameBn: 'লালমোহন' },
+      { name: 'Mohanpur', nameBn: 'মোহনপুর' },
       { name: 'Paba', nameBn: 'পবা' },
       { name: 'Puthia', nameBn: 'পুঠিয়া' },
       { name: 'Tanore', nameBn: 'তানোর' },
@@ -902,9 +916,9 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
       { name: 'Dimla', nameBn: 'ডিমলা' },
       { name: 'Domar', nameBn: 'ডোমার' },
       { name: 'Jaldhaka', nameBn: 'জলঢাকা' },
-      { name: 'Kishoreganj', nameBn: 'কিশোরগঞ্জ সদর' },
+      { name: 'Kishoreganj', nameBn: 'কিশোরগঞ্জ' },
       { name: 'Nilphamari Sadar', nameBn: 'নীলফামারী সদর' },
-      { name: 'Saidpur', nameBn: 'ফরিদপুর' },
+      { name: 'Saidpur', nameBn: 'সৈয়দপুর' },
     ],
   },
   {
@@ -926,14 +940,14 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     districtBn: 'রংপুর',
     coordinates: { latitude: 25.651, longitude: 89.237 },
     upazilas: [
-      { name: 'Badarganj', nameBn: 'মাদারগঞ্জ' },
+      { name: 'Badarganj', nameBn: 'বদরগঞ্জ' },
       { name: 'Gangachara', nameBn: 'গংগাচড়া' },
       { name: 'Kaunia', nameBn: 'কাউনিয়া' },
       { name: 'Mithapukur', nameBn: 'মিঠাপুকুর' },
       { name: 'Pirgachha', nameBn: 'পীরগাছা' },
       { name: 'Pirganj', nameBn: 'পীরগঞ্জ' },
       { name: 'Rangpur Sadar', nameBn: 'রংপুর সদর' },
-      { name: 'Taraganj', nameBn: 'বালাগঞ্জ' },
+      { name: 'Taraganj', nameBn: 'তারাগঞ্জ' },
     ],
   },
   {
@@ -943,9 +957,11 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     coordinates: { latitude: 25.99, longitude: 88.345 },
     upazilas: [
       { name: 'Baliadangi', nameBn: 'বালিয়াডাঙ্গী' },
+      { name: 'Bhulli', nameBn: 'ভূল্লী' },
       { name: 'Haripur', nameBn: 'হরিপুর' },
       { name: 'Pirganj', nameBn: 'পীরগঞ্জ' },
       { name: 'Ranishankail', nameBn: 'রাণীশংকৈল' },
+      { name: 'Ruhia', nameBn: 'রুহিয়া' },
       { name: 'Thakurgaon Sadar', nameBn: 'ঠাকুরগাঁও সদর' },
     ],
   },
@@ -974,7 +990,7 @@ export const BANGLADESH_DISTRICTS: IDistrict[] = [
     upazilas: [
       { name: 'Baralekha', nameBn: 'বড়লেখা' },
       { name: 'Juri', nameBn: 'জুড়ী' },
-      { name: 'Kamalganj', nameBn: 'জামালগঞ্জ' },
+      { name: 'Kamalganj', nameBn: 'কমলগঞ্জ' },
       { name: 'Kulaura', nameBn: 'কুলাউড়া' },
       { name: 'Moulvibazar Sadar', nameBn: 'মৌলভীবাজার সদর' },
       { name: 'Rajnagar', nameBn: 'রাজনগর' },
