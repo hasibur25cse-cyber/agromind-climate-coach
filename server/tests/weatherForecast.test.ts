@@ -30,6 +30,7 @@ const FIXTURE = {
     temperature_2m_max: [28.1, 27.6, 26.2, 25.4, 26.8, 28.3, 28.9],
     temperature_2m_min: [16.2, 16.8, 18.1, 18.9, 17.5, 16.4, 15.9],
     wind_speed_10m_max: [11.2, 12.6, 18.9, 24.3, 15.1, 10.4, 9.8],
+    wind_gusts_10m_max: [21.0, 24.5, 35.2, 48.9, 29.0, 19.8, null],
   },
 };
 
@@ -54,7 +55,10 @@ describe('parseOpenMeteoDaily', () => {
       tempMax: 28.1,
       tempMin: 16.2,
       windMax: 11.2,
+      windGustMax: 21.0,
     });
+    // Gusts stay null when Open-Meteo provides none — never invented.
+    expect(days[6].windGustMax).toBeNull();
     expect(days[3].precipMm).toBe(42.1);
     // A value Open-Meteo does not provide stays null — never invented.
     expect(days[6].precipMm).toBeNull();
@@ -101,7 +105,7 @@ describe('district resolution + URL', () => {
     expect(url).toContain('latitude=23.81');
     expect(url).toContain('longitude=90.41');
     expect(decodeURIComponent(url)).toContain(
-      'daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max',
+      'daily=precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max',
     );
     expect(decodeURIComponent(url)).toContain('timezone=Asia/Dhaka');
     expect(url).toContain('forecast_days=7');

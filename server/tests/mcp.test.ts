@@ -78,6 +78,7 @@ describe('MCP tool handlers (unit)', () => {
           tempMax: 28.1,
           tempMin: 16.2,
           windMax: 11.2,
+          windGustMax: 21.0,
         },
       ],
       retrievedAt: new Date('2026-12-12T00:00:00.000Z'),

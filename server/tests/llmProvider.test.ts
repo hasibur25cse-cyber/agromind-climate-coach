@@ -96,7 +96,9 @@ afterEach(() => {
 describe('LLM provider switch — Gemini (production default)', () => {
   it('is configured only with an API key, and reports the Gemini model', () => {
     expect(isLlmConfigured()).toBe(true);
-    expect(activeLlmModel()).toBe('gemini-1.5-flash');
+    // env.LLM_MODEL is the retired gemini-1.5-flash here: it is skipped
+    // and the current flash model is what will actually be called.
+    expect(activeLlmModel()).toBe('gemini-2.5-flash');
     env.LLM_API_KEY = '';
     expect(isLlmConfigured()).toBe(false);
   });
@@ -111,7 +113,7 @@ describe('LLM provider switch — Gemini (production default)', () => {
     expect(draft?.actions[0].text).toContain('পানি');
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
     );
     expect(init.headers['x-goog-api-key']).toBe('test-key');
     const body = JSON.parse(init.body as string);

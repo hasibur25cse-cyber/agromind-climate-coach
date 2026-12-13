@@ -177,6 +177,34 @@ describe('marketplace listings', () => {
     );
   });
 
+  it('canonicalises a Bangla district name and filters by either spelling (issue 18)', async () => {
+    mockAuth(owner);
+    const created = makeListing({ status: 'pending' });
+    const create = vi.spyOn(MarketplaceListing, 'create').mockResolvedValue(created as never);
+    const res = await request(app)
+      .post('/api/marketplace/listings')
+      .set('Authorization', `Bearer ${tokenFor(owner)}`)
+      .send({
+        type: 'sale',
+        title: 'Boro paddy for sale',
+        district: 'বগুড়া',
+        crop: 'Boro paddy',
+        quantity: 40,
+      });
+    expect(res.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ district: 'Bogura' }));
+
+    const find = mockListingFind([]);
+    const filtered = await request(app)
+      .get(`/api/marketplace/listings?district=${encodeURIComponent('বগুড়া')}`)
+      .set('Authorization', `Bearer ${tokenFor(owner)}`);
+    expect(filtered.status).toBe(200);
+    const filterArg = (find.mock.calls.at(-1) as unknown[] | undefined)?.[0] as { $or?: unknown[]; status?: string };
+    expect(filterArg.status).toBe('approved');
+    expect(JSON.stringify(filterArg.$or)).toContain('Bogura');
+    expect(JSON.stringify(filterArg.$or)).toContain('বগুড়া');
+  });
+
   it('validates type-specific minimums', async () => {
     mockAuth(owner);
     const noPhone = await request(app)

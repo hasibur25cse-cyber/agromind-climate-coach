@@ -185,7 +185,7 @@ describe('grounding self-check: invented claims in an LLM draft never reach the 
     });
     expect(result.grounded).toBe(false);
     expect(result.dataGaps).toContain('NO_VERIFIED_SOURCES');
-    expect(result.answer).toContain('No verified source was found');
+    expect(result.answer).toContain('No verified information');
     expect(result.answer).not.toMatch(/\d/);
     expect(mockGenerate).not.toHaveBeenCalled();
   });

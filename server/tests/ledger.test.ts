@@ -4,7 +4,11 @@ import jwt from 'jsonwebtoken';
 import { app } from '../src/app.js';
 import { User } from '../src/models/User.js';
 import { Farm } from '../src/models/Farm.js';
-import { LedgerEntry } from '../src/models/LedgerEntry.js';
+import {
+  LedgerEntry,
+  LEDGER_EXPENSE_CATEGORIES,
+  LEDGER_INCOME_CATEGORIES,
+} from '../src/models/LedgerEntry.js';
 import { summarizeLedger } from '../src/routes/ledger.routes.js';
 import { env } from '../src/config/env.js';
 
@@ -110,8 +114,46 @@ describe('summarizeLedger', () => {
       net: 0,
       expenseByCategory: {},
       incomeByCategory: {},
+      byCrop: [],
       entryCount: 0,
     });
+  });
+});
+
+describe('ledger full categories and per-crop totals (issue 7)', () => {
+  it('covers every required cost and income category', () => {
+    expect(LEDGER_EXPENSE_CATEGORIES).toEqual([
+      'land_preparation',
+      'ploughing',
+      'seed',
+      'fertilizer',
+      'pesticide',
+      'irrigation',
+      'labour',
+      'transport',
+      'land_rent',
+      'other',
+    ]);
+    expect(LEDGER_INCOME_CATEGORIES).toEqual(['sale', 'straw_sale', 'other']);
+  });
+
+  it('totals and net per crop; untagged entries stay out of byCrop', () => {
+    const summary = summarizeLedger([
+      { type: 'expense', category: 'land_preparation', amountTk: 3000, cropKey: 'Boro' },
+      { type: 'expense', category: 'ploughing', amountTk: 2000, cropKey: 'Boro' },
+      { type: 'expense', category: 'land_rent', amountTk: 5000, cropKey: 'Boro' },
+      { type: 'income', category: 'sale', amountTk: 40000, cropKey: 'Boro' },
+      { type: 'income', category: 'straw_sale', amountTk: 4000, cropKey: 'Boro' },
+      { type: 'expense', category: 'seed', amountTk: 1500, cropKey: 'Potato' },
+      { type: 'income', category: 'other', amountTk: 500 },
+    ]);
+    expect(summary.totalExpense).toBe(11500);
+    expect(summary.totalIncome).toBe(44500);
+    expect(summary.net).toBe(33000);
+    expect(summary.byCrop).toEqual([
+      { cropKey: 'Boro', totalExpense: 10000, totalIncome: 44000, net: 34000, entryCount: 5 },
+      { cropKey: 'Potato', totalExpense: 1500, totalIncome: 0, net: -1500, entryCount: 1 },
+    ]);
   });
 });
 
@@ -262,6 +304,35 @@ describe('farm ledger routes', () => {
       .delete(`/api/farms/${FARM_ID}/ledger/${ENTRY_ID}`)
       .set('Authorization', `Bearer ${tokenFor(owner)}`);
     expect(missing.status).toBe(404);
+  });
+
+  it('owner can add every expense and income category', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue(owner as never);
+    vi.spyOn(Farm, 'findById').mockResolvedValue(makeFarm() as never);
+    vi.spyOn(LedgerEntry, 'create').mockImplementation(
+      (async (doc: Record<string, unknown>) => ({
+        toJSON: () => ({ id: ENTRY_ID, ...doc }),
+      })) as never,
+    );
+    for (const category of LEDGER_EXPENSE_CATEGORIES) {
+      const res = await request(app)
+        .post(`/api/farms/${FARM_ID}/ledger`)
+        .set('Authorization', `Bearer ${tokenFor(owner)}`)
+        .send({ type: 'expense', category, amountTk: 100, cropKey: 'Boro' });
+      expect(res.status, category).toBe(201);
+    }
+    for (const category of LEDGER_INCOME_CATEGORIES) {
+      const res = await request(app)
+        .post(`/api/farms/${FARM_ID}/ledger`)
+        .set('Authorization', `Bearer ${tokenFor(owner)}`)
+        .send({ type: 'income', category, amountTk: 100, cropKey: 'Boro' });
+      expect(res.status, category).toBe(201);
+    }
+    const mismatched = await request(app)
+      .post(`/api/farms/${FARM_ID}/ledger`)
+      .set('Authorization', `Bearer ${tokenFor(owner)}`)
+      .send({ type: 'expense', category: 'straw_sale', amountTk: 100 });
+    expect(mismatched.status).toBe(400);
   });
 
   it('unknown farm is 404', async () => {

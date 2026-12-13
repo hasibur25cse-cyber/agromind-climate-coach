@@ -63,6 +63,46 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
     }
   });
 
+  it('surfaces wholesale alongside retail, labelled, from the same DAM board (Issue 17)', () => {
+    // Wholesale was already in the DAM snapshot (Dhaka board, 2026-11-25)
+    // but the summary/UI only ever showed the retail headline.
+    const expectedWholesale: Record<string, [number, number]> = {
+      rice: [48, 54],
+      lentil: [77, 79],
+      mungbean: [128, 135],
+      potato: [14, 20],
+      onion: [26, 42],
+      brinjal: [30, 60],
+      chilli: [24, 55],
+    };
+    for (const summary of listMarketCrops()) {
+      const detail = getMarketCropDetail(summary.key)!;
+      expect(detail.retailPrice, summary.key).toEqual(summary.retailPrice);
+      expect(detail.wholesalePrice, summary.key).toEqual(summary.wholesalePrice);
+      if (UNPRICED_KEYS.includes(summary.key)) {
+        // Missing on DAM/TCB boards => null at BOTH levels, never invented.
+        expect(summary.retailPrice, summary.key).toBeNull();
+        expect(summary.wholesalePrice, summary.key).toBeNull();
+        continue;
+      }
+      expect(summary.retailPrice, summary.key).not.toBeNull();
+      expect(summary.retailPrice!.marketLevel).toBe('retail');
+      expect(summary.retailPrice).toEqual(summary.latestPrice);
+      expect(summary.wholesalePrice, summary.key).not.toBeNull();
+      expect(summary.wholesalePrice!.marketLevel).toBe('wholesale');
+      expect([summary.wholesalePrice!.low, summary.wholesalePrice!.high]).toEqual(
+        expectedWholesale[summary.key],
+      );
+      // Same item, board, date and unit — levels are never mixed across sources.
+      expect(summary.wholesalePrice!.item).toBe(summary.retailPrice!.item);
+      expect(summary.wholesalePrice!.source).toBe(summary.retailPrice!.source);
+      expect(summary.wholesalePrice!.source).toContain('DAM');
+      expect(summary.wholesalePrice!.priceDate).toBe('2026-11-25');
+      expect(summary.wholesalePrice!.unit).toBe(summary.retailPrice!.unit);
+      expect(summary.wholesalePrice!.market).toBe('Dhaka');
+    }
+  });
+
   it('keeps processed forms (atta, mustard oil) out of the headline price', () => {
     const wheat = getMarketCropDetail('wheat')!;
     expect(wheat.latestPrice).toBeNull();

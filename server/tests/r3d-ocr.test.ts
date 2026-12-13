@@ -118,14 +118,14 @@ describe('POST /api/assistant/ocr-fertilizer', () => {
     expect(res.body.data.extracted.name).toBe('Some Brand Mix');
   });
 
-  it('is an honest 502 when the LLM is unavailable', async () => {
+  it('is an honest 503 when the LLM is not configured', async () => {
     mockOcr.mockResolvedValue({ draft: null, failureReason: 'not_configured' });
     const res = await request(app)
       .post('/api/assistant/ocr-fertilizer')
       .set('Authorization', `Bearer ${token()}`)
       .send({ imageDataUrl: PNG_DATA_URL });
-    expect(res.status).toBe(502);
-    expect(res.body.error.code).toBe('OCR_UNAVAILABLE');
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('OCR_NOT_CONFIGURED');
   });
 });
 
