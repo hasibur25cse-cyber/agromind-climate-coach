@@ -38,3 +38,42 @@ export function sortUpazilasByName(upazilas: UpazilaRef[], lang: DistrictLang): 
     upazilaLabel(a, lang).localeCompare(upazilaLabel(b, lang), locale),
   );
 }
+
+/** Find a district by canonical English name or Bangla name (any case). */
+export function findDistrict(
+  districts: DistrictRef[],
+  value: string | null | undefined,
+): DistrictRef | undefined {
+  if (!value?.trim()) return undefined;
+  const trimmed = value.trim();
+  const lower = trimmed.toLowerCase();
+  return districts.find(
+    (district) => district.district.toLowerCase() === lower || district.districtBn === trimmed,
+  );
+}
+
+/**
+ * Language-pure district display: a stored canonical/Bangla district name
+ * renders in the UI language; unknown free text is shown as entered.
+ */
+export function localizedDistrictName(
+  districts: DistrictRef[],
+  value: string | null | undefined,
+  lang: DistrictLang,
+): string {
+  if (!value?.trim()) return '';
+  const found = findDistrict(districts, value);
+  return found ? districtLabel(found, lang) : value.trim();
+}
+
+/** True when a stored district value is the selected canonical district. */
+export function districtMatches(
+  districts: DistrictRef[],
+  stored: string | null | undefined,
+  selectedCanonical: string,
+): boolean {
+  if (!selectedCanonical) return true;
+  const found = findDistrict(districts, stored);
+  if (found) return found.district === selectedCanonical;
+  return (stored ?? '').trim().toLowerCase() === selectedCanonical.toLowerCase();
+}

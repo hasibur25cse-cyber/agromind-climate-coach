@@ -64,6 +64,12 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   NO_ACTIVE_RISK: 'errors.noActiveRisk',
   NO_VERIFIED_KNOWLEDGE: 'errors.noVerifiedKnowledge',
   WEATHER_UNAVAILABLE: 'errors.weatherUnavailable',
+  DIAGNOSIS_UNAVAILABLE: 'assistant.diagnose.failed',
+  DIAGNOSIS_NOT_CONFIGURED: 'assistant.diagnose.notConfigured',
+  OCR_UNAVAILABLE: 'r3d.ocr.failed',
+  OCR_NOT_CONFIGURED: 'r3d.ocr.notConfigured',
+  INVALID_IMAGE: 'assistant.diagnose.invalidType',
+  IMAGE_TOO_LARGE: 'assistant.diagnose.tooLarge',
 };
 
 let unauthorizedHandler: (() => void) | null = null;

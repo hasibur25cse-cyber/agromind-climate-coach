@@ -38,6 +38,7 @@ export function parseOpenMeteoDaily(payload: unknown): ForecastDay[] {
     throw new Error('Open-Meteo response was missing forecast variables');
   }
   const [precip, precipProb, tempMax, tempMin, wind] = columns as unknown[][];
+  const gusts = Array.isArray(daily.wind_gusts_10m_max) ? daily.wind_gusts_10m_max : [];
 
   return daily.time.map((date, index) => {
     if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -50,6 +51,7 @@ export function parseOpenMeteoDaily(payload: unknown): ForecastDay[] {
       tempMax: numberOrNull(tempMax[index]),
       tempMin: numberOrNull(tempMin[index]),
       windMax: numberOrNull(wind[index]),
+      windGustMax: numberOrNull(gusts[index]),
     };
   });
 }
@@ -62,7 +64,7 @@ export async function fetchOpenMeteoForecast(
     latitude: String(latitude),
     longitude: String(longitude),
     daily:
-      'precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max',
+      'precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max',
     timezone: 'Asia/Dhaka',
     forecast_days: '7',
   });
@@ -71,7 +73,7 @@ export async function fetchOpenMeteoForecast(
     // Guarded: AbortSignal.timeout is missing on older phone browsers.
     signal:
       typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
-        ? AbortSignal.timeout(15_000)
+        ? AbortSignal.timeout(8_000)
         : undefined,
   });
   if (!response.ok) {
