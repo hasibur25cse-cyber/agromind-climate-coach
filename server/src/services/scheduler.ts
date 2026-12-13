@@ -200,6 +200,7 @@ interface ZonedParts {
   hour: number;
   day: number;
   month: number;
+  year: number;
   weekday: number;
 }
 
@@ -211,6 +212,7 @@ function zonedParts(date: Date, timezone: string): ZonedParts {
     hourCycle: 'h23',
     day: 'numeric',
     month: 'numeric',
+    year: 'numeric',
     weekday: 'short',
   }).formatToParts(date);
   const get = (type: string) => parts.find((part) => part.type === type)?.value ?? '';
@@ -220,7 +222,45 @@ function zonedParts(date: Date, timezone: string): ZonedParts {
     hour: Number(get('hour')) % 24,
     day: Number(get('day')),
     month: Number(get('month')),
+    year: Number(get('year')),
     weekday: weekdays[get('weekday')] ?? 0,
+  };
+}
+
+/** Calendar date (YYYY-MM-DD) of `date` in `timezone` — e.g. the Dhaka date. */
+export function zonedDateString(date: Date, timezone = 'Asia/Dhaka'): string {
+  const parts = zonedParts(date, timezone);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`;
+}
+
+/**
+ * UTC instants bounding the calendar day containing `date` in `timezone`.
+ * Used to ask "did a scheduler_risk_run audit entry land today (Dhaka)?"
+ * regardless of the server's own timezone.
+ */
+export function zonedDayRangeUtc(
+  date: Date,
+  timezone = 'Asia/Dhaka',
+): { start: Date; end: Date; date: string } {
+  const parts = zonedParts(date, timezone);
+  // Offset of the zone at midday of that calendar date (stable even if a
+  // zone ever observes DST; Asia/Dhaka is a fixed UTC+6).
+  const middayUtc = Date.UTC(parts.year, parts.month - 1, parts.day, 12);
+  const middayParts = zonedParts(new Date(middayUtc), timezone);
+  const middayAsUtc = Date.UTC(
+    middayParts.year,
+    middayParts.month - 1,
+    middayParts.day,
+    middayParts.hour,
+    middayParts.minute,
+  );
+  const offsetMs = middayAsUtc - middayUtc;
+  const startMs = Date.UTC(parts.year, parts.month - 1, parts.day) - offsetMs;
+  return {
+    start: new Date(startMs),
+    end: new Date(startMs + 24 * 60 * 60 * 1000),
+    date: zonedDateString(date, timezone),
   };
 }
 
@@ -236,6 +276,30 @@ export function cronMatches(schedule: CronSchedule, date: Date, timezone = 'Asia
   if (schedule.dayOfMonthRestricted) return domMatch;
   if (schedule.dayOfWeekRestricted) return dowMatch;
   return true;
+}
+
+/**
+ * Catch-up-on-boot due check: the schedule applies today (month / day rules)
+ * and today's earliest scheduled time (06:00 Asia/Dhaka by default) has
+ * already passed. A free-tier host that sleeps through 06:00 and wakes at
+ * 09:00 would otherwise skip the whole day's risk run, because tick() only
+ * fires inside the exact matching minute.
+ */
+export function catchUpDue(schedule: CronSchedule, date: Date, timezone = 'Asia/Dhaka'): boolean {
+  const parts = zonedParts(date, timezone);
+  if (!schedule.month.has(parts.month)) return false;
+  const domMatch = schedule.dayOfMonth.has(parts.day);
+  const dowMatch = schedule.dayOfWeek.has(parts.weekday);
+  if (schedule.dayOfMonthRestricted && schedule.dayOfWeekRestricted) {
+    if (!domMatch && !dowMatch) return false;
+  } else if (schedule.dayOfMonthRestricted && !domMatch) {
+    return false;
+  } else if (schedule.dayOfWeekRestricted && !dowMatch) {
+    return false;
+  }
+  const earliestHour = Math.min(...schedule.hour);
+  const earliestMinute = Math.min(...schedule.minute);
+  return parts.hour * 60 + parts.minute >= earliestHour * 60 + earliestMinute;
 }
 
 // --- Jobs ------------------------------------------------------------------
@@ -280,6 +344,7 @@ const RISK_LABEL_BN: Record<string, string> = {
 export async function runRiskAlertJob(
   config: SchedulerConfig,
   deps: RiskAlertJobDeps,
+  trigger: 'scheduled' | 'catchup' = 'scheduled',
 ): Promise<RiskAlertJobResult> {
   const now = deps.now?.() ?? new Date();
   const cooldownSince = new Date(now.getTime() - config.riskCooldownHours * 60 * 60 * 1000);
@@ -327,8 +392,12 @@ export async function runRiskAlertJob(
     }
   }
 
-  await deps.audit('scheduler_risk_run', undefined, { ...result });
-  await appendEvalLog({ event: 'scheduler_risk_run', ...result });
+  // This audit entry is also the catch-up dedupe marker: on boot/tick the
+  // scheduler checks for a 'scheduler_risk_run' entry dated today
+  // (Asia/Dhaka) before deciding a missed 06:00 run must be caught up.
+  const runMeta = { ...result, trigger, runDate: zonedDateString(now, config.timezone) };
+  await deps.audit('scheduler_risk_run', undefined, runMeta);
+  await appendEvalLog({ event: 'scheduler_risk_run', ...runMeta });
   return result;
 }
 
@@ -456,20 +525,52 @@ export interface SchedulerHandle {
   stop: () => void;
   /** Run one tick now (used by tests with fake timers / injected clock). */
   tick: (now?: Date) => Promise<string[]>;
+  /**
+   * Boot catch-up check started by startScheduler: resolves with the jobs
+   * it fired (['riskAlert'] when a missed 06:00 Dhaka run was caught up,
+   * [] otherwise). Never rejects.
+   */
+  ready: Promise<string[]>;
 }
 
 export interface SchedulerDeps {
   riskDeps?: RiskAlertJobDeps;
   marketDeps?: MarketCheckJobDeps;
+  /**
+   * True when a 'scheduler_risk_run' audit entry already exists for the
+   * given zoned (Asia/Dhaka) day — the catch-up dedupe check. Defaults to
+   * an AuditLog query when production deps are in use; when custom
+   * riskDeps are injected without this checker, catch-up stays off so
+   * unit tests never touch the database implicitly.
+   */
+  hasRiskRunOn?: (day: { start: Date; end: Date; date: string }) => Promise<boolean>;
+  /** Injectable clock for tests; defaults to the real clock. */
+  now?: () => Date;
   /** Injectable timer for tests; defaults to global setInterval. */
   setIntervalFn?: (fn: () => void, ms: number) => unknown;
   clearIntervalFn?: (handle: unknown) => void;
+}
+
+async function hasRiskRunOnFromDb(day: { start: Date; end: Date }): Promise<boolean> {
+  const existing = await AuditLog.exists({
+    action: 'scheduler_risk_run',
+    at: { $gte: day.start, $lt: day.end },
+  });
+  return Boolean(existing);
 }
 
 /**
  * Start the scheduler. Returns null (and starts nothing) when disabled —
  * the safe default. Ticks every 30s and fires each job at most once per
  * matching minute; a job still running is never overlapped.
+ *
+ * Catch-up-on-boot: if today's 06:00 Asia/Dhaka risk run time has passed
+ * and no 'scheduler_risk_run' audit entry exists for today (Dhaka date),
+ * the risk job runs once immediately — and likewise on any later tick
+ * that finds the scheduled minute was missed (host slept / event loop
+ * stalled). Dedupe is the audit entry itself, checked at most once per
+ * Dhaka date per process; the job's existing per-farm 24h alert cooldown
+ * additionally prevents duplicate push alerts if a run ever repeats.
  */
 export function startScheduler(
   config: SchedulerConfig = loadSchedulerConfig(),
@@ -483,32 +584,96 @@ export function startScheduler(
   const marketSchedule = parseCron(config.marketCron);
   const riskDeps = deps.riskDeps ?? defaultRiskAlertDeps();
   const marketDeps = deps.marketDeps ?? { audit: auditToDb };
+  const hasRiskRunOn = deps.hasRiskRunOn ?? (deps.riskDeps ? undefined : hasRiskRunOnFromDb);
+  const clock = deps.now ?? (() => new Date());
   const lastFiredMinute = new Map<string, string>();
   const running = new Set<string>();
+  // Zoned date for which the catch-up audit check has been settled in this
+  // process (run found, or catch-up fired) — avoids an AuditLog query on
+  // every 30s tick for the rest of the day.
+  let catchUpSettledDate: string | undefined;
+  let lastCatchUpAttemptMs = 0;
+  const riskOnceDaily = riskSchedule.hour.size === 1 && riskSchedule.minute.size === 1;
 
-  const tick = async (now: Date = new Date()): Promise<string[]> => {
-    const fired: string[] = [];
-    const minuteKey = now.toISOString().slice(0, 16);
-    const jobs: Array<{ name: string; schedule: CronSchedule; run: () => Promise<unknown> }> = [
-      { name: 'riskAlert', schedule: riskSchedule, run: () => runRiskAlertJob(config, riskDeps) },
-      { name: 'marketCheck', schedule: marketSchedule, run: () => runMarketCheckJob(marketDeps) },
-    ];
-    for (const job of jobs) {
-      if (!cronMatches(job.schedule, now, config.timezone)) continue;
-      if (lastFiredMinute.get(job.name) === minuteKey || running.has(job.name)) continue;
-      lastFiredMinute.set(job.name, minuteKey);
-      running.add(job.name);
-      fired.push(job.name);
-      try {
-        await job.run();
-      } catch (error) {
-        logger.warn({ err: error, job: job.name }, 'Scheduled job failed');
-      } finally {
-        running.delete(job.name);
-      }
+  const runJob = async (
+    name: string,
+    run: () => Promise<unknown>,
+    fired: string[],
+  ): Promise<boolean> => {
+    if (running.has(name)) return false;
+    running.add(name);
+    fired.push(name);
+    try {
+      await run();
+      return true;
+    } catch (error) {
+      logger.warn({ err: error, job: name }, 'Scheduled job failed');
+      return false;
+    } finally {
+      running.delete(name);
     }
+  };
+
+  const tickInternal = async (now: Date, catchUpOnly: boolean): Promise<string[]> => {
+    const fired: string[] = [];
+    const today = zonedDateString(now, config.timezone);
+
+    if (!catchUpOnly) {
+      const minuteKey = now.toISOString().slice(0, 16);
+      const jobs: Array<{ name: string; schedule: CronSchedule; run: () => Promise<unknown> }> = [
+        { name: 'riskAlert', schedule: riskSchedule, run: () => runRiskAlertJob(config, riskDeps) },
+        { name: 'marketCheck', schedule: marketSchedule, run: () => runMarketCheckJob(marketDeps) },
+      ];
+      for (const job of jobs) {
+        if (!cronMatches(job.schedule, now, config.timezone)) continue;
+        if (lastFiredMinute.get(job.name) === minuteKey || running.has(job.name)) continue;
+        // A once-daily risk run already confirmed for today (e.g. caught
+        // up on boot, or run by another instance) must not fire again in
+        // the scheduled minute after a restart.
+        if (job.name === 'riskAlert' && riskOnceDaily && catchUpSettledDate === today) continue;
+        lastFiredMinute.set(job.name, minuteKey);
+        const ok = await runJob(job.name, job.run, fired);
+        if (job.name === 'riskAlert' && ok) catchUpSettledDate = today;
+      }
+      if (fired.length > 0) return fired;
+    }
+
+    // Catch-up: scheduled time passed, no run recorded today → run once.
+    if (!hasRiskRunOn) return fired;
+    if (catchUpSettledDate === today || running.has('riskAlert')) return fired;
+    if (!catchUpDue(riskSchedule, now, config.timezone)) return fired;
+    // Throttle retries when the audit check itself fails (e.g. DB down):
+    // at most one attempt per 10 minutes, never a crash, never a guess —
+    // without proof that no run happened, we do not fire.
+    if (now.getTime() - lastCatchUpAttemptMs < 10 * 60 * 1000) return fired;
+    lastCatchUpAttemptMs = now.getTime();
+    let alreadyRan: boolean;
+    try {
+      alreadyRan = await hasRiskRunOn(zonedDayRangeUtc(now, config.timezone));
+    } catch (error) {
+      logger.warn({ err: error }, 'Scheduler catch-up audit check failed; will retry');
+      return fired;
+    }
+    if (alreadyRan) {
+      catchUpSettledDate = today;
+      return fired;
+    }
+    logger.info(
+      { date: today, riskCron: config.riskCron, timezone: config.timezone },
+      'Scheduler catch-up: missed risk run for today, running now',
+    );
+    const ok = await runJob(
+      'riskAlert',
+      () => runRiskAlertJob(config, riskDeps, 'catchup'),
+      fired,
+    );
+    // Only settle on success: a failed catch-up (no audit marker written)
+    // is retried on a later tick, throttled by lastCatchUpAttemptMs.
+    if (ok) catchUpSettledDate = today;
     return fired;
   };
+
+  const tick = (now: Date = clock()): Promise<string[]> => tickInternal(now, false);
 
   const setIntervalFn = deps.setIntervalFn ?? ((fn, ms) => setInterval(fn, ms));
   const clearIntervalFn =
@@ -523,5 +688,12 @@ export function startScheduler(
     { riskCron: config.riskCron, marketCron: config.marketCron, timezone: config.timezone },
     'Scheduler enabled',
   );
-  return { config, tick, stop: () => clearIntervalFn(timer) };
+  // Boot catch-up: check immediately instead of waiting for the first
+  // interval tick, so a host waking after 06:00 Dhaka runs today's risk
+  // job right away. Catch-up-only, so boot never fires other jobs early.
+  const ready = tickInternal(clock(), true).catch((error) => {
+    logger.warn({ err: error }, 'Scheduler boot catch-up failed');
+    return [] as string[];
+  });
+  return { config, tick, ready, stop: () => clearIntervalFn(timer) };
 }
