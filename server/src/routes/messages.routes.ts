@@ -60,8 +60,10 @@ router.get(
       const contacts: IOfficerContact[] = [];
 
       if (farm.assignedOfficer) {
-        const assigned = await User.findById(farm.assignedOfficer).select('name phone district');
-        if (assigned && assigned.role === 'officer') {
+        const assigned = await User.findById(farm.assignedOfficer).select(
+          'name phone district officerApproved',
+        );
+        if (assigned && assigned.role === 'officer' && assigned.officerApproved) {
           contacts.push({
             id: assigned.id as string,
             name: assigned.name,
@@ -93,9 +95,11 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const farm = await getAccessibleFarm(req, req.params.farmId);
+      // Latest 200 in chronological order (ascending+cap hid new replies).
       const messages = await OfficerMessage.find({ farm: farm._id })
-        .sort({ createdAt: 1 })
+        .sort({ createdAt: -1 })
         .limit(200);
+      messages.reverse();
       res.status(200).json({ success: true, data: messages.map((message) => message.toJSON()) });
     } catch (error) {
       next(error);
@@ -122,7 +126,15 @@ router.post(
       if (role === 'officer') {
         officerId = req.user!.id;
       } else if (farm.assignedOfficer) {
-        officerId = farm.assignedOfficer.toString();
+        // A stale assignment (officer revoked/deleted) must not swallow
+        // the message: fall back to a district officer.
+        const assigned = await User.findById(farm.assignedOfficer).select('role officerApproved');
+        if (assigned && assigned.role === 'officer' && assigned.officerApproved) {
+          officerId = farm.assignedOfficer.toString();
+        } else {
+          const [first] = await districtOfficers(farm.district);
+          officerId = first?.id ?? null;
+        }
       } else {
         const [first] = await districtOfficers(farm.district);
         officerId = first?.id ?? null;

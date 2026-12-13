@@ -131,6 +131,22 @@ router.post(
       const body = req.body as z.infer<typeof createPlanSchema>;
 
       const cropKeys = body.sequence.map((item) => item.cropKey ?? inferCropKey(item.cropName));
+      const mismatched = body.sequence.filter((item, index) => {
+        if (!item.cropKey) return false;
+        const inferred = inferCropKey(item.cropName);
+        return inferred !== null && inferred !== cropKeys[index];
+      });
+      if (mismatched.length > 0) {
+        throw new AppError(
+          'Crop name does not match the selected crop key',
+          422,
+          'CROP_KEY_MISMATCH',
+          mismatched.map((item) => ({
+            field: 'sequence',
+            message: `Crop name "${item.cropName}" does not match key "${item.cropKey}"`,
+          })),
+        );
+      }
       const unresolved = body.sequence.filter((_item, index) => !cropKeys[index]);
       if (unresolved.length > 0) {
         throw new AppError(
@@ -216,7 +232,9 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const farm = await getAccessibleFarm(req, req.params.id);
-      const plans = await RotationPlan.find({ farm: farm._id }).sort({ createdAt: -1 });
+      const plans = await RotationPlan.find({ farm: farm._id })
+        .sort({ createdAt: -1 })
+        .limit(100);
 
       const evaluations = await RotationEvaluation.find({
         farm: farm._id,

@@ -8,7 +8,14 @@ import { getVapidPublicKey, isPushConfigured, sendPushToUser } from '../services
 const router = Router();
 
 const subscribeSchema = z.object({
-  endpoint: z.string().trim().url().max(2048),
+  // Push endpoints are always HTTPS in real browsers; anything else is
+  // an SSRF attempt against the server's outbound POST.
+  endpoint: z
+    .string()
+    .trim()
+    .url()
+    .max(2048)
+    .refine((value) => value.startsWith('https://'), 'Push endpoint must be HTTPS'),
   keys: z.object({
     p256dh: z.string().trim().min(1).max(512),
     auth: z.string().trim().min(1).max(512),
@@ -54,6 +61,17 @@ router.post(
         { user: req.user!.id, endpoint: input.endpoint, keys: input.keys },
         { upsert: true, new: true, setDefaultsOnInsert: true },
       );
+      // Cap devices per account so subscriptions cannot accumulate
+      // without bound (each one is an outbound POST per notification).
+      const mine = await PushSubscription.find({ user: req.user!.id })
+        .sort({ createdAt: -1 })
+        .select('_id')
+        .lean();
+      if (mine.length > 10) {
+        await PushSubscription.deleteMany({
+          _id: { $in: mine.slice(10).map((row) => row._id) },
+        });
+      }
       res.status(200).json({ success: true, data: { subscribed: true } });
     } catch (error) {
       next(error);

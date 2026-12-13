@@ -7,6 +7,12 @@ import { AdviceFeedback } from '../models/AdviceFeedback.js';
 import { BacktestRun } from '../models/BacktestRun.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { CropCareLog } from '../models/CropCareLog.js';
+import { LedgerEntry } from '../models/LedgerEntry.js';
+import { OfficerMessage } from '../models/OfficerMessage.js';
+import { FarmerNote } from '../models/FarmerNote.js';
+import { OfficerNote } from '../models/OfficerNote.js';
+import { RotationPlan } from '../models/RotationPlan.js';
+import { RotationEvaluation } from '../models/RotationEvaluation.js';
 import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
@@ -17,6 +23,29 @@ import { districtMatchClauses, districtsMatch, resolveDistrict } from '../servic
 import { getNdviSummary } from '../services/modisNdvi.js';
 import { detectNdviAnomalies, weatherDeviation } from '../services/insights.js';
 import { getWeatherRange } from '../services/nasaPower.js';
+import { BANGLADESH_DISTRICTS } from '../data/districts.js';
+
+/**
+ * District must be one of the 64 (any recognised spelling) and the
+ * upazila must belong to it. Free-text districts silently broke officer
+ * scoping; free-text upazilas broke area filters. Returns canonical
+ * spellings to store.
+ */
+function canonicalDistrictUpazila(district: string, upazila: string): { district: string; upazila: string } {
+  const resolved = resolveDistrict(district);
+  if (!resolved?.matched) {
+    throw new AppError('District must be selected from the district list', 400, 'INVALID_DISTRICT');
+  }
+  const entry = BANGLADESH_DISTRICTS.find((d) => d.district === resolved.canonical);
+  const wanted = upazila.trim().toLowerCase();
+  const match = entry?.upazilas.find(
+    (u) => u.name.toLowerCase() === wanted || u.nameBn === upazila.trim(),
+  );
+  if (!match) {
+    throw new AppError('Upazila does not belong to the selected district', 400, 'INVALID_UPAZILA');
+  }
+  return { district: resolved.canonical, upazila: match.name };
+}
 
 const router = Router();
 
@@ -50,7 +79,7 @@ const cropEntrySchema = z.object({
 });
 
   const farmCreateSchema = z.object({
-  name: z.string().min(1, 'Farm name is required').max(120),
+  name: z.string().trim().min(1, 'Farm name is required').max(120),
   location: z.object({
     type: z.literal('Point').default('Point'),
     coordinates: z
@@ -61,12 +90,12 @@ const cropEntrySchema = z.object({
       .describe('[longitude, latitude]'),
   }),
     locationSource: z.enum(['gps', 'map', 'district']).optional(),
-  district: z.string().min(1, 'District is required'),
-  upazila: z.string().min(1, 'Upazila is required'),
-  sizeInDecimal: z.number().positive().optional(),
+  district: z.string().trim().min(1, 'District is required').max(100),
+  upazila: z.string().trim().min(1, 'Upazila is required').max(100),
+  sizeInDecimal: z.number().positive().max(10_000_000).optional(),
   crop: z.object({
-    name: z.string().min(1, 'Crop name is required'),
-    variety: z.string().optional(),
+    name: z.string().trim().min(1, 'Crop name is required').max(120),
+    variety: z.string().trim().max(120).optional(),
     plantingDate: z.string().datetime().optional().or(z.string().date().optional()),
     stage: z
       .enum(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest'] as [
@@ -75,9 +104,9 @@ const cropEntrySchema = z.object({
       ])
       .optional(),
   }),
-  soilType: z.string().optional(),
+  soilType: z.string().trim().max(120).optional(),
   soilTest: soilTestSchema.optional(),
-  waterSource: z.string().optional(),
+  waterSource: z.string().trim().max(120).optional(),
   notes: z.string().max(1000).optional(),
     ownerName: z.string().trim().max(100).optional(),
     ownerPhone: z.string().trim().max(30).optional(),
@@ -195,11 +224,13 @@ router.post(
   validate({ body: farmCreateSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      const place = canonicalDistrictUpazila(req.body.district, req.body.upazila);
       const farmData = {
         ...req.body,
-        // Store the canonical district spelling so officer scoping matches
-        // regardless of how the client spelled it (fixes #21/#24).
-        district: resolveDistrict(req.body.district)?.canonical ?? req.body.district,
+        // Store canonical spellings so officer scoping matches regardless
+        // of how the client spelled them (fixes #21/#24).
+        district: place.district,
+        upazila: place.upazila,
         owner: req.user!.id,
       };
 
@@ -352,9 +383,19 @@ router.patch(
         throw new AppError('Forbidden: only the farm owner or an administrator can modify this farm', 403, 'FORBIDDEN');
       }
 
+      if (Array.isArray(req.body.crops)) {
+        const ids = req.body.crops
+          .map((c: { _id?: string; id?: string }) => c._id ?? c.id)
+          .filter(Boolean);
+        if (new Set(ids).size !== ids.length) {
+          throw new AppError('Crop entries must not share the same id', 400, 'DUPLICATE_CROP_ID');
+        }
+      }
       Object.assign(farm, req.body);
-      if (typeof req.body.district === 'string') {
-        farm.district = resolveDistrict(req.body.district)?.canonical ?? req.body.district;
+      if (typeof req.body.district === 'string' || typeof req.body.upazila === 'string') {
+        const place = canonicalDistrictUpazila(farm.district, farm.upazila);
+        farm.district = place.district;
+        farm.upazila = place.upazila;
       }
       await farm.save();
 
@@ -407,13 +448,20 @@ router.delete(
         AdviceFeedback.deleteMany({ adviceRecord: { $in: adviceIds } }),
         AdviceRecord.deleteMany({ farm: farm.id }),
         BacktestRun.deleteMany({ farm: farm.id }),
-        CropCareLog.deleteMany({ farm: farm.id}),
+        CropCareLog.deleteMany({ farm: farm.id }),
+        // Previously orphaned: ledger, notes, messages, rotation.
+        LedgerEntry.deleteMany({ farm: farm.id }),
+        FarmerNote.deleteMany({ farm: farm.id }),
+        OfficerNote.deleteMany({ farm: farm.id }),
+        OfficerMessage.deleteMany({ farm: farm.id }),
+        RotationEvaluation.deleteMany({ farm: farm.id }),
+        RotationPlan.deleteMany({ farm: farm.id }),
         Farm.findByIdAndDelete(farm.id),
       ]);
 
       res.status(200).json({
         success: true,
-        message: 'Farm and associated risk/advice records successfully deleted',
+        message: 'Farm and associated records successfully deleted',
       });
     } catch (error) {
       next(error);
@@ -573,7 +621,16 @@ router.post(
       }
       const planting = entry.plantingDate ? new Date(entry.plantingDate) : null;
       const harvestDate = new Date();
-      const month = (planting ?? harvestDate).getMonth();
+      // Season/year on the Asia/Dhaka calendar, not the server's (UTC).
+      const dhakaParts = (d: Date) =>
+        new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Dhaka', year: 'numeric', month: 'numeric',
+        }).formatToParts(d);
+      const month =
+        Number(dhakaParts(planting ?? harvestDate).find((p) => p.type === 'month')?.value) - 1;
+      const harvestYear = Number(
+        dhakaParts(harvestDate).find((p) => p.type === 'year')?.value,
+      );
       const season = month >= 2 && month <= 5 ? 'kharif1' : month >= 6 && month <= 9 ? 'kharif2' : 'rabi';
       farm.crops = (farm.crops ?? []).filter((crop) => crop._id?.toString() !== req.params.cropId);
       farm.cropHistory = [
@@ -586,7 +643,7 @@ router.post(
           plantingDate: entry.plantingDate,
           harvestDate,
           season,
-          year: harvestDate.getFullYear(),
+          year: harvestYear,
         },
       ];
       await farm.save();

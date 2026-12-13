@@ -3,6 +3,7 @@ import { BANGLADESH_DISTRICTS, OFFICIAL_DATA_SOURCE } from '../data/districts.js
 import { CROP_CATALOG_SOURCE, listVerifiedCrops } from '../data/crops.js';
 import { CROP_LOOKUP_SOURCE } from '../data/cropLookup.js';
 import { recommendCrops, SEASON_KEYS, type SeasonKey } from '../services/cropRecommend.js';
+import { AppError } from '../middleware/AppError.js';
 
 const router = Router();
 
@@ -54,10 +55,14 @@ router.get('/districts', (req: Request, res: Response): void => {
 router.get('/crop-recommendations', (req: Request, res: Response): void => {
     const district = typeof req.query.district === 'string' ? req.query.district : '';
     const seasonParam = typeof req.query.season === 'string' ? req.query.season : undefined;
-    const season =
-          seasonParam && (SEASON_KEYS as string[]).includes(seasonParam)
-            ? (seasonParam as SeasonKey)
-            : undefined;
+    if (seasonParam && !(SEASON_KEYS as string[]).includes(seasonParam)) {
+      throw new AppError(
+        `Season must be one of: ${SEASON_KEYS.join(', ')}`,
+        400,
+        'INVALID_SEASON',
+      );
+    }
+    const season = seasonParam ? (seasonParam as SeasonKey) : undefined;
   
     const result = recommendCrops({ district, season });
   

@@ -29,6 +29,15 @@ import { env } from '../config/env.js';
 import { getDbStatus, isDbConnected } from '../config/db.js';
 import { activeLlmModel, isLlmConfigured } from '../services/llm.js';
 import { resolveMediaForRead } from '../services/objectStorage.js';
+import { logger } from '../config/logger.js';
+import { districtMatchClauses } from '../services/districtScope.js';
+
+const httpUrlSchema = z
+  .string()
+  .trim()
+  .max(2048)
+  .url()
+  .refine((value) => /^https?:\/\//i.test(value), 'URL must start with http:// or https://');
 
 const router = Router();
 
@@ -38,7 +47,7 @@ const sourceCreateSchema = z.object({
   kind: z.literal('source'),
   title: z.string().min(1).max(300),
   publisher: z.string().min(1).max(200),
-  url: z.string().url(),
+  url: httpUrlSchema,
   retrievedAt: z.coerce.date().optional(),
   license: z.string().max(200).optional(),
   language: z.enum(['bn', 'en']).default('bn'),
@@ -48,14 +57,14 @@ const sourceCreateSchema = z.object({
 const chunkCreateSchema = z.object({
   kind: z.literal('chunk'),
   source: objectIdSchema,
-  text: z.string().min(1),
+  text: z.string().min(1).max(20_000),
   language: z.enum(['bn', 'en']).default('bn'),
-  crop: z.string().min(1),
-  topic: z.string().min(1),
+  crop: z.string().trim().min(1).max(120),
+  topic: z.string().trim().min(1).max(200),
   riskTypes: z.array(z.enum(['heat', 'heavy_rain', 'drought', 'cold_wave'])).default([]),
   cropStage: z.enum(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest']).optional(),
   status: z.enum(['verified', 'needs_verification']).default('needs_verification'),
-  tags: z.array(z.string()).default([]),
+  tags: z.array(z.string().trim().max(80)).max(30).default([]),
   metadata: z.record(z.unknown()).optional(),
 });
 
@@ -64,23 +73,25 @@ const knowledgeCreateSchema = z.discriminatedUnion('kind', [sourceCreateSchema, 
 const knowledgeUpdateSchema = z.object({
   title: z.string().min(1).max(300).optional(),
   publisher: z.string().min(1).max(200).optional(),
-  url: z.string().url().optional(),
+  url: httpUrlSchema.optional(),
   retrievedAt: z.coerce.date().optional(),
   license: z.string().max(200).optional(),
-  text: z.string().min(1).optional(),
+  text: z.string().min(1).max(20_000).optional(),
   crop: z.string().min(1).optional(),
   topic: z.string().min(1).optional(),
   riskTypes: z.array(z.enum(['heat', 'heavy_rain', 'drought', 'cold_wave'])).optional(),
   cropStage: z.enum(['sowing', 'vegetative', 'flowering', 'ripening', 'harvest']).optional(),
   language: z.enum(['bn', 'en']).optional(),
   status: z.enum(['verified', 'needs_verification']).optional(),
-  tags: z.array(z.string()).optional(),
+  tags: z.array(z.string().trim().max(80)).max(30).optional(),
   metadata: z.record(z.unknown()).optional(),
 });
 
 function pagination(req: Request): { page: number; limit: number; skip: number } {
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+  // Floor floats: page=1.5 previously produced a fractional $skip and a
+  // Mongo error (500). Cap page so skip stays bounded.
+  const page = Math.min(100_000, Math.max(1, Math.floor(Number(req.query.page)) || 1));
+  const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit)) || 20));
   return { page, limit, skip: (page - 1) * limit };
 }
 
@@ -130,6 +141,25 @@ const supportUpdateSchema = z
 const roleChangeSchema = z.object({
   role: z.enum(['farmer', 'officer', 'admin']),
 });
+
+/**
+ * Audit writes must never turn a completed admin action into an error
+ * response (issue 27: approval saved, audit write failed, admin saw a 500
+ * and believed the approval had not worked). Log and continue.
+ */
+async function writeAuditLog(entry: {
+  actor: string;
+  action: string;
+  entity: string;
+  entityId: string;
+  meta?: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    await AuditLog.create(entry);
+  } catch (error) {
+    logger.error({ err: error, action: entry.action }, 'Audit log write failed');
+  }
+}
 
 router.get(
   '/knowledge',
@@ -284,6 +314,12 @@ router.patch(
         throw new AppError('Knowledge source or chunk not found', 404, 'NOT_FOUND');
       }
 
+      if (body.url !== undefined && body.url !== source.url) {
+        const duplicate = await KnowledgeSource.findOne({ url: body.url, _id: { $ne: source._id } });
+        if (duplicate) {
+          throw new AppError('A knowledge source with this URL already exists', 409, 'DUPLICATE_SOURCE');
+        }
+      }
       const sourceFields = ['title', 'publisher', 'url', 'retrievedAt', 'license', 'language', 'status'] as const;
       for (const field of sourceFields) {
         if (body[field] !== undefined) {
@@ -372,7 +408,15 @@ router.get(
       const [users, total] = await Promise.all([
         User.find(filter)
           .select('name email role language phone district consent officerApproved createdAt')
-          .sort({ createdAt: -1 })
+          // Officer queue: pending approvals first ACROSS pages (issue 27 —
+          // newest-first buried older pending officers behind approved ones
+          // once there was more than one page). Legacy docs without the
+          // officerApproved field sort before false, i.e. still pending-first.
+          .sort(
+            role === 'officer'
+              ? { officerApproved: 1, createdAt: -1 }
+              : { createdAt: -1 },
+          )
           .skip(skip)
           .limit(limit)
           .lean(),
@@ -420,20 +464,30 @@ router.patch(
         return;
       }
 
-      user.officerApproved = true;
-      await user.save();
+      // Targeted $set, NOT user.save(): save() re-validates the whole
+      // document, and legacy officer accounts (no consent subdoc, old enum
+      // values, ...) fail that validation — approval returned 400 and the
+      // flag never flipped (issue 27).
+      const updated = await User.findByIdAndUpdate(
+        user.id,
+        { $set: { officerApproved: true } },
+        { new: true },
+      );
+      if (!updated) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
 
-      await AuditLog.create({
+      await writeAuditLog({
         actor: req.user!.id,
         action: 'officer_approve',
         entity: 'user',
-        entityId: user.id,
-        meta: { email: user.email, district: user.district ?? null },
+        entityId: updated.id,
+        meta: { email: updated.email, district: updated.district ?? null },
       });
 
       res.status(200).json({
         success: true,
-        data: { user: user.toJSON() },
+        data: { user: updated.toJSON() },
         message: 'Officer approved successfully',
       });
     } catch (error) {
@@ -480,7 +534,8 @@ router.get(
         User.aggregate<{ _id: string; count: number }>([
           { $group: { _id: '$role', count: { $sum: 1 } } },
         ]),
-        User.countDocuments({ role: 'officer', officerApproved: false }),
+        // $ne: true also counts legacy officers with no officerApproved field.
+        User.countDocuments({ role: 'officer', officerApproved: { $ne: true } }),
         User.countDocuments({ createdAt: { $gte: since7d } }),
         Farm.countDocuments({}),
         Farm.distinct('district'),
@@ -747,15 +802,21 @@ router.get(
         typeof req.query.district === 'string' ? req.query.district.trim() : '';
 
       const filter: Record<string, unknown> = {};
-      if (district) filter.district = district;
+      if (district) filter.$or = districtMatchClauses(district);
       if (search) {
         const rx = new RegExp(escapeRegExp(search), 'i');
-        const matchedOwners = await User.find({ name: rx }).select('_id').lean();
-        filter.$or = [
+        const matchedOwners = await User.find({ name: rx }).select('_id').limit(500).lean();
+        const searchClauses = [
           { name: rx },
           { ownerName: rx },
           { owner: { $in: matchedOwners.map((owner) => owner._id) } },
         ];
+        if (filter.$or) {
+          filter.$and = [{ $or: filter.$or }, { $or: searchClauses }];
+          delete filter.$or;
+        } else {
+          filter.$or = searchClauses;
+        }
       }
 
       const [farms, total] = await Promise.all([
@@ -816,10 +877,21 @@ router.get(
             .limit(10)
             .lean(),
           AdviceRecord.countDocuments({ farm: farm._id }),
-          RiskSnapshot.find({ farm: farm._id })
-            .sort({ computedAt: -1 })
-            .limit(40)
-            .lean(),
+          // Latest per risk type via aggregation: limit(40)+dedupe lost
+          // types whose newest snapshot was older than 40 newer rows.
+          RiskSnapshot.aggregate([
+            { $match: { farm: farm._id } },
+            { $sort: { computedAt: -1 } },
+            {
+              $group: {
+                _id: '$riskType',
+                riskType: { $first: '$riskType' },
+                level: { $first: '$level' },
+                score: { $first: '$score' },
+                computedAt: { $first: '$computedAt' },
+              },
+            },
+          ]),
         ]);
 
       const byType: Record<string, number> = {
@@ -833,11 +905,8 @@ router.get(
         byType[row._id] = row.count;
       }
 
-      const seenRiskTypes = new Set<string>();
       const latestRisks: Array<Record<string, unknown>> = [];
       for (const row of riskRows) {
-        if (seenRiskTypes.has(row.riskType)) continue;
-        seenRiskTypes.add(row.riskType);
         latestRisks.push({
           riskType: row.riskType,
           level: row.level,
@@ -888,6 +957,7 @@ router.get(
       const farms = await Farm.find({ owner: user._id })
         .select('name district upazila sizeInDecimal crop crops createdAt')
         .sort({ createdAt: -1 })
+        .limit(100)
         .lean();
       const farmIds = farms.map((farm) => farm._id);
 
@@ -944,20 +1014,27 @@ router.patch(
         return;
       }
 
-      user.officerApproved = false;
-      await user.save();
+      // Targeted $set for the same legacy-document reason as approve.
+      const updated = await User.findByIdAndUpdate(
+        user.id,
+        { $set: { officerApproved: false } },
+        { new: true },
+      );
+      if (!updated) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
 
-      await AuditLog.create({
+      await writeAuditLog({
         actor: req.user!.id,
         action: 'officer_revoke',
         entity: 'user',
-        entityId: user.id,
-        meta: { email: user.email, district: user.district ?? null },
+        entityId: updated.id,
+        meta: { email: updated.email, district: updated.district ?? null },
       });
 
       res.status(200).json({
         success: true,
-        data: { user: user.toJSON() },
+        data: { user: updated.toJSON() },
         message: 'Officer approval revoked',
       });
     } catch (error) {
@@ -1003,23 +1080,29 @@ router.patch(
       }
 
       const previousRole = user.role;
-      user.role = body.role;
-      if (body.role !== 'officer') {
-        user.officerApproved = false;
+      // Targeted $set for the same legacy-document reason as approve.
+      // Any role transition resets approval: leaving officer clears it, and
+      // entering officer always starts pending (never inherit a stale flag).
+      const updated = await User.findByIdAndUpdate(
+        user.id,
+        { $set: { role: body.role, officerApproved: false } },
+        { new: true },
+      );
+      if (!updated) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
       }
-      await user.save();
 
-      await AuditLog.create({
+      await writeAuditLog({
         actor: req.user!.id,
         action: 'user_role_change',
         entity: 'user',
-        entityId: user.id,
-        meta: { email: user.email, from: previousRole, to: body.role },
+        entityId: updated.id,
+        meta: { email: updated.email, from: previousRole, to: body.role },
       });
 
       res.status(200).json({
         success: true,
-        data: { user: user.toJSON() },
+        data: { user: updated.toJSON() },
         message: 'User role updated',
       });
     } catch (error) {
@@ -1042,7 +1125,7 @@ router.get(
       const district =
         typeof req.query.district === 'string' ? req.query.district.trim() : '';
       if (district) {
-        const farmIds = await Farm.find({ district }).distinct('_id');
+        const farmIds = await Farm.find({ $or: districtMatchClauses(district) }).distinct('_id');
         filter.farm = { $in: farmIds };
       }
 
@@ -1052,7 +1135,12 @@ router.get(
       if ((from && !Number.isNaN(from.getTime())) || (to && !Number.isNaN(to.getTime()))) {
         const createdAt: Record<string, Date> = {};
         if (from && !Number.isNaN(from.getTime())) createdAt.$gte = from;
-        if (to && !Number.isNaN(to.getTime())) createdAt.$lte = to;
+        if (to && !Number.isNaN(to.getTime())) {
+          // A date-only `to` means that whole day, not midnight at its start.
+          createdAt.$lte = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to))
+            ? new Date(to.getTime() + 86_400_000 - 1)
+            : to;
+        }
         filter.createdAt = createdAt;
       }
 
@@ -1215,8 +1303,10 @@ router.get(
       }
 
       const messages = await OfficerMessage.find({ farm: farm._id })
-        .sort({ createdAt: 1 })
+        .sort({ createdAt: -1 })
+        .limit(500)
         .lean();
+      messages.reverse();
 
       const officerIds = [
         ...new Set(
@@ -1379,7 +1469,7 @@ router.get(
       if (scope === 'all' || scope === 'region') filter.scope = scope;
       const district =
         typeof req.query.district === 'string' ? req.query.district.trim() : '';
-      if (district) filter.district = district;
+      if (district) filter.$or = districtMatchClauses(district);
       const search =
         typeof req.query.search === 'string' ? req.query.search.trim() : '';
       if (search) filter.text = new RegExp(escapeRegExp(search), 'i');

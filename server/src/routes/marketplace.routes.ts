@@ -59,7 +59,8 @@ const phoneSchema = z
   .trim()
   .min(6)
   .max(30)
-  .regex(/^[+0-9][0-9\s-]*$/, 'Phone number looks invalid');
+  .regex(/^[+0-9][0-9\s-]*$/, 'Phone number looks invalid')
+  .refine((value) => value.replace(/\D/g, '').length >= 6, 'Phone number looks invalid');
 
 const productSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -154,8 +155,7 @@ const updateRequestSchema = z.object({ status: z.enum(['new', 'done']) });
 type CreateListingInput = z.infer<typeof createListingSchema>;
 
 /** Validate the optional photo exactly like community posts (≤2 MB). */
-function validatePhoto(raw: CreateListingInput['media']): ICommunityMedia | null {
-  if (!raw) return null;
+function validatePhoto(raw: CreateListingInput['media']): ICommunityMedia | null {  if (!raw) return null;
   const match = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/.exec(raw.dataUrl);
   if (!match) {
     throw new AppError(
@@ -164,7 +164,11 @@ function validatePhoto(raw: CreateListingInput['media']): ICommunityMedia | null
       'INVALID_MEDIA',
     );
   }
-  if (Buffer.from(match[2], 'base64').length > MAX_PHOTO_BYTES) {
+  const photoBytes = Buffer.from(match[2], 'base64').length;
+  if (photoBytes === 0) {
+    throw new AppError('Photo appears to be empty', 400, 'INVALID_MEDIA');
+  }
+  if (photoBytes > MAX_PHOTO_BYTES) {
     throw new AppError('Photo is too large. Maximum size is 2 MB.', 400, 'MEDIA_TOO_LARGE');
   }
   return { type: 'photo', dataUrl: raw.dataUrl };
@@ -182,7 +186,12 @@ async function serializeListing(
 }
 
 function listCacheKey(type: string | null, district: string | null): string {
-  return `marketplace:listings:${type ?? 'all'}:${(district ?? 'all').toLowerCase()}`;
+  // Canonicalise the district so alias spellings (Bogra/Bangla) share one
+  // cache entry — otherwise invalidation by canonical name missed them.
+  const canonical = district
+    ? (resolveDistrict(district)?.canonical ?? district.trim()).toLowerCase()
+    : 'all';
+  return `marketplace:listings:${type ?? 'all'}:${canonical}`;
 }
 
 /** Drop every cached public-list variant a listing could appear in. */
@@ -311,7 +320,19 @@ router.patch(
         throw new AppError('Only the listing owner can edit this listing', 403, 'FORBIDDEN');
       }
       const input = req.body as z.infer<typeof updateListingSchema>;
+      const previousDistrict = listing.district;
       const { media, ...fields } = input;
+      // Strip fields that do not belong to this listing type (create
+      // already does; update previously let a sale listing gain dealer
+      // products / equipment rates).
+      if (listing.type !== 'dealer') delete fields.products;
+      if (listing.type !== 'sale') {
+        delete fields.crop;
+        delete fields.quantity;
+        delete fields.quantityUnit;
+        delete fields.expectedPriceTk;
+      }
+      if (listing.type !== 'equipment') delete fields.dailyRateTk;
       Object.assign(listing, fields);
       if (fields.district) {
         listing.district = resolveDistrict(fields.district)?.canonical ?? fields.district;
@@ -343,6 +364,11 @@ router.patch(
       listing.status = 'pending';
       await listing.save();
       await invalidateListCache(listing);
+      // A district move must also drop the OLD district's cached list,
+      // which still contained this (now pending) listing.
+      if (previousDistrict !== listing.district) {
+        await invalidateListCache({ type: listing.type, district: previousDistrict });
+      }
       res.json({ success: true, data: await serializeListing(listing) });
     } catch (error) {
       next(error);

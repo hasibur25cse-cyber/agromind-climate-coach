@@ -12,6 +12,7 @@ import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
+import { districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import {
   deliverToWebhook,
   isSafeWebhookUrl,
@@ -72,13 +73,29 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = req.body as CreateWebhookBody;
+      // Officers may only subscribe to their own district's events;
+      // omitting district means their own district, not the whole
+      // country. Admins may subscribe to any district (or all).
+      let district = body.district
+        ? (resolveDistrict(body.district)?.canonical ?? body.district)
+        : undefined;
+      if (req.user!.role === 'officer') {
+        if (district && !districtsMatch(district, req.user!.district)) {
+          throw new AppError(
+            'Officers may only register webhooks for their own district',
+            403,
+            'FORBIDDEN',
+          );
+        }
+        district = district ?? resolveDistrict(req.user!.district)?.canonical ?? req.user!.district;
+      }
       const secret = body.secret ?? randomBytes(32).toString('hex');
       const webhook = await Webhook.create({
         owner: req.user!.id,
         url: body.url,
         secret,
         events: [...new Set(body.events)],
-        district: body.district,
+        district,
         description: body.description,
         active: true,
       });

@@ -183,9 +183,27 @@ router.get(
         throw new AppError('Back-test run not found for this farm', 404, 'NOT_FOUND');
       }
 
+      // Same shape as POST /backtest (the client's BacktestRun type):
+      // returning the raw model ({id, farm, no alertsCount}) broke any
+      // consumer reading runId/farmId/alertsCount from a fetched run.
       res.status(200).json({
         success: true,
-        data: run.toJSON(),
+        data: {
+          status: 'ok',
+          runId: run.id,
+          farmId: farm.id,
+          periodStart: run.periodStart,
+          periodEnd: run.periodEnd,
+          alertsCount: run.alerts.length,
+          alerts: run.alerts,
+          dataSource: run.dataSource,
+          dataSourceUrl: run.dataSourceUrl,
+          ruleVersion: run.ruleVersion,
+          retrospective: run.retrospective,
+          daysEvaluated: run.daysEvaluated,
+          daysMissing: run.daysMissing,
+          createdAt: run.createdAt,
+        },
       });
     } catch (error) {
       next(error);

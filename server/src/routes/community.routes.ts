@@ -75,6 +75,9 @@ function validateMedia(raw: CreatePostInput['media']): ICommunityMedia | null {
       );
     }
     const bytes = Buffer.from(match[2], 'base64').length;
+    if (bytes === 0) {
+      throw new AppError('Photo appears to be empty', 400, 'INVALID_MEDIA');
+    }
     if (bytes > MAX_PHOTO_BYTES) {
       throw new AppError('Photo is too large. Maximum size is 2 MB.', 400, 'MEDIA_TOO_LARGE');
     }
@@ -159,6 +162,20 @@ async function serializeAggregatedPost(
     pinnedAt: rest.pinnedAt ?? null,
     commentCount,
   };
+}
+
+/**
+ * Region-scoped posts are visible only inside their district (author,
+ * district members, admins). The listing already filtered by district,
+ * but comment read/write by post id did not — any authenticated user
+ * could read and join another district's regional thread.
+ */
+function assertPostVisible(post: ICommunityPostDocument, user: NonNullable<Request['user']>): void {
+  if (post.scope !== 'region') return;
+  if (user.role === 'admin') return;
+  if (String(post.author) === user.id) return;
+  if (districtsMatch(post.district, user.district)) return;
+  throw new AppError('This post belongs to another district', 403, 'FORBIDDEN');
 }
 
 async function findPostOr404(id: string): Promise<ICommunityPostDocument> {
@@ -344,11 +361,15 @@ router.get(
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      await findPostOr404(req.params.id);
+      const post = await findPostOr404(req.params.id);
+      assertPostVisible(post, req.user!);
+      // Latest 500, presented oldest-first: sorting ascending with a cap
+      // hid every comment after the first 500 forever.
       const comments = await CommunityComment.find({ post: req.params.id })
-        .sort({ createdAt: 1 })
+        .sort({ createdAt: -1 })
         .limit(500)
         .populate('author', AUTHOR_SELECT);
+      comments.reverse();
       res.status(200).json({ success: true, data: comments.map((comment) => comment.toJSON()) });
     } catch (error) {
       next(error);
@@ -365,7 +386,8 @@ router.post(
   validate({ body: createCommentSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      await findPostOr404(req.params.id);
+      const post = await findPostOr404(req.params.id);
+      assertPostVisible(post, req.user!);
       const comment = await CommunityComment.create({
         post: req.params.id,
         author: req.user!.id,
@@ -403,6 +425,23 @@ router.patch(
           'FORBIDDEN',
         );
       }
+      // Workflow is requested -> reviewing -> arranged. 'none' means no
+      // photo/video evidence was attached, so it can never enter the
+      // workflow; skipping or reversing steps is also rejected.
+      const nextStatus = (req.body as z.infer<typeof incentiveSchema>).status;
+      const allowed: Record<string, string[]> = {
+        requested: ['reviewing'],
+        reviewing: ['arranged'],
+        arranged: [],
+        none: [],
+      };
+      if (!(allowed[post.incentiveStatus] ?? []).includes(nextStatus)) {
+        throw new AppError(
+          `Incentive status cannot move from ${post.incentiveStatus} to ${nextStatus}`,
+          409,
+          'INVALID_INCENTIVE_TRANSITION',
+        );
+      }
 
       post.incentiveStatus = (req.body as z.infer<typeof incentiveSchema>).status;
       await post.save();
@@ -426,6 +465,17 @@ router.patch(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const post = await findPostOr404(req.params.id);
+      if (
+        req.user!.role === 'officer' &&
+        post.scope === 'region' &&
+        !districtsMatch(post.district, req.user!.district)
+      ) {
+        throw new AppError(
+          'Only officers of this district can pin its regional posts',
+          403,
+          'FORBIDDEN',
+        );
+      }
 
       if (post.pinned) {
         post.pinned = false;
@@ -592,13 +642,16 @@ router.post(
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const group = await findGroupOr404(req.params.id);
       const userId = req.user!.id;
-      if (!group.members.some((member) => String(member) === userId)) {
-        group.members.push(new mongoose.Types.ObjectId(userId));
-        await group.save();
-        publishGroupEvent(group, 'member_joined');
-      }
+      // Atomic $addToSet: read-modify-save lost concurrent joins (and
+      // could 500 on version conflicts).
+      const group = await CoopGroup.findByIdAndUpdate(
+        req.params.id,
+        { $addToSet: { members: new mongoose.Types.ObjectId(userId) } },
+        { new: true },
+      );
+      if (!group) throw new AppError('Cooperative group not found', 404, 'NOT_FOUND');
+      publishGroupEvent(group, 'member_joined');
       res.status(200).json({ success: true, data: serializeGroup(group, userId) });
     } catch (error) {
       next(error);
@@ -614,14 +667,14 @@ router.post(
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const group = await findGroupOr404(req.params.id);
       const userId = req.user!.id;
-      const before = group.members.length;
-      group.members = group.members.filter((member) => String(member) !== userId);
-      if (group.members.length !== before) {
-        await group.save();
-        publishGroupEvent(group, 'member_left');
-      }
+      const group = await CoopGroup.findByIdAndUpdate(
+        req.params.id,
+        { $pull: { members: new mongoose.Types.ObjectId(userId) } },
+        { new: true },
+      );
+      if (!group) throw new AppError('Cooperative group not found', 404, 'NOT_FOUND');
+      publishGroupEvent(group, 'member_left');
       res.status(200).json({ success: true, data: serializeGroup(group, userId) });
     } catch (error) {
       next(error);

@@ -16,6 +16,25 @@ import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/AppError.js';
 import { UserRole, SupportedLanguage } from '@agromind/shared';
 import { resolveDistrict } from '../services/districtScope.js';
+import { logger } from '../config/logger.js';
+
+/**
+ * Audit writes must never fail register/login: the account/session already
+ * exists by then, and a 500 here makes the user retry into EMAIL_EXISTS or
+ * believe login is broken (issue 27 audit).
+ */
+async function writeAuditLog(entry: {
+  actor: string;
+  action: string;
+  entity: string;
+  entityId: string;
+}): Promise<void> {
+  try {
+    await AuditLog.create(entry);
+  } catch (error) {
+    logger.error({ err: error, action: entry.action }, 'Audit log write failed');
+  }
+}
 
 const router = Router();
 
@@ -114,7 +133,7 @@ router.post(
       });
 
       // Log registration
-      await AuditLog.create({
+      await writeAuditLog({
         actor: user.id,
         action: 'register',
         entity: 'user',
@@ -167,9 +186,14 @@ router.post(
       // The configured super-admin email always holds the admin role,
       // even if the account was first created as farmer/officer.
       if (isSuperAdminEmail(user.email) && user.role !== 'admin') {
+        // Targeted $set: user.save() re-validates the whole document and a
+        // legacy account shape would make login itself fail.
+        await User.findByIdAndUpdate(user.id, {
+          $set: { role: 'admin', officerApproved: false },
+        });
         user.role = 'admin';
-        await user.save();
-        await AuditLog.create({
+        user.officerApproved = false;
+        await writeAuditLog({
           actor: user.id,
           action: 'super_admin_promotion',
           entity: 'user',
@@ -178,7 +202,7 @@ router.post(
       }
 
       // Log login
-      await AuditLog.create({
+      await writeAuditLog({
         actor: user.id,
         action: 'login',
         entity: 'user',

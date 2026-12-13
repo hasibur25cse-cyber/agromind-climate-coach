@@ -57,6 +57,7 @@ router.get(
       }
       const logs = await CropCareLog.find({ farm: farm.id, cropId: req.params.cropId })
         .sort({ date: -1, createdAt: -1 })
+        .limit(500)
         .lean();
       const data = logs.map((log) => {
         const { _id, __v, ...rest } = log as Record<string, unknown>;

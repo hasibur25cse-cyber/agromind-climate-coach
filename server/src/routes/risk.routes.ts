@@ -86,8 +86,8 @@ router.post(
       let weather;
       try {
         weather = await getWeatherRange({
-          latitude: farm.location.coordinates[1],
-          longitude: farm.location.coordinates[0],
+          latitude: farm.location?.coordinates?.[1] as number,
+          longitude: farm.location?.coordinates?.[0] as number,
           startDate,
           endDate,
           forceRefresh: true,
@@ -100,7 +100,7 @@ router.post(
       }
 
       const assessments = evaluateLatestRisks(weather, {
-        crop: farm.crop.name,
+        crop: farm.crop?.name ?? '',
         stage: farm.crop.stage ?? null,
       });
 
@@ -222,6 +222,16 @@ router.get(
         }
         if (requestedStart > requestedEnd) {
           throw new AppError('Start date must be on or before end date', 400, 'INVALID_DATE_RANGE');
+        }
+        const dhakaToday = new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Dhaka',
+        }).format(new Date());
+        if (requestedEnd > dhakaToday) {
+          throw new AppError(
+            'Weather dates cannot be in the future (observed data only)',
+            400,
+            'DATE_IN_FUTURE',
+          );
         }
         if (daysBetween(requestedStart, requestedEnd) + 1 > 90) {
           throw new AppError('Weather range is limited to 90 days', 400, 'WEATHER_RANGE_TOO_LONG');

@@ -87,7 +87,11 @@ router.get(
         throw new AppError('Forbidden: you cannot read notes for this farm', 403, 'FORBIDDEN');
       }
 
-      const notes = await OfficerNote.find({ farm: farm.id }).sort({ createdAt: 1 }).lean();
+      const notes = await OfficerNote.find({ farm: farm.id })
+        .sort({ createdAt: -1 })
+        .limit(500)
+        .lean();
+      notes.reverse();
       res.status(200).json({ success: true, data: await serializeOfficerNotes(notes) });
     } catch (error) {
       next(error);
@@ -157,6 +161,7 @@ router.get(
 
       const notes = await FarmerNote.find({ farm: farm.id, author: req.user!.id })
         .sort({ createdAt: -1 })
+        .limit(500)
         .lean();
 
       res.status(200).json({

@@ -63,7 +63,7 @@ export function assertLedgerReadAccess(
   if (!owner && !isAdmin && !isOfficer) {
     throw new AppError('Access forbidden to this farm', 403, 'FORBIDDEN');
   }
-  if (isOfficer && user.district) {
+  if (isOfficer && !owner) {
     const farmInOwnDistrict = districtsMatch(farm.district, user.district);
     const farmAssignedToOfficer = String(farm.assignedOfficer ?? '') === user.id;
     if (!farmInOwnDistrict && !farmAssignedToOfficer) {
@@ -154,10 +154,17 @@ router.get(
     try {
       const farm = await loadFarm(req.params.id);
       assertLedgerReadAccess(farm, req.user!);
-      const entries = await LedgerEntry.find({ farm: farm.id })
-        .sort({ date: -1, createdAt: -1 })
-        .limit(1000)
-        .lean();
+      const [entries, allForSummary] = await Promise.all([
+        LedgerEntry.find({ farm: farm.id })
+          .sort({ date: -1, createdAt: -1 })
+          .limit(1000)
+          .lean(),
+        // Summary must cover every entry; computing it from the capped
+        // list silently under-reported totals beyond 1000 entries.
+        LedgerEntry.find({ farm: farm.id })
+          .select('type category amountTk cropKey')
+          .lean(),
+      ]);
       const data = entries.map((entry) => {
         const { _id, __v, ...rest } = entry as unknown as Record<string, unknown> & {
           type: string;
@@ -171,7 +178,7 @@ router.get(
           createdBy: String(entry.createdBy),
         };
       });
-      res.json({ success: true, data: { entries: data, summary: summarizeLedger(data) } });
+      res.json({ success: true, data: { entries: data, summary: summarizeLedger(allForSummary) } });
     } catch (error) {
       next(error);
     }

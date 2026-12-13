@@ -6,10 +6,47 @@ import { AdviceRecord } from '../models/AdviceRecord.js';
 import { AdviceFeedback } from '../models/AdviceFeedback.js';
 import { BacktestRun } from '../models/BacktestRun.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { LedgerEntry } from '../models/LedgerEntry.js';
+import { CropCareLog } from '../models/CropCareLog.js';
+import { FarmerNote } from '../models/FarmerNote.js';
+import { OfficerNote } from '../models/OfficerNote.js';
+import { OfficerMessage } from '../models/OfficerMessage.js';
+import { CommunityPost } from '../models/CommunityPost.js';
+import { CommunityComment } from '../models/CommunityComment.js';
+import { CoopGroup } from '../models/CoopGroup.js';
+import { MarketplaceListing, MarketplaceRequest } from '../models/Marketplace.js';
+import { PushSubscription } from '../models/PushSubscription.js';
+import { RotationPlan } from '../models/RotationPlan.js';
+import { RotationEvaluation } from '../models/RotationEvaluation.js';
+import { SupportReport } from '../models/SupportReport.js';
+import { Webhook, WebhookDelivery } from '../models/Webhook.js';
 import { authenticate } from '../middleware/auth.js';
 import { env } from '../config/env.js';
 
 const router = Router();
+
+/**
+ * Every user-owned collection (audit track E): export and account
+ * deletion previously covered only profile/farms/risk/advice/feedback/
+ * backtests, while the settings UI promised "all your data" — the
+ * financial ledger, community posts, marketplace listings/requests
+ * (with phone numbers), officer messages, notes, care logs, push
+ * subscriptions and more survived account deletion and were missing
+ * from the export. Both endpoints now walk the same ownership map.
+ * AuditLog rows are retained (actor id only) for accountability.
+ */
+function toJsonAll(docs: Array<{ toJSON: () => unknown }>): unknown[] {
+  return docs.map((doc) => doc.toJSON());
+}
+
+/** Strip credential material that must never leave in an export file. */
+function withoutSecrets(docs: Array<{ toJSON: () => unknown }>, fields: string[]): unknown[] {
+  return docs.map((doc) => {
+    const json = { ...(doc.toJSON() as Record<string, unknown>) };
+    for (const field of fields) delete json[field];
+    return json;
+  });
+}
 
 // GET /api/me/data-export
 // Rule 6: Complete data sovereignty and export capability
@@ -20,7 +57,6 @@ router.get(
     try {
       const userId = req.user!.id;
 
-      // Log data export
       await AuditLog.create({
         actor: userId,
         action: 'data_export',
@@ -28,29 +64,83 @@ router.get(
         entityId: userId,
       });
 
-      const [user, farms, feedback] = await Promise.all([
+      const [user, farms, feedback, communityPosts, marketplaceListings] = await Promise.all([
         User.findById(userId),
         Farm.find({ owner: userId }),
         AdviceFeedback.find({ farmer: userId }),
+        CommunityPost.find({ author: userId }),
+        MarketplaceListing.find({ owner: userId }),
       ]);
-
       const farmIds = farms.map((f) => f._id);
+      const postIds = communityPosts.map((p) => p._id);
+      const listingIds = marketplaceListings.map((l) => l._id);
 
-      const [riskSnapshots, adviceRecords, backtests] = await Promise.all([
+      const [
+        riskSnapshots,
+        adviceRecords,
+        backtests,
+        ledgerEntries,
+        cropCareLogs,
+        farmerNotes,
+        officerNotes,
+        officerMessages,
+        communityComments,
+        marketplaceRequests,
+        coopGroups,
+        rotationPlans,
+        rotationEvaluations,
+        supportReports,
+        pushSubscriptions,
+        webhooks,
+      ] = await Promise.all([
         RiskSnapshot.find({ farm: { $in: farmIds } }),
         AdviceRecord.find({ farm: { $in: farmIds } }),
         BacktestRun.find({ farm: { $in: farmIds } }),
+        LedgerEntry.find({ farm: { $in: farmIds } }),
+        CropCareLog.find({ $or: [{ farm: { $in: farmIds } }, { author: userId }] }),
+        FarmerNote.find({ $or: [{ farm: { $in: farmIds } }, { author: userId }] }),
+        OfficerNote.find({ author: userId }),
+        OfficerMessage.find({
+          $or: [{ farm: { $in: farmIds } }, { farmer: userId }, { officer: userId }],
+        }),
+        CommunityComment.find({ $or: [{ author: userId }, { post: { $in: postIds } }] }),
+        MarketplaceRequest.find({
+          $or: [{ fromUser: userId }, { toUser: userId }, { listing: { $in: listingIds } }],
+        }),
+        CoopGroup.find({ members: userId }),
+        RotationPlan.find({ farm: { $in: farmIds } }),
+        RotationEvaluation.find({ farm: { $in: farmIds } }),
+        SupportReport.find({ user: userId }),
+        PushSubscription.find({ user: userId }),
+        Webhook.find({ owner: userId }),
       ]);
 
       res.status(200).json({
         success: true,
         exportTimestamp: new Date().toISOString(),
         user: user?.toJSON(),
-        farms: farms.map((f) => f.toJSON()),
-        riskSnapshots: riskSnapshots.map((r) => r.toJSON()),
-        adviceRecords: adviceRecords.map((a) => a.toJSON()),
-        feedback: feedback.map((fb) => fb.toJSON()),
-        backtests: backtests.map((b) => b.toJSON()),
+        farms: toJsonAll(farms),
+        riskSnapshots: toJsonAll(riskSnapshots),
+        adviceRecords: toJsonAll(adviceRecords),
+        feedback: toJsonAll(feedback),
+        backtests: toJsonAll(backtests),
+        ledgerEntries: toJsonAll(ledgerEntries),
+        cropCareLogs: toJsonAll(cropCareLogs),
+        farmerNotes: toJsonAll(farmerNotes),
+        officerNotes: toJsonAll(officerNotes),
+        officerMessages: toJsonAll(officerMessages),
+        communityPosts: toJsonAll(communityPosts),
+        communityComments: toJsonAll(communityComments),
+        marketplaceListings: toJsonAll(marketplaceListings),
+        marketplaceRequests: toJsonAll(marketplaceRequests),
+        coopGroups: toJsonAll(coopGroups),
+        rotationPlans: toJsonAll(rotationPlans),
+        rotationEvaluations: toJsonAll(rotationEvaluations),
+        supportReports: toJsonAll(supportReports),
+        // Endpoint only: push keys and webhook secrets are credentials,
+        // not data the export file should carry.
+        pushSubscriptions: withoutSecrets(pushSubscriptions, ['keys']),
+        webhooks: withoutSecrets(webhooks, ['secret']),
       });
     } catch (error) {
       next(error);
@@ -67,19 +157,67 @@ router.delete(
     try {
       const userId = req.user!.id;
 
-      const farms = await Farm.find({ owner: userId });
+      const [farms, communityPosts, marketplaceListings, webhooks] = await Promise.all([
+        Farm.find({ owner: userId }),
+        CommunityPost.find({ author: userId }),
+        MarketplaceListing.find({ owner: userId }),
+        Webhook.find({ owner: userId }),
+      ]);
       const farmIds = farms.map((f) => f._id);
+      const postIds = communityPosts.map((p) => p._id);
+      const listingIds = marketplaceListings.map((l) => l._id);
+      const webhookIds = webhooks.map((w) => w._id);
 
-const [feedbackRes, adviceRes, riskRes, backtestRes, farmRes, userRes] = await Promise.all([
+      const results = await Promise.all([
         AdviceFeedback.deleteMany({ farmer: userId }),
         AdviceRecord.deleteMany({ farm: { $in: farmIds } }),
         RiskSnapshot.deleteMany({ farm: { $in: farmIds } }),
         BacktestRun.deleteMany({ farm: { $in: farmIds } }),
+        LedgerEntry.deleteMany({ farm: { $in: farmIds } }),
+        CropCareLog.deleteMany({ $or: [{ farm: { $in: farmIds } }, { author: userId }] }),
+        FarmerNote.deleteMany({ $or: [{ farm: { $in: farmIds } }, { author: userId }] }),
+        OfficerNote.deleteMany({ $or: [{ farm: { $in: farmIds } }, { author: userId }] }),
+        OfficerMessage.deleteMany({
+          $or: [{ farm: { $in: farmIds } }, { farmer: userId }, { officer: userId }],
+        }),
+        CommunityComment.deleteMany({
+          $or: [{ author: userId }, { post: { $in: postIds } }],
+        }),
+        CommunityPost.deleteMany({ author: userId }),
+        MarketplaceRequest.deleteMany({
+          $or: [{ fromUser: userId }, { toUser: userId }, { listing: { $in: listingIds } }],
+        }),
+        MarketplaceListing.deleteMany({ owner: userId }),
+        PushSubscription.deleteMany({ user: userId }),
+        RotationEvaluation.deleteMany({ farm: { $in: farmIds } }),
+        RotationPlan.deleteMany({ farm: { $in: farmIds } }),
+        SupportReport.deleteMany({ user: userId }),
+        WebhookDelivery.deleteMany({ webhook: { $in: webhookIds } }),
+        Webhook.deleteMany({ owner: userId }),
+        // Groups the user created are removed; in other groups only the
+        // membership goes, so remaining members keep their group.
+        CoopGroup.deleteMany({ creator: userId }),
+        CoopGroup.updateMany({ members: userId }, { $pull: { members: userId } }),
+        // Detach the deleted officer/admin from other people's records.
+        Farm.updateMany({ assignedOfficer: userId }, { $unset: { assignedOfficer: 1 } }),
+        CommunityPost.updateMany(
+          { pinnedBy: userId },
+          { $set: { pinned: false, pinnedBy: null, pinnedAt: null } },
+        ),
+        SupportReport.updateMany({ handledBy: userId }, { $set: { handledBy: null } }),
         Farm.deleteMany({ owner: userId }),
         User.findByIdAndDelete(userId),
       ]);
+      const [
+        feedbackRes, adviceRes, riskRes, backtestRes, ledgerRes, careLogRes,
+        farmerNoteRes, officerNoteRes, messageRes, commentRes, postRes,
+        marketplaceRequestRes, marketplaceListingRes, pushRes,
+        rotationEvaluationRes, rotationPlanRes, supportRes,
+        webhookDeliveryRes, webhookRes, coopGroupRes,
+      ] = results;
+      const farmRes = results[results.length - 2] as { deletedCount: number };
+      const userRes = results[results.length - 1];
 
-      // Log account deletion
       await AuditLog.create({
         actor: userId,
         action: 'account_delete',
@@ -95,7 +233,8 @@ const [feedbackRes, adviceRes, riskRes, backtestRes, farmRes, userRes] = await P
 
       res.status(200).json({
         success: true,
-        message: 'User account and all associated farm, risk, advice, and feedback data have been permanently deleted.',
+        message:
+          'User account and all associated farm, ledger, community, marketplace, message and record data have been permanently deleted.',
         deletedCounts: {
           user: userRes ? 1 : 0,
           farms: farmRes.deletedCount,
@@ -103,6 +242,22 @@ const [feedbackRes, adviceRes, riskRes, backtestRes, farmRes, userRes] = await P
           advice: adviceRes.deletedCount,
           feedback: feedbackRes.deletedCount,
           backtests: backtestRes.deletedCount,
+          ledgerEntries: ledgerRes.deletedCount,
+          cropCareLogs: careLogRes.deletedCount,
+          farmerNotes: farmerNoteRes.deletedCount,
+          officerNotes: officerNoteRes.deletedCount,
+          officerMessages: messageRes.deletedCount,
+          communityPosts: postRes.deletedCount,
+          communityComments: commentRes.deletedCount,
+          marketplaceListings: marketplaceListingRes.deletedCount,
+          marketplaceRequests: marketplaceRequestRes.deletedCount,
+          pushSubscriptions: pushRes.deletedCount,
+          rotationPlans: rotationPlanRes.deletedCount,
+          rotationEvaluations: rotationEvaluationRes.deletedCount,
+          supportReports: supportRes.deletedCount,
+          webhooks: webhookRes.deletedCount,
+          webhookDeliveries: webhookDeliveryRes.deletedCount,
+          coopGroups: coopGroupRes.deletedCount,
         },
       });
     } catch (error) {

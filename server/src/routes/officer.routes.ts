@@ -116,33 +116,40 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const scope = officerScope(req);
-      const farms = await Farm.find(scope).select('name district').limit(200);
-      const threads = [] as {
-        farmId: string;
-        farmName: string;
-        district: string;
+      const farms = await Farm.find(scope).select('name district').limit(1000).lean();
+      const farmById = new Map(farms.map((farm) => [String(farm._id), farm]));
+      // One aggregation for counts + last message (was 2 queries per farm
+      // over an arbitrary first-200 farm page, hiding other threads).
+      const rows = await OfficerMessage.aggregate<{
+        _id: unknown;
         messageCount: number;
-        lastMessage: ReturnType<(typeof OfficerMessage.prototype)['toJSON']> | null;      
-    }[];      
-
-      for (const farm of farms) {
-        const [count, last] = await Promise.all([
-          OfficerMessage.countDocuments({ farm: farm._id}),
-          OfficerMessage.findOne({ farm: farm._id}).sort({ createdAt: -1 }),
-          ]);
-        if (count === 0) continue;
-        threads.push({
-          farmId: farm.id as string,
+        lastMessage: Record<string, unknown>;
+      }>([
+        { $match: { farm: { $in: farms.map((farm) => farm._id) } } },
+        { $sort: { createdAt: 1 } },
+        {
+          $group: {
+            _id: '$farm',
+            messageCount: { $sum: 1 },
+            lastMessage: { $last: '$$ROOT' },
+          },
+        },
+        { $sort: { 'lastMessage.createdAt': -1 } },
+        { $limit: 200 },
+      ]);
+      const threads = rows.flatMap((row) => {
+        const farm = farmById.get(String(row._id));
+        if (!farm) return [];
+        const last = row.lastMessage as Record<string, unknown>;
+        const { _id, __v, ...rest } = last;
+        return [{
+          farmId: String(farm._id),
           farmName: farm.name,
           district: farm.district,
-          messageCount: count,
-          lastMessage: last ? last.toJSON() : null,
+          messageCount: row.messageCount,
+          lastMessage: { ...rest, id: String(_id) },
+        }];
       });
-      }
-
-      threads.sort((a, b) =>
-        String(b.lastMessage?.createdAt ?? '').localeCompare(String(a.lastMessage?.createdAt ?? '')),                  
-              );
 
       res.status(200).json({ success: true, data: threads });
     } catch (error) {
@@ -158,8 +165,8 @@ router.get(
   roleGuard('officer', 'admin'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const page = Math.max(1, Number(req.query.page) || 1);
-      const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+      const page = Math.min(100_000, Math.max(1, Math.floor(Number(req.query.page)) || 1));
+      const limit = Math.min(100, Math.max(1, Math.floor(Number(req.query.limit)) || 20));
       const skip = (page - 1) * limit;
       const district = typeof req.query.district === 'string' ? req.query.district : undefined;
 
@@ -388,8 +395,8 @@ router.get(
           district: farm.district,
           upazila: farm.upazila,
           coordinates: {
-            longitude: farm.location.coordinates[0],
-            latitude: farm.location.coordinates[1],
+            longitude: farm.location?.coordinates?.[0] ?? null,
+            latitude: farm.location?.coordinates?.[1] ?? null,
           },
           crop: farm.crop,
           highestRiskLevel: highestLevel(farmRisks.map((item) => item.level)),
