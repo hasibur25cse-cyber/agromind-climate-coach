@@ -4,6 +4,14 @@ import { IUser, UserRole, SupportedLanguage } from '@agromind/shared';
 
 export interface IUserDocument extends Omit<IUser, 'id' | '_id'>, Document {
   _id: Types.ObjectId;
+  /**
+   * True after an admin password reset: the account is on a server-generated
+   * temporary password and the client must force a password change before
+   * normal use. Cleared by POST /api/auth/change-password. Declared here
+   * (server-side) rather than in @agromind/shared so this track stays
+   * server-only; the JSON shape carries it either way.
+   */
+  mustChangePassword: boolean;
   comparePassword(candidate: string): Promise<boolean>;
 }
 
@@ -62,6 +70,10 @@ const userSchema = new Schema<IUserDocument>(
       type: Boolean,
       default: false,
     },
+    mustChangePassword: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,
@@ -71,6 +83,10 @@ const userSchema = new Schema<IUserDocument>(
         delete ret._id;
         delete ret.__v;
         delete ret.passwordHash;
+        // Legacy documents predate the field; login/me responses must always
+        // carry an explicit boolean so the client can decide whether to
+        // force a password change (absent would read as undefined).
+        ret.mustChangePassword = ret.mustChangePassword ?? false;
         return ret;
       },
     },
