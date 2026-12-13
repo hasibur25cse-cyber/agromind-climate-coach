@@ -23,6 +23,7 @@ const SettingsPage = lazy(() => import('@/pages/app/settings'));
 const HelpPage = lazy(() => import('@/pages/app/help'));
 const AssistantPage = lazy(() => import('@/pages/app/assistant'));
 const MarketPage = lazy(() => import('@/pages/app/market'));
+const MarketplacePage = lazy(() => import('@/pages/app/marketplace'));
 const CommunityPage = lazy(() => import('@/pages/app/community'));
 const OfficerDashboardPage = lazy(() => import('@/pages/officer/dashboard'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard'));
@@ -120,6 +121,7 @@ function AppRoutes() {
             <Route path="app/help" element={<HelpPage />} />
             <Route path="app/assistant" element={<AssistantPage />} />
             <Route path="app/market" element={<MarketPage />} />
+            <Route path="app/marketplace" element={<MarketplacePage />} />
             <Route path="app/community" element={<CommunityPage />} />
             <Route element={<RequireRole roles={['officer', 'admin']} />}>
               <Route path="officer" element={<OfficerDashboardPage />} />
