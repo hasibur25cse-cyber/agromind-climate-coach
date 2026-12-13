@@ -2,9 +2,28 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronLeft, ChevronRight, ShieldOff, Users } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  KeyRound,
+  ShieldOff,
+  Users,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Alert } from '@/components/ui/alert';
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +38,8 @@ import {
 import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { applyOfficerApprovalToCache, useAdminUsers, queryKeys } from '@/api/hooks';
+import type { AdminUser } from '@/api/types';
+import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -27,10 +48,16 @@ import { formatDateTime, formatNumber } from '@/lib/utils';
 export default function AdminUsersPage() {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(20);
   const [role, setRole] = useState('');
+  const [resetTarget, setResetTarget] = useState<AdminUser | null>(null);
+  // Held only while the dialog is open: shown once, never stored or re-fetched.
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   usePageTitle(t('admin.dashboard.usersPageTitle'));
 
   const usersQuery = useAdminUsers(page, limit, role || undefined);
@@ -70,6 +97,37 @@ export default function AdminUsersPage() {
     },
     onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
   });
+
+  const resetPassword = useMutation({
+    mutationFn: (id: string) => api.admin.resetUserPassword(id),
+    onSuccess: (data) => {
+      setTemporaryPassword(data.temporaryPassword);
+      setCopied(false);
+      setCopyFailed(false);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
+
+  const closeResetDialog = () => {
+    setResetTarget(null);
+    setTemporaryPassword(null);
+    setCopied(false);
+    setCopyFailed(false);
+  };
+
+  const copyTemporaryPassword = async () => {
+    if (!temporaryPassword) return;
+    try {
+      await navigator.clipboard.writeText(temporaryPassword);
+      setCopied(true);
+      setCopyFailed(false);
+    } catch {
+      setCopied(false);
+      setCopyFailed(true);
+    }
+  };
 
   const pagination = usersQuery.data?.pagination;
   const users = usersQuery.data?.data ?? [];
@@ -190,6 +248,20 @@ export default function AdminUsersPage() {
                             </Button>
                           )
                         ) : null}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={user.id === currentUser?.id}
+                          onClick={() => {
+                            setTemporaryPassword(null);
+                            setCopied(false);
+                            setCopyFailed(false);
+                            setResetTarget(user);
+                          }}
+                        >
+                          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t('admin.resetPassword')}
+                        </Button>
                         <span className="flex items-center gap-2">
                           <Label htmlFor={`role-${user.id}`} className="text-2xs text-muted-foreground">
                             {t('admin.changeRole')}
@@ -250,6 +322,70 @@ export default function AdminUsersPage() {
           </CardContent>
         </Card>
       )}
+
+      <Dialog
+        open={resetTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) closeResetDialog();
+        }}
+      >
+        <DialogContent>
+          {temporaryPassword === null ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>{t('admin.resetPasswordTitle')}</DialogTitle>
+                <DialogDescription>
+                  {resetTarget
+                    ? t('admin.resetPasswordBody', { name: resetTarget.name, email: resetTarget.email })
+                    : null}
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline">{t('common.cancel')}</Button>
+                </DialogClose>
+                <Button
+                  variant="danger"
+                  onClick={() => resetTarget && resetPassword.mutate(resetTarget.id)}
+                  loading={resetPassword.isPending}
+                  loadingLabel={t('common.saving')}
+                  disabled={resetPassword.isPending}
+                >
+                  <KeyRound className="h-4 w-4" aria-hidden="true" />
+                  {t('admin.resetPasswordConfirm')}
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle>{t('admin.temporaryPasswordTitle')}</DialogTitle>
+                <DialogDescription>
+                  {resetTarget ? t('admin.temporaryPasswordFor', { name: resetTarget.name }) : null}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="flex items-center gap-2">
+                <code className="min-w-0 flex-1 select-all break-all rounded-lg border border-border bg-muted/50 px-3 py-2.5 font-mono text-base font-bold">
+                  {temporaryPassword}
+                </code>
+                <Button variant="outline" onClick={() => void copyTemporaryPassword()}>
+                  {copied ? (
+                    <Check className="h-4 w-4 text-success" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  {copied ? t('common.copied') : t('common.copy')}
+                </Button>
+              </div>
+              {copyFailed ? <Alert variant="warning">{t('admin.copyFailed')}</Alert> : null}
+              <Alert variant="warning">{t('admin.temporaryPasswordWarning')}</Alert>
+              <DialogFooter>
+                <Button onClick={closeResetDialog}>{t('common.close')}</Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
