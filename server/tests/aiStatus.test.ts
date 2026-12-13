@@ -24,7 +24,7 @@ describe('buildAiStatus (zero-env defaults)', () => {
     const status = buildAiStatus({}, { packageExists: noPackages });
 
     expect(status.llmProvider).toBe('gemini');
-    expect(status.llmModel).toBe('gemini-1.5-flash');
+    expect(status.llmModel).toBe('gemini-2.5-flash');
     expect(status.llmConfigured).toBe(false);
     // Default mirrors env.ts dispatch (Track 3): langgraph, not legacy.
     expect(status.advisorEngine).toBe('langgraph');

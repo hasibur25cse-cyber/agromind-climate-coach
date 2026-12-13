@@ -7,6 +7,7 @@ import {
   fertilizerProductById,
   selectableFertilizerProducts,
 } from '../src/risk/fertilizerEngine.js';
+import { evaluateFertilizerDose } from '../src/risk/fertilizerDose.js';
 
 function product(id: string): IFertilizerProduct {
   const found = fertilizerProductById(id);
@@ -163,5 +164,35 @@ describe('Fertilizer compatibility engine', () => {
 
     expect(result.cropGuidance).toEqual([]);
     expect(result.status).toBe('compatible');
+  });
+});
+
+describe('FRG 2024 do-not-use warnings (issue 13)', () => {
+  it('legumes carry the verified Rhizobium warning with its FRG page', () => {
+    const cases: Array<[string, number]> = [
+      ['Lentil', 83],
+      ['Mungbean', 84],
+      ['Groundnut', 87],
+      ['Soybean', 88],
+    ];
+    for (const [crop, page] of cases) {
+      const result = evaluateFertilizerDose({ cropName: crop, soilLevel: 'medium' });
+      expect(result.available, crop).toBe(true);
+      expect(result.warnings, crop).toHaveLength(1);
+      expect(result.warnings?.[0].page).toBe(page);
+      expect(result.warnings?.[0].sourceId).toBe('barc-frg-2024');
+      expect(result.warnings?.[0].textEn).toContain('Do not apply nitrogen');
+      expect(result.warnings?.[0].textBn).toContain('প্রয়োগ করবেন না');
+    }
+  });
+
+  it('crops without a verified FRG do-not-use statement get none', () => {
+    for (const crop of ['Wheat', 'Maize', 'Mustard', 'Potato', 'Sunflower']) {
+      const result = evaluateFertilizerDose({ cropName: crop, soilLevel: 'medium' });
+      expect(result.available, crop).toBe(true);
+      expect(result.warnings ?? [], crop).toEqual([]);
+    }
+    const rice = evaluateFertilizerDose({ cropName: 'Boro rice', soilLevel: 'medium' });
+    expect(rice.warnings ?? []).toEqual([]);
   });
 });

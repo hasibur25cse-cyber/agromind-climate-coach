@@ -80,12 +80,34 @@ describe('Back-test NASA history boundary', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ periodStart: '1981-01-01', periodEnd: '1981-02-01' });
 
-    expect(res.status).toBe(201);
+    // Empty weather is now the honest no-data state (200), not a
+    // fabricated saved run (fix 2026-12-13).
+    expect(res.status).toBe(200);
+    expect(res.body.data.status).toBe('no_data');
+    expect(res.body.data.runId).toBeNull();
+    expect(res.body.data.alerts).toEqual([]);
+    expect(BacktestRun.create).not.toHaveBeenCalled();
     expect(getWeatherChunked).toHaveBeenCalledWith(
       expect.objectContaining({
         startDate: '1981-01-01',
         endDate: '1981-02-01',
       }),
     );
+  });
+});
+
+describe('Back-test empty state vs results', () => {
+  it('returns positive no_data (not an error) when no complete weather day exists', async () => {
+    vi.mocked(getWeatherChunked).mockResolvedValue(
+      emptyWeather('2025-01-01', '2025-03-01') as never,
+    );
+    const res = await request(app)
+      .post(`/api/farms/${farm.id}/backtest`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ periodStart: '2025-01-31', periodEnd: '2025-03-01' });
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.status).toBe('no_data');
+    expect(res.body.data.daysEvaluated).toBe(0);
   });
 });

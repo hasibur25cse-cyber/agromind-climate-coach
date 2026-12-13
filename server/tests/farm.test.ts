@@ -290,9 +290,13 @@ describe('Farm Management Endpoints (/api/farms)', () => {
         .set('Authorization', `Bearer ${approvedOfficerToken}`);
 
       expect(res.status).toBe(200);
+      // Officer stored as legacy "Bogra": scope covers canonical Bogura,
+      // Bangla and the legacy spelling so farms match either way (#24).
       expect(findSpy).toHaveBeenCalledWith({
         $or: [
           { assignedOfficer: approvedOfficerUser.id },
+          { district: { $regex: '^\\s*Bogura\\s*$', $options: 'i' } },
+          { district: { $regex: '^\\s*বগুড়া\\s*$', $options: 'i' } },
           { district: { $regex: '^\\s*Bogra\\s*$', $options: 'i' } },
         ],
       });
@@ -321,7 +325,7 @@ describe('Farm Management Endpoints (/api/farms)', () => {
         $or: [
           { assignedOfficer: lowerCaseOfficer.id },
           { district: { $regex: '^\\s*Khulna\\s*$', $options: 'i' } },
-          { district: 'খুলনা' },
+          { district: { $regex: '^\\s*খুলনা\\s*$', $options: 'i' } },
         ],
       });
     });

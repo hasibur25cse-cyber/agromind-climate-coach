@@ -459,4 +459,46 @@ describe('Agri Community (/api/community)', { timeout: 120_000 }, () => {
     expect(special.status).toBe(200);
     expect(special.body.data).toHaveLength(0);
   });
+
+  it('author deletes own photo post with comments; others cannot (issue 19)', async () => {
+    const author = await registerUser('c-del-author@test.local', 'farmer', 'Bogura');
+    const other = await registerUser('c-del-other@test.local', 'farmer', 'Bogura');
+
+    const create = await request(app)
+      .post('/api/community/posts')
+      .set('Authorization', `Bearer ${author.token}`)
+      .send({ text: 'আমার ক্ষেতের ছবি', media: { type: 'photo', dataUrl: smallPhotoDataUrl() } });
+    expect(create.status).toBe(201);
+    const postId = create.body.data.id as string;
+
+    const comment = await request(app)
+      .post(`/api/community/posts/${postId}/comments`)
+      .set('Authorization', `Bearer ${other.token}`)
+      .send({ text: 'ভালো হয়েছে' });
+    expect(comment.status).toBe(201);
+
+    const forbidden = await request(app)
+      .delete(`/api/community/posts/${postId}`)
+      .set('Authorization', `Bearer ${other.token}`);
+    expect(forbidden.status).toBe(403);
+
+    const unauthenticated = await request(app).delete(`/api/community/posts/${postId}`);
+    expect(unauthenticated.status).toBe(401);
+
+    const deleted = await request(app)
+      .delete(`/api/community/posts/${postId}`)
+      .set('Authorization', `Bearer ${author.token}`);
+    expect(deleted.status).toBe(200);
+    expect(deleted.body.data).toMatchObject({ id: postId, deletedComments: 1 });
+
+    const feed = await request(app)
+      .get('/api/community/posts?scope=all')
+      .set('Authorization', `Bearer ${author.token}`);
+    expect(feed.body.data.map((post: { id: string }) => post.id)).not.toContain(postId);
+
+    const again = await request(app)
+      .delete(`/api/community/posts/${postId}`)
+      .set('Authorization', `Bearer ${author.token}`);
+    expect(again.status).toBe(404);
+  });
 });

@@ -115,9 +115,9 @@ describe('price forecasting (Holt, honest sparsity)', () => {
 describe('risk trajectory', () => {
   it('maps forecast values to levels and keeps nulls unknown', () => {
     const result = riskTrajectory([
-      { date: '2026-12-14', precipMm: 60, precipProb: 90, tempMax: 38, tempMin: 24, windMax: 20 },
-      { date: '2026-12-15', precipMm: null, precipProb: null, tempMax: null, tempMin: null, windMax: null },
-      { date: '2026-12-16', precipMm: 0, precipProb: 0, tempMax: 28, tempMin: 18, windMax: 5 },
+      { date: '2026-12-14', precipMm: 60, precipProb: 90, tempMax: 38, tempMin: 24, windMax: 20, windGustMax: 32 },
+      { date: '2026-12-15', precipMm: null, precipProb: null, tempMax: null, tempMin: null, windMax: null, windGustMax: null },
+      { date: '2026-12-16', precipMm: 0, precipProb: 0, tempMax: 28, tempMin: 18, windMax: 5, windGustMax: 9 },
     ]);
     expect(result.isEstimate).toBe(true);
     expect(result.days[0].overall).toBe('high');
