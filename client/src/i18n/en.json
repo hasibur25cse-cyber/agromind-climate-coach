@@ -390,7 +390,7 @@
     "namePlaceholder": "Your name",
     "phoneLabel": "Mobile number (optional)",
     "phonePlaceholder": "01XXXXXXXXX",
-    "districtLabel": "District (optional)",
+    "districtLabel": "District",
     "districtPlaceholder": "Select a district",
     "roleLabel": "Who are you?",
     "roleFarmer": "Farmer",
@@ -413,7 +413,8 @@
     "hidePassword": "Hide password",
     "loginSuccess": "Welcome back! Taking you to the dashboard.",
     "registerSuccess": "Account created. Welcome!",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "districtRequiredOfficer": "Officers must select their district so farmers in that area can reach them."
   },
   "dashboard": {
     "title": "Today's Farming Activities",
@@ -657,7 +658,9 @@
       "temp": "Maximum temperature threshold",
       "rain": "7-day rainfall threshold",
       "dry": "Consecutive dry days threshold"
-    }
+    },
+    "unknownObserved": "Latest data: maximum temperature {{value}}°C. No verified threshold exists for this crop/stage, so no level is assigned — the data is still shown.",
+    "windNote": "Storm wind / cyclone impact is shown from the wind forecast in the 7-day weather card above."
   },
   "advice": {
     "title": "Today's advice",
@@ -684,7 +687,7 @@
     "feedbackRecorded": "You already gave feedback on this advice: {{choice}}",
     "tts": "Listen",
     "ttsStop": "Stop reading",
-    "ttsUnsupported": "No Bangla voice was found in this browser. Please read the written advice.",
+    "ttsUnsupported": "Read-aloud is not available in this browser. Please read the written advice.",
     "ttsFallback": "If no Bangla voice is available, your browser's default voice will be used.",
     "emptyTitle": "No advice yet",
     "emptyBody": "When a moderate or high climate risk is active for this farm, tap Get advice. Advice is built only from verified sources.",
@@ -773,7 +776,9 @@
     "activationTitle": "Back-test unavailable",
     "activationBody": "The back-test could not run. Check the dates and connection, then try again.",
     "errorTitle": "The back-test could not run",
-    "errorBody": "Check the dates and try again."
+    "errorBody": "Check the dates and try again.",
+    "noDataTitle": "No data yet",
+    "noDataBody": "Real weather data was not available for this period, so no result was invented. Choose another period and try again."
   },
   "impact": {
     "title": "Honest impact ledger",
@@ -796,7 +801,15 @@
     "eventFeedback": "Farmer feedback",
     "eventExport": "Data export",
     "eventOther": "Other event",
-    "evaluatedAt": "Evaluated at"
+    "evaluatedAt": "Evaluated at",
+    "viewList": "View list",
+    "alertsListTitle": "Alerts list",
+    "adviceListTitle": "Advice list",
+    "feedbackListTitle": "Feedback list",
+    "listEmpty": "Nothing here yet.",
+    "adviceActions": "Actions",
+    "followedLabel": "Followed",
+    "alertIssued": "Alert issued"
   },
   "market": {
     "title": "Market information",
@@ -825,6 +838,7 @@
       "perUnit": "per {{unit}}",
       "retail": "Retail",
       "wholesale": "Wholesale",
+      "priceUnavailable": "Price not available",
       "availability": "Availability",
       "estimateTitle": "Price outlook — next 2–3 months",
       "estimateBadge": "Estimate",
@@ -1129,7 +1143,9 @@
     "contact": "Contact",
     "noEmail": "No email",
     "noPhone": "No phone",
-    "districtFilterNote": "Your account district: {{district}}"
+    "districtFilterNote": "Your account district: {{district}}",
+    "messageCount": "Farmer messages",
+    "adviceCount": "Advice given"
   },
   "admin": {
     "title": "Administration",
@@ -1377,7 +1393,48 @@
       "usersPageSubtitle": "Review users by role and approve officer accounts.",
       "pageSize": "Per page",
       "usersTotal": "{{total}} users total",
-      "officersNeedApproval": "{{count}} officers awaiting approval"
+      "officersNeedApproval": "{{count}} officers awaiting approval",
+      "auditAction": {
+        "login": "Login",
+        "register": "Register",
+        "farm_create": "Farm created",
+        "farm_delete": "Farm deleted",
+        "risk_refresh": "Risk refreshed",
+        "risk_alert": "Risk alert",
+        "advice_generate": "Advice generated",
+        "advice_feedback": "Advice feedback",
+        "fertilizer_compatibility_check": "Fertilizer compatibility check",
+        "officer_approve": "Officer approved",
+        "officer_revoke": "Officer approval revoked",
+        "user_role_change": "User role changed",
+        "support_report_update": "Support report updated",
+        "community_post_delete": "Community post deleted",
+        "knowledge_source_create": "Knowledge source added",
+        "knowledge_source_update": "Knowledge source updated",
+        "knowledge_source_delete": "Knowledge source deleted",
+        "knowledge_chunk_create": "Knowledge chunk added",
+        "knowledge_chunk_update": "Knowledge chunk updated",
+        "knowledge_chunk_delete": "Knowledge chunk deleted",
+        "data_export": "Data exported",
+        "account_delete": "Account deleted",
+        "other": "Other activity"
+      },
+      "auditEntity": {
+        "farm": "Farm",
+        "user": "User",
+        "advice_record": "Advice record",
+        "community_post": "Community post",
+        "knowledge_source": "Knowledge source",
+        "knowledge_chunk": "Knowledge chunk",
+        "support_report": "Support report",
+        "system": "System",
+        "other": "Other",
+        "advisor": "Advisor",
+        "agent": "Agent",
+        "assistant": "Assistant",
+        "rotation_plan": "Rotation plan",
+        "scheduler": "Scheduler"
+      }
     }
   },
   "settings": {
@@ -1673,7 +1730,9 @@
         "medium": "Medium",
         "low": "Low",
         "very_low": "Very low"
-      }
+      },
+      "doNotUseTitle": "Do not use",
+      "doNotUseSource": "Source: BARC FRG 2024, page {{page}}"
     },
     "guidance": {
       "title": "Fertilizer timing & spraying safety",
@@ -1856,7 +1915,8 @@
       "unclearBody": "Take a clear photo close to the affected leaf in daylight and send it again.",
       "seeOfficer": "It would be best to show the plant to your local agriculture officer.",
       "contactOfficer": "Contact the officer",
-      "disclaimer": "This is an estimate — show the plant to an agriculture officer to be sure."
+      "disclaimer": "This is an estimate — show the plant to an agriculture officer to be sure.",
+      "notConfigured": "Photo analysis is not configured on this server yet. Please show the plant to your local agriculture officer."
     }
   },
   "help": {
@@ -1968,7 +2028,13 @@
     "subtitle": "Care tasks due today or overdue",
     "empty": "Nothing is due today.",
     "today": "Today",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "upcoming": "Upcoming",
+    "harvestTask": "Harvest",
+    "stageCheck": "Check the crop at the {{stage}} stage",
+    "stageCheckNote": "Today's check based on the crop stage",
+    "noneTodayNext": "No dated task is due today. The next one is:",
+    "emptyExplain": "No task could be shown for today because no next task, expected harvest date or crop stage is saved yet. Add any one of these on the crop page and tasks will appear here."
   },
   "cropDetail": {
     "title": "Crop details",
@@ -2109,7 +2175,11 @@
       "pinned": "Pinned",
       "pin": "Pin post",
       "unpin": "Unpin post",
-      "pinError": "Could not update the pin. Please try again."
+      "pinError": "Could not update the pin. Please try again.",
+      "delete": "Delete post",
+      "deleteConfirm": "Delete your post? The photo and comments will be removed too.",
+      "deleteError": "Could not delete the post. Please try again.",
+      "deleted": "Post deleted."
     },
     "badge": {
       "verifiedOfficer": "Verified officer"
@@ -2163,7 +2233,19 @@
     "rainMm": "{{value}} mm",
     "rainChance": "{{value}}% chance of rain",
     "heavyRainHint": "Heavy rain is forecast within the next two days. Delay fertilizer and spraying — decide after seeing the field once the rain passes.",
-    "source": "Source: Open-Meteo forecast · district centre"
+    "source": "Source: Open-Meteo forecast · district centre",
+    "unavailableTitle": "Weather forecast unavailable right now",
+    "unavailableBody": "The forecast service cannot be reached right now. Please try again shortly — no weather figures are guessed.",
+    "retry": "Try again",
+    "windTitle": "Storm wind / cyclone impact",
+    "windGust": "Strongest gust: {{value}} km/h ({{date}})",
+    "windSpeed": "Strongest wind: {{value}} km/h ({{date}})",
+    "windLow": "No strong wind is forecast in the next 7 days.",
+    "windModerate": "Moderately strong wind is possible — keep an eye on light items and young plants.",
+    "windHigh": "Strong storm wind is forecast — secure loose items, watch for crop damage and check Bangladesh Meteorological Department (BMD) updates.",
+    "windSevere": "Very strong storm wind is forecast — stay safe, move loose items and follow Bangladesh Meteorological Department (BMD) warnings.",
+    "windBands": "Bands: below 40 km/h normal · 40–61 moderate · 62–88 strong · 89 or more very strong. This is a general guide from forecast wind speed — not a BMD cyclone warning.",
+    "windUnavailable": "Wind forecast data was not available — no level is guessed."
   },
   "seasonMonths": {
     "kharif1": "Mar–Jun",
@@ -2204,8 +2286,19 @@
       "irrigation": "Irrigation",
       "transport": "Transport",
       "sale": "Crop sale",
-      "other": "Other"
-    }
+      "other": "Other",
+      "land_preparation": "Land preparation",
+      "ploughing": "Ploughing",
+      "land_rent": "Land rent",
+      "straw_sale": "Straw sale"
+    },
+    "crop": "Crop (optional)",
+    "allCrops": "All crops / not specific",
+    "byCrop": "Totals by crop",
+    "incomeByCategory": "Income by category",
+    "cropExpense": "Expense",
+    "cropIncome": "Income",
+    "cropNet": "Profit / loss"
   },
   "credit": {
     "title": "Credit-readiness score",
@@ -2549,13 +2642,13 @@
     "horizonDays": "in {{days}} days",
     "chartFailed": "Chart could not load. The figures below are still available.",
     "chartLoading": "Loading chart…",
-    "anomalyTitle": "Unusual patterns (anomaly check)",
-    "anomalyDesc": "Compares this farm's own satellite greenness (MODIS NDVI) and recent NASA POWER weather with what is typical for this farm and place.",
-    "anomalyInsufficient": "Not enough satellite observations yet ({{n}} of {{min}} needed) — no judgement is made until more real observations arrive.",
-    "anomalyNone": "No unusual greenness observations found in {{n}} satellite observations (typical NDVI {{median}}).",
-    "anomalyBelow": "Greenness well below this farm's typical level — worth checking the crop in person.",
-    "anomalyAbove": "Greenness well above this farm's typical level.",
-    "weatherDeviationTitle": "Recent weather vs usual (NASA POWER)",
+    "anomalyTitle": "Crop condition check",
+    "anomalyDesc": "Satellite greenness and recent weather are compared with what is typical for this farm.",
+    "anomalyInsufficient": "Not enough satellite observations have built up yet ({{n}} of {{min}}). Results will appear here once more arrive.",
+    "anomalyNone": "Nothing unusual was found in {{n}} satellite observations. Crop greenness looks typical.",
+    "anomalyBelow": "Greenness is well below typical — please check the crop in person.",
+    "anomalyAbove": "Greenness is well above typical.",
+    "weatherDeviationTitle": "Recent weather",
     "weatherUnavailable": "Weather comparison is unavailable right now — no figure is guessed.",
     "weatherTempMax": "Daytime temperature (14-day average)",
     "weatherPrecip": "Rainfall (14-day average, mm/day)",
@@ -2581,7 +2674,16 @@
     "levelLow": "Low",
     "levelModerate": "Moderate",
     "levelHigh": "High",
-    "levelUnknown": "Unknown"
+    "levelUnknown": "Unknown",
+    "anomalyLoading": "Checking the crop condition…",
+    "anomalyUnavailable": "The crop condition cannot be checked right now. Please look again later — nothing is guessed.",
+    "anomalyOkTitle": "All looks fine",
+    "anomalyCheckTitle": "Worth a look in person",
+    "anomalyGreenness": "Greenness measure: {{value}} (typical for this farm: {{median}})",
+    "weatherTempSentence": "Recent daytime temperature averaged {{recent}}°C, versus {{baseline}}°C in a typical period.",
+    "weatherRainSentence": "Recent rainfall averaged {{recent}} mm per day, versus {{baseline}} mm in a typical period.",
+    "weatherFlaggedPlain": "This is unusual for this time of year.",
+    "weatherNormalPlain": "This is within the usual range."
   },
   "r3d": {
     "ocr": {
@@ -2605,7 +2707,8 @@
       "extractedWeight": "Weight",
       "extractedManufacturer": "Manufacturer",
       "openFertilizerInfo": "See fertilizer information",
-      "disclaimer": "This is label text read from a photo and may be misread. Check the printing on the sack yourself before buying or using it."
+      "disclaimer": "This is label text read from a photo and may be misread. Check the printing on the sack yourself before buying or using it.",
+      "notConfigured": "Label reading is not configured on this server yet. Please read the printing on the sack yourself."
     },
     "voice": {
       "start": "Ask by voice",
@@ -2768,6 +2871,39 @@
       "moderated": "Listing updated.",
       "failed": "Something went wrong. Please try again.",
       "deleteConfirm": "Delete this listing?"
+    },
+    "filter": {
+      "title": "Search and filter",
+      "districtSearch": "Type a district name",
+      "allDistricts": "All districts",
+      "type": "Type",
+      "allTypes": "All types",
+      "noMatch": "No listings for this district and type."
     }
+  },
+  "officerAssistant": {
+    "title": "Officer AI assistant",
+    "subtitle": "A verified-source assistant for understanding your district risk picture and drafting farmer advisories. Review every draft before sending.",
+    "placeholder": "E.g. Draft a heavy-rain advisory for rice farmers in my district this season",
+    "ask": "Ask",
+    "hint": "Answers use verified sources only; no pesticide doses are given.",
+    "promptDistrictRisk": "Summarise the main weather risks and actions for crops in my district",
+    "promptAdvisoryDraft": "Draft a short advisory message I can send to farmers",
+    "promptFarmerReply": "Help me draft a reply to a farmer question"
+  },
+  "soilTypes": {
+    "loam": "Loam",
+    "clay": "Clay",
+    "sandy": "Sandy",
+    "silt": "Silt",
+    "other": "Other"
+  },
+  "waterSources": {
+    "rainfed": "Rainfed",
+    "canal": "Canal",
+    "tube_well": "Tube well",
+    "pond": "Pond",
+    "river": "River",
+    "other": "Other"
   }
 }
