@@ -48,6 +48,13 @@ export function OfficerInbox() {
       <CardContent className="flex flex-col gap-3">
         {threadsQuery.isPending ? (
           <InlineSkeleton lines={4} />
+        ) : threadsQuery.isError ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{t('errors.network')}</span>
+            <Button variant="outline" size="sm" onClick={() => void threadsQuery.refetch()}>
+              {t('common.retry')}
+            </Button>
+          </div>
         ) : selectedFarmId === null ? (
           threads.length === 0 ? (
             <EmptyState compact icon={Mail} title={t('officerContact.inboxEmpty')} />
@@ -83,6 +90,16 @@ export function OfficerInbox() {
               <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
               {t('officerContact.back')}
             </Button>
+            {messagesQuery.isPending ? (
+              <InlineSkeleton lines={3} />
+            ) : messagesQuery.isError ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span>{t('errors.network')}</span>
+                <Button variant="outline" size="sm" onClick={() => void messagesQuery.refetch()}>
+                  {t('common.retry')}
+                </Button>
+              </div>
+            ) : null}
             <div className="flex flex-col gap-2">
               {messages.map((message) => (
                 <div
@@ -99,7 +116,7 @@ export function OfficerInbox() {
                       ? t('officerContact.you')
                       : t('officerContact.farmer')}
                   </p>
-                  <p className="whitespace-pre-line">{message.body}</p>
+                  <p className="whitespace-pre-line break-words">{message.body}</p>
                 </div>
               ))}
             </div>

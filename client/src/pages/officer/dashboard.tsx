@@ -40,6 +40,7 @@ import {
 import { PageHeader, EmptyState, ErrorState, ActivationState, PageSkeleton } from '@/components/common/States';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { RiskBadge } from '@/components/common/RiskBadge';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { DistrictRiskChartCard } from '@/components/domain/viz/VizCards';
 import { OfficerSegmentsCard } from '@/components/domain/viz/InsightsCards';
 import { OfficerAnalyticsCard, WeatherIndexCard } from '@/components/domain/viz/AnalyticsCards';
@@ -425,14 +426,19 @@ export default function OfficerDashboardPage() {
               <Label htmlFor="officer-district" className="sr-only">
                 {t('officer.filterDistrict')}
               </Label>
-              <Select id="officer-district" value={district} onChange={(event) => setDistrict(event.target.value)}>
-                {!isOfficer ? <option value="">{t('officer.allDistricts')}</option> : null}
-                {districtOptions.map((item) => (
-                  <option key={item.district} value={item.district}>
-                    {districtLabel(item, resolveDistrictLang(i18n.language))}
-                  </option>
-                ))}
-              </Select>
+              <SearchableSelect
+                id="officer-district"
+                value={district}
+                onChange={setDistrict}
+                options={districtOptions.map((item) => ({
+                  value: item.district,
+                  label: districtLabel(item, resolveDistrictLang(i18n.language)),
+                  searchText: `${item.district} ${item.districtBn}`,
+                }))}
+                placeholder={t('common.districtSearchPlaceholder')}
+                emptyOptionLabel={!isOfficer ? t('officer.allDistricts') : undefined}
+                allowClear={!isOfficer}
+              />
             </div>
             <div>
               <Label htmlFor="officer-risk" className="sr-only">
