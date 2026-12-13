@@ -282,7 +282,13 @@ function assessRisk(options: {
   if (rule.cropScope !== 'any' && !cropMatches(farm.crop)) {
     return unknownAssessment({
       riskType,
-      reason: 'এই ফসলের জন্য যাচাইকৃত নিয়ম নেই।',
+      // Plain, specific reason (fix 2026-12-13): heat in particular
+      // looked "missing" behind a generic message. The only verified
+      // heat rule is rice at flowering (33.7°C), so say exactly that.
+      reason:
+        riskType === 'heat'
+          ? 'তাপদাহের যাচাইকৃত নিয়ম শুধু ধানের ফুল আসার ধাপের জন্য (সীমা ৩৩.৭°C)। এই ফসলের জন্য সেই নিয়ম প্রযোজ্য নয়, তাই মাত্রা নির্ধারণ করা হয়নি।'
+          : 'এই ফসলের জন্য যাচাইকৃত নিয়ম নেই।',
       rule,
       ruleVersion: ruleset.version,
       days,
@@ -310,7 +316,10 @@ function assessRisk(options: {
   if (!stageMatches(rule, farm.stage)) {
     return unknownAssessment({
       riskType,
-      reason: 'ফসলের এই ধাপের জন্য যাচাইকৃত নিয়ম নেই।',
+      reason:
+        riskType === 'heat'
+          ? 'তাপদাহের যাচাইকৃত নিয়ম শুধু ধানের ফুল আসার ধাপের জন্য (সীমা ৩৩.৭°C)। ফসল এখন সেই ধাপে নেই, তাই মাত্রা নির্ধারণ করা হয়নি।'
+          : 'ফসলের এই ধাপের জন্য যাচাইকৃত নিয়ম নেই।',
       rule,
       ruleVersion: ruleset.version,
       days,

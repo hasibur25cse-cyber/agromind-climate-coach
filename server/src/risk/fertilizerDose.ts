@@ -114,6 +114,7 @@ export function evaluateFertilizerDose(options: {
     nutrientTargets: target,
     productEquivalents,
     stages: table.stages,
+    warnings: table.warnings ?? [],
     source: FERTILIZER_SOURCES[table.sourceId],
     disclaimer: FERTILIZER_DOSE_DISCLAIMER,
     ruleVersion: FERTILIZER_DOSE_RULE_VERSION,
