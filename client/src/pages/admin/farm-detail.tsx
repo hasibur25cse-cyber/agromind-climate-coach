@@ -16,6 +16,7 @@ import { PageHeader, EmptyState, ErrorState , ListSkeleton } from '@/components/
 import { useAdminFarm } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDate, formatDateTime, formatNumber } from '@/lib/utils';
+import { seasonLabel, soilTypeLabel, waterSourceLabel } from '@/lib/labels';
 
 function riskBadgeVariant(level: string): 'danger' | 'warning' | 'success' | 'outline' {
   if (level === 'high') return 'danger';
@@ -87,11 +88,11 @@ export default function AdminFarmDetailPage() {
               </p>
               <p>
                 <span className="font-semibold">{t('common.soil')}: </span>
-                {farm.soilType ?? '—'}
+                {soilTypeLabel(t, farm.soilType, '—')}
               </p>
               <p>
                 <span className="font-semibold">{t('common.water')}: </span>
-                {farm.waterSource ?? '—'}
+                {waterSourceLabel(t, farm.waterSource, '—')}
               </p>
               <p>
                 <span className="font-semibold">{t('common.crop')}: </span>
@@ -183,7 +184,7 @@ export default function AdminFarmDetailPage() {
                 <ul className="mt-4 space-y-1 text-xs text-muted-foreground">
                   {(farm.cropHistory ?? []).map((entry, index) => (
                     <li key={index}>
-                      {entry.name} · {entry.season} {entry.year} · {formatDate(entry.harvestDate, i18n.language)}
+                      {entry.name} · {seasonLabel(t, entry.season)} {entry.year} · {formatDate(entry.harvestDate, i18n.language)}
                     </li>
                   ))}
                 </ul>

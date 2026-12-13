@@ -78,8 +78,20 @@ function formatUptime(seconds: number): string {
   return `${minutes}m`;
 }
 
-function actionLabel(action: string): string {
-  return action.replace(/_/g, ' ');
+const AUDIT_ACTION_SET = new Set<string>(AUDIT_ACTIONS);
+const AUDIT_ENTITY_SET = new Set([
+  'farm', 'user', 'advice_record', 'community_post', 'knowledge_source',
+  'knowledge_chunk', 'support_report', 'system', 'advisor', 'agent',
+  'assistant', 'rotation_plan', 'scheduler',
+]);
+
+/** Language-pure audit labels — never render the raw stored token. */
+function actionLabel(t: (key: string) => string, action: string): string {
+  return t(`admin.dashboard.auditAction.${AUDIT_ACTION_SET.has(action) ? action : 'other'}`);
+}
+
+function entityLabel(t: (key: string) => string, entity: string): string {
+  return t(`admin.dashboard.auditEntity.${AUDIT_ENTITY_SET.has(entity) ? entity : 'other'}`);
 }
 
 export default function AdminDashboardPage() {
@@ -260,8 +272,7 @@ export default function AdminDashboardPage() {
                   </span>
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-muted-foreground">{t('admin.dashboard.database')}</p>
-                    <p className="mt-0.5 text-sm font-semibold capitalize">{health.database.status}</p>
-                    <p className="text-2xs text-muted-foreground">
+                    <p className="mt-0.5 text-sm font-semibold">
                       {health.database.ready ? t('admin.dashboard.statusOk') : t('admin.dashboard.statusDegraded')}
                     </p>
                   </div>
@@ -435,7 +446,7 @@ export default function AdminDashboardPage() {
                 <option value="">{t('admin.dashboard.allActions')}</option>
                 {AUDIT_ACTIONS.map((action) => (
                   <option key={action} value={action}>
-                    {actionLabel(action)}
+                    {actionLabel(t, action)}
                   </option>
                 ))}
               </Select>
@@ -461,9 +472,9 @@ export default function AdminDashboardPage() {
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                         <Badge variant="outline" className="font-mono text-2xs">
-                          {actionLabel(entry.action)}
+                          {actionLabel(t, entry.action)}
                         </Badge>
-                        <span className="text-muted-foreground">{entry.entity}</span>
+                        <span className="text-muted-foreground">{entityLabel(t, entry.entity)}</span>
                         {entry.entityId ? (
                           <span className="font-mono text-2xs text-muted-foreground">#{entry.entityId.slice(-6)}</span>
                         ) : null}
