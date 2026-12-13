@@ -96,7 +96,18 @@ export interface SoilTest {
   phosphorusPpm?: number;
   potassiumPpm?: number;
   testedAt?: string;
+  /** Lab / source note exactly as the farmer recorded it. */
+  sourceNote?: string;
 }
+
+/** Self-reported sustainable practices ticked on the sustainability card. */
+export type SustainabilityPractice =
+  | 'organic_manure'
+  | 'crop_rotation'
+  | 'reduced_tillage'
+  | 'tree_planting'
+  | 'cover_crops'
+  | 'integrated_pest_management';
 
 export interface Farm {
   id: string;
@@ -114,6 +125,7 @@ export interface Farm {
   cropHistory?: ArchivedCrop[];
   soilType: string | null;
   soilTest?: SoilTest | null;
+  sustainabilityPractices?: SustainabilityPractice[];
   waterSource: string | null;
   notes: string | null;
   assignedOfficer: string | null;
@@ -326,6 +338,20 @@ export interface CommunityComment {
   author: CommunityAuthor;
   authorRole: UserRole;
   text: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Cooperative group (Round 4 Track D) — minimal: name, district, members, shared plan note. */
+export interface CoopGroup {
+  id: string;
+  name: string;
+  district: string;
+  creatorId: string;
+  memberCount: number;
+  isMember: boolean;
+  isCreator: boolean;
+  planNote: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -1553,6 +1579,51 @@ export interface LedgerEntryInput {
   note?: string;
 }
 
+/** One transparent component of an indicative farm-card score. */
+export interface ScoreComponent {
+  key: string;
+  points: number;
+  maxPoints: number;
+  detail: Record<string, number>;
+}
+
+/**
+ * Credit-readiness estimate (GET /farms/:id/credit-readiness) — computed
+ * only from the farmer's own records; not a loan decision.
+ */
+export interface CreditReadiness {
+  farmId: string;
+  score: number;
+  maxScore: number;
+  band: 'building' | 'developing' | 'strong';
+  components: ScoreComponent[];
+  computedAt: string;
+}
+
+/**
+ * Indicative sustainability score (GET /farms/:id/sustainability) from
+ * self-reported practices + MODIS NDVI. `maxScore` is below 100 when NDVI
+ * data is unavailable — missing data is omitted, never scored as zero.
+ * Not a carbon measurement and not carbon credits.
+ */
+export interface SustainabilityScore {
+  farmId: string;
+  score: number;
+  maxScore: number;
+  band: 'starting' | 'growing' | 'strong';
+  components: ScoreComponent[];
+  practices: SustainabilityPractice[];
+  ndvi: {
+    available: boolean;
+    meanNdvi: number | null;
+    trend: number | null;
+    observations: number;
+    sourceName: string;
+    retrievedAt: string;
+  };
+  computedAt: string;
+}
+
 export type FarmCropInput = FarmCropEntry;
 
 export interface OfficerFarmSummary {
@@ -1914,4 +1985,133 @@ export interface RiskTrajectory {
     coldWave: 'low' | 'moderate' | 'high' | 'unknown';
     overall: 'low' | 'moderate' | 'high' | 'unknown';
   }>;
+}
+
+/** Round-4 Track B: officer/admin analytics (GET /api/officer/analytics). */
+export interface OfficerAnalytics {
+  generatedAt: string;
+  cached: boolean;
+  scopeDistrict: string | null;
+  totals: {
+    farms: number;
+    farmers: number;
+    districts: number;
+    crops: number;
+    highRiskFarms: number;
+    farmsWithRiskData: number;
+  };
+  districts: Array<{
+    district: string;
+    farms: number;
+    farmers: number;
+    crops: number;
+    topCrops: Array<{ crop: string; farms: number }>;
+    highRiskFarms: number;
+    farmsWithRiskData: number;
+  }>;
+  program: {
+    adviceGiven: number;
+    adviceEscalated: number;
+    communityPosts: number;
+    officerAdvicePosts: number;
+    communityComments: number;
+    officerReplies: number;
+    farmerMessages: number;
+  };
+  source: string;
+}
+
+/** Round-4 Track B: weather-index illustration (GET /api/officer/weather-index). */
+export interface WeatherIndex {
+  generatedAt: string;
+  cached: boolean;
+  scopeDistrict: string | null;
+  farmCount: number;
+  snapshotCount: number;
+  truncated: boolean;
+  districts: Array<{
+    district: string;
+    farmCount: number;
+    observations: number;
+    periodStart: string | null;
+    periodEnd: string | null;
+    perils: Record<
+      'heat' | 'heavy_rain' | 'drought' | 'cold_wave',
+      { assessed: number; triggers: number; triggerRatePct: number | null }
+    >;
+    indexScore: number | null;
+    avgRainfall7dMm: number | null;
+    maxRainfall7dMm: number | null;
+    avgTmaxC: number | null;
+    maxConsecutiveDryDays: number | null;
+  }>;
+  thresholds: {
+    heavyRainMmPerDay: number;
+    heatC: number;
+    drySpellDays: number;
+    coldWaveC: number;
+  };
+  formula: string;
+  source: string;
+  disclaimer: string;
+}
+
+/* Marketplace (Round 4, track C) — dealer / crop-sale / equipment-rental
+ * listings. All listings and prices are user-entered; nothing is seeded. */
+export type MarketplaceType = 'dealer' | 'sale' | 'equipment';
+export type MarketplaceStatus = 'pending' | 'approved' | 'hidden';
+export type MarketplaceRequestKind = 'order' | 'interest' | 'booking';
+
+export interface MarketplaceProduct {
+  name: string;
+  priceTk?: number;
+  unit?: string;
+}
+
+export interface MarketplaceListing {
+  id: string;
+  type: MarketplaceType;
+  owner: string | { id: string; name: string; role: UserRole; district?: string };
+  title: string;
+  district: string;
+  phone?: string;
+  description?: string;
+  products: MarketplaceProduct[];
+  crop?: string;
+  quantity?: number;
+  quantityUnit?: string;
+  expectedPriceTk?: number;
+  dailyRateTk?: number;
+  media?: { type: 'photo'; dataUrl?: string; url?: string } | null;
+  status: MarketplaceStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MarketplaceListingInput {
+  type: MarketplaceType;
+  title: string;
+  district: string;
+  phone?: string;
+  description?: string;
+  products?: MarketplaceProduct[];
+  crop?: string;
+  quantity?: number;
+  quantityUnit?: string;
+  expectedPriceTk?: number;
+  dailyRateTk?: number;
+  media?: { type: 'photo'; dataUrl: string } | null;
+}
+
+export interface MarketplaceRequest {
+  id: string;
+  listing: string | { id: string; title?: string; type?: MarketplaceType; district?: string };
+  toUser: string | { id: string; name?: string; district?: string };
+  fromUser: string | { id: string; name?: string; district?: string };
+  kind: MarketplaceRequestKind;
+  message: string;
+  contactPhone?: string;
+  status: 'new' | 'done';
+  createdAt: string;
+  updatedAt: string;
 }

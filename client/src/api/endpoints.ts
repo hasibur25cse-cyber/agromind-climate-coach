@@ -50,11 +50,20 @@ import type {
   CropPestRisks,
   DistrictForecast,
   FarmLedger,
+  CreditReadiness,
+  SustainabilityPractice,
+  SustainabilityScore,
   LedgerEntry,
   LedgerEntryInput,
+  MarketplaceListing,
+  MarketplaceListingInput,
+  MarketplaceRequest,
+  MarketplaceStatus,
+  MarketplaceType,
   CommunityComment,
   CommunityFeedScope,
   CommunityPost,
+  CoopGroup,
   CreateCommunityPostInput,
   LccReadingInput,
   LccReadingResult,
@@ -86,6 +95,8 @@ import type {
   FarmAnomalies,
   MarketPriceForecast,
   OfficerSegments,
+  OfficerAnalytics,
+  WeatherIndex,
   RiskTrajectory,
   YieldList,
   PushPublicKey,
@@ -220,10 +231,56 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<LedgerEntry>(`/farms/${farmId}/ledger`, { method: 'POST', body: input }),
     deleteLedgerEntry: (farmId: string, entryId: string) =>
       apiRequest<undefined>(`/farms/${farmId}/ledger/${entryId}`, { method: 'DELETE' }),
+    creditReadiness: (farmId: string) =>
+      apiRequest<CreditReadiness>(`/farms/${farmId}/credit-readiness`),
+    sustainability: (farmId: string) =>
+      apiRequest<SustainabilityScore>(`/farms/${farmId}/sustainability`),
+    updateSustainabilityPractices: (farmId: string, practices: SustainabilityPractice[]) =>
+      apiRequest<{ farmId: string; practices: SustainabilityPractice[] }>(
+        `/farms/${farmId}/sustainability/practices`,
+        { method: 'PUT', body: { practices } },
+      ),
   },
     support: {
     report: (input: SupportReportInput) =>
       apiRequest<SupportReport>('/support/reports', { method: 'POST', body: input }),
+  },
+  marketplace: {
+    listings: (params: { type?: MarketplaceType; district?: string; mine?: boolean; all?: boolean } = {}) => {
+      const qs = new URLSearchParams();
+      if (params.type) qs.set('type', params.type);
+      if (params.district) qs.set('district', params.district);
+      if (params.mine) qs.set('mine', '1');
+      if (params.all) qs.set('all', '1');
+      const suffix = qs.toString();
+      return apiRequest<MarketplaceListing[]>(`/marketplace/listings${suffix ? `?${suffix}` : ''}`);
+    },
+    createListing: (input: MarketplaceListingInput) =>
+      apiRequest<MarketplaceListing>('/marketplace/listings', { method: 'POST', body: input }),
+    updateListing: (id: string, input: Partial<Omit<MarketplaceListingInput, 'type'>>) =>
+      apiRequest<MarketplaceListing>(`/marketplace/listings/${id}`, {
+        method: 'PATCH',
+        body: input,
+      }),
+    deleteListing: (id: string) =>
+      apiRequest<undefined>(`/marketplace/listings/${id}`, { method: 'DELETE' }),
+    moderateListing: (id: string, status: Extract<MarketplaceStatus, 'approved' | 'hidden'>) =>
+      apiRequest<MarketplaceListing>(`/marketplace/listings/${id}/moderation`, {
+        method: 'PATCH',
+        body: { status },
+      }),
+    createRequest: (listingId: string, input: { message: string; contactPhone?: string }) =>
+      apiRequest<MarketplaceRequest>(`/marketplace/listings/${listingId}/requests`, {
+        method: 'POST',
+        body: input,
+      }),
+    requests: (box: 'inbox' | 'sent') =>
+      apiRequest<MarketplaceRequest[]>(`/marketplace/requests?box=${box}`),
+    updateRequest: (id: string, status: 'new' | 'done') =>
+      apiRequest<MarketplaceRequest>(`/marketplace/requests/${id}`, {
+        method: 'PATCH',
+        body: { status },
+      }),
   },
   community: {
     posts: (scope: CommunityFeedScope, q = '') => {
@@ -247,6 +304,18 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       }),
     togglePin: (postId: string) =>
       apiRequest<CommunityPost>(`/community/posts/${postId}/pin`, { method: 'PATCH' }),
+    groups: () => apiRequest<CoopGroup[]>('/community/groups'),
+    createGroup: (input: { name: string; district?: string }) =>
+      apiRequest<CoopGroup>('/community/groups', { method: 'POST', body: input }),
+    joinGroup: (groupId: string) =>
+      apiRequest<CoopGroup>(`/community/groups/${groupId}/join`, { method: 'POST' }),
+    leaveGroup: (groupId: string) =>
+      apiRequest<CoopGroup>(`/community/groups/${groupId}/leave`, { method: 'POST' }),
+    updateGroupPlan: (groupId: string, planNote: string) =>
+      apiRequest<CoopGroup>(`/community/groups/${groupId}/plan`, {
+        method: 'PATCH',
+        body: { planNote },
+      }),
   },
   advisor: {
     ask: (input: AdvisorAskInput) =>
@@ -273,6 +342,8 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
   officer: {
     messageThreads: () => apiRequest<OfficerMessageThread[]>('/officer/message-threads'),
     segments: () => apiRequest<OfficerSegments>('/officer/segments'),
+    analytics: () => apiRequest<OfficerAnalytics>('/officer/analytics'),
+    weatherIndex: () => apiRequest<WeatherIndex>('/officer/weather-index'),
     farmers: (params: { page?: number; limit?: number; district?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.page) search.set('page', String(params.page));

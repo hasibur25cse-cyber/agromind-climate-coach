@@ -33,6 +33,7 @@ import type {
   CommunityComment,
   CommunityFeedScope,
   CommunityPost,
+  CoopGroup,
   CreateCommunityPostInput,
   OfficerContact,
   OfficerMessage,
@@ -46,6 +47,9 @@ import type {
   CropCareLogInput,
   CropMarketInfo,
   FarmLedger,
+  CreditReadiness,
+  SustainabilityPractice,
+  SustainabilityScore,
   LedgerEntryInput,
   CropPestRisks,
   FertilizerCompatibilityInput,
@@ -103,6 +107,8 @@ export const queryKeys = {
   farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
   careLog: (farmId: string, cropId: string) => ['care-log', farmId, cropId] as const,
   ledger: (farmId: string) => ['ledger', farmId] as const,
+  creditReadiness: (farmId: string) => ['credit-readiness', farmId] as const,
+  sustainability: (farmId: string) => ['sustainability', farmId] as const,
   officerFarmSummary: (farmId: string) => ['officer', 'farm-summary', farmId] as const,
   knowledge: ['admin', 'knowledge'] as const,
   users: (page = 1, role?: string) => ['admin', 'users', page, role ?? 'all'] as const,
@@ -844,6 +850,8 @@ export function useAddLedgerEntry(farmId: string) {
     mutationFn: (input: LedgerEntryInput) => api.farms.addLedgerEntry(farmId, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.ledger(farmId) });
+      // The credit-readiness estimate is computed from ledger records.
+      queryClient.invalidateQueries({ queryKey: queryKeys.creditReadiness(farmId) });
     },
   });
 }
@@ -854,6 +862,39 @@ export function useDeleteLedgerEntry(farmId: string) {
     mutationFn: (entryId: string) => api.farms.deleteLedgerEntry(farmId, entryId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.ledger(farmId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.creditReadiness(farmId) });
+    },
+  });
+}
+
+/** Credit-readiness estimate; fetched only once the card is expanded. */
+export function useCreditReadiness(farmId: string | undefined, enabled = true) {
+  return useQuery<CreditReadiness>({
+    queryKey: queryKeys.creditReadiness(farmId ?? ''),
+    queryFn: () => api.farms.creditReadiness(farmId!),
+    enabled: Boolean(farmId && enabled),
+    ...queryDefaults,
+  });
+}
+
+/** Indicative sustainability score; fetched only once the card is expanded. */
+export function useSustainability(farmId: string | undefined, enabled = true) {
+  return useQuery<SustainabilityScore>({
+    queryKey: queryKeys.sustainability(farmId ?? ''),
+    queryFn: () => api.farms.sustainability(farmId!),
+    enabled: Boolean(farmId && enabled),
+    ...queryDefaults,
+  });
+}
+
+export function useUpdateSustainabilityPractices(farmId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (practices: SustainabilityPractice[]) =>
+      api.farms.updateSustainabilityPractices(farmId, practices),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.sustainability(farmId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.farm(farmId) });
     },
   });
 }
@@ -912,6 +953,46 @@ export function useSetIncentiveStatus() {
       api.community.setIncentiveStatus(postId, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
+    },
+  });
+}
+
+export function useCoopGroups() {
+  return useQuery<CoopGroup[]>({
+    queryKey: ['community', 'groups'],
+    queryFn: () => api.community.groups(),
+    ...queryDefaults,
+  });
+}
+
+export function useCreateCoopGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { name: string; district?: string }) => api.community.createGroup(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
+    },
+  });
+}
+
+export function useJoinLeaveCoopGroup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ groupId, join }: { groupId: string; join: boolean }) =>
+      join ? api.community.joinGroup(groupId) : api.community.leaveGroup(groupId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
+    },
+  });
+}
+
+export function useUpdateCoopGroupPlan() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ groupId, planNote }: { groupId: string; planNote: string }) =>
+      api.community.updateGroupPlan(groupId, planNote),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
     },
   });
 }
