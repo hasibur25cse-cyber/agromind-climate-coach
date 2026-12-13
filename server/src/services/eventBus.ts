@@ -22,8 +22,10 @@ import { randomUUID } from 'node:crypto';
 
 export type LiveEventType =
   | 'community.post.created'
+  | 'community.group.updated'
   | 'officer_advice.created'
-  | 'risk.alert';
+  | 'risk.alert'
+  | 'marketplace.request.created';
 
 export interface LiveEvent {
   id: string;

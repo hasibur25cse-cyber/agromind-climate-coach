@@ -107,6 +107,7 @@ export const PLANNED_MCP_TOOLS = [
   'weather_forecast',
   'pest_risks',
   'yield_estimate',
+  'marketplace_listings',
 ] as const;
 
 const AGENT_DEFINITIONS: Array<{
