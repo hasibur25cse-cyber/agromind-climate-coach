@@ -13,6 +13,8 @@ import { Label, FieldError, FieldHint, RequiredMark } from '@/components/ui/labe
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
 import { useAuth } from '@/providers/AuthProvider';
+import { useDistricts } from '@/api/hooks';
+import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -34,7 +36,9 @@ const registerFormSchema = z.object({
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
 export default function RegisterPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const districtsQuery = useDistricts();
+  const districtOptions = sortDistrictsByName(districtsQuery.data?.districts ?? [], resolveDistrictLang(i18n.language));
   const { register: registerUser, user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -65,7 +69,18 @@ export default function RegisterPage() {
           district: z.string().trim().max(60, t('validation.maxLength', { max: 60 })),
           consent: z.boolean().refine((value) => value === true, t('auth.consentRequired')),
         })
-        .strict(),
+        .strict()
+        .superRefine((values, ctx) => {
+          // An officer without a district has no area and farmers can
+          // never reach them (fixes #21/#24).
+          if (values.role === 'officer' && !values.district.trim()) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ['district'],
+              message: t('auth.districtRequiredOfficer'),
+            });
+          }
+        }),
     [t],
   );
 
@@ -263,9 +278,29 @@ export default function RegisterPage() {
           </div>
           <div>
             <Label htmlFor="district">
-              {t('auth.districtLabel')} <span className="font-normal text-muted-foreground">({t('common.optional')})</span>
+              {t('auth.districtLabel')}{' '}
+              {role === 'officer' ? (
+                <RequiredMark />
+              ) : (
+                <span className="font-normal text-muted-foreground">({t('common.optional')})</span>
+              )}
             </Label>
-            <Input id="district" className="mt-1.5" placeholder={t('auth.districtPlaceholder')} {...form.register('district')} />
+            <Select
+              id="district"
+              className="mt-1.5"
+              aria-invalid={Boolean(form.formState.errors.district)}
+              {...form.register('district')}
+            >
+              <option value="">{t('auth.districtPlaceholder')}</option>
+              {districtOptions.map((item) => (
+                <option key={item.district} value={item.district}>
+                  {districtLabel(item, resolveDistrictLang(i18n.language))}
+                </option>
+              ))}
+            </Select>
+            {form.formState.errors.district ? (
+              <FieldError>{form.formState.errors.district.message}</FieldError>
+            ) : null}
           </div>
         </div>
 
