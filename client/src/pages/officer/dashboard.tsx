@@ -11,6 +11,8 @@ import {
   X,
   AlertTriangle,
   ClipboardList,
+  Mail,
+  MessageSquareText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -19,6 +21,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { OfficerInbox } from './OfficerInbox';
+import { OfficerAssistantCard } from './OfficerAssistantCard';
 import {
   Table,
   TableBody,
@@ -41,7 +44,7 @@ import { DistrictRiskChartCard } from '@/components/domain/viz/VizCards';
 import { OfficerSegmentsCard } from '@/components/domain/viz/InsightsCards';
 import { OfficerAnalyticsCard, WeatherIndexCard } from '@/components/domain/viz/AnalyticsCards';
 import MapView, { type MapMarker } from '@/components/domain/MapView';
-import { useAreaRisk, useFarms, useFarmRisks } from '@/api/hooks';
+import { useAreaRisk, useFarms, useFarmRisks, useOfficerAnalytics, useOfficerThreads } from '@/api/hooks';
 import { useDistricts } from '@/api/hooks';
 import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 import { useOfficerFarmSummary } from '@/api/hooks';
@@ -67,6 +70,10 @@ export default function OfficerDashboardPage() {
   const areaRiskQuery = useAreaRisk(district || undefined);
   const farmRisksQuery = useFarmRisks(district || undefined);
   const summaryQuery = useOfficerFarmSummary(selectedFarm?.id, Boolean(selectedFarm));
+  const threadsQuery = useOfficerThreads();
+  const analyticsQuery = useOfficerAnalytics();
+  const scrollToId = (id: string) =>
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const summary = summaryQuery.data ?? null;
   const drawerFarm = summary?.farm ?? selectedFarm;
   const drawerCrops = drawerFarm ? displayCrops(drawerFarm) : [];
@@ -196,47 +203,85 @@ export default function OfficerDashboardPage() {
         </Alert>
       ) : null}
 
-      <OfficerInbox />
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div id="officer-inbox" className="scroll-mt-20">
+        <OfficerInbox />
+      </div>
+      <div className="mb-5">
+        <OfficerAssistantCard />
+      </div>
+      {/* Stat cards: always numeric (0 included, never blank) and clickable
+          to the matching section below (fixes #20/#23). */}
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[
           {
             label: t('officer.farmCount'),
-            value: farmsQuery.data ? formatNumber(farmsQuery.data.pagination.total, i18n.language) : '—',
+            value: farmsQuery.data?.pagination.total ?? analyticsQuery.data?.totals.farms ?? 0,
             icon: Sprout,
             tone: 'bg-primary-soft text-primary',
+            onClick: () => scrollToId('officer-farmers'),
           },
           {
             label: t('officer.farmerCount'),
-            value: farmsQuery.data ? formatNumber(farmerCount, i18n.language) : '—',
+            value: analyticsQuery.data?.totals.farmers ?? farmerCount,
             icon: Users,
             tone: 'bg-tab-rotation-soft text-tab-rotation',
+            onClick: () => scrollToId('officer-farmers'),
           },
           {
             label: t('common.crop'),
-            value: farms.length ? formatNumber(cropCount, i18n.language) : '—',
+            value: analyticsQuery.data?.totals.crops ?? cropCount,
             icon: ClipboardList,
             tone: 'bg-tab-fertilizer-soft text-tab-fertilizer',
+            onClick: () => scrollToId('officer-farmers'),
           },
           {
             label: t('officer.atRiskHigh'),
-            value: riskCounts ? formatNumber(riskCounts.high, i18n.language) : '—',
+            value: riskCounts?.high ?? analyticsQuery.data?.totals.highRiskFarms ?? 0,
             icon: AlertTriangle,
             tone: 'bg-destructive-soft text-destructive',
+            onClick: () => {
+              setRiskFilter('high');
+              scrollToId('officer-farmers');
+            },
+          },
+          {
+            label: t('officer.messageCount'),
+            value:
+              analyticsQuery.data?.program.farmerMessages ??
+              (threadsQuery.data ?? []).reduce((sum, thread) => sum + thread.messageCount, 0),
+            icon: Mail,
+            tone: 'bg-tab-impact-soft text-tab-impact',
+            onClick: () => scrollToId('officer-inbox'),
+          },
+          {
+            label: t('officer.adviceCount'),
+            value: analyticsQuery.data?.program.adviceGiven ?? 0,
+            icon: MessageSquareText,
+            tone: 'bg-tab-advice-soft text-tab-advice',
+            onClick: () => scrollToId('officer-analytics'),
           },
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <Card key={item.label} className="premium-card-hover">
-              <CardContent className="flex items-center justify-between gap-3 p-4">
-                <div>
-                  <p className="text-2xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">{item.label}</p>
-                  <p className="metric-value mt-1.5 text-2xl">{item.value}</p>
-                </div>
-                <span className={`icon-tile h-10 w-10 ring-1 ring-black/5 dark:ring-white/10 ${item.tone}`}>
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-              </CardContent>
-            </Card>
+            <button
+              key={item.label}
+              type="button"
+              onClick={item.onClick}
+              className="text-start"
+              aria-label={`${item.label}: ${formatNumber(item.value, i18n.language)}`}
+            >
+              <Card className="premium-card-hover h-full">
+                <CardContent className="flex items-center justify-between gap-3 p-4">
+                  <div>
+                    <p className="text-2xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">{item.label}</p>
+                    <p className="metric-value mt-1.5 text-2xl">{formatNumber(item.value, i18n.language)}</p>
+                  </div>
+                  <span className={`icon-tile h-10 w-10 ring-1 ring-black/5 dark:ring-white/10 ${item.tone}`}>
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                </CardContent>
+              </Card>
+            </button>
           );
         })}
       </div>
@@ -350,11 +395,13 @@ export default function OfficerDashboardPage() {
 
       <OfficerSegmentsCard />
 
-      <OfficerAnalyticsCard />
+      <div id="officer-analytics" className="scroll-mt-20">
+        <OfficerAnalyticsCard />
+      </div>
 
       <WeatherIndexCard />
 
-      <Card className="mt-5">
+      <Card className="mt-5 scroll-mt-20" id="officer-farmers">
         <CardHeader>
           <CardTitle className="text-base">{t('officer.farmersTitle')}</CardTitle>
           <CardDescription>{t('officer.farmersSubtitle')}</CardDescription>
