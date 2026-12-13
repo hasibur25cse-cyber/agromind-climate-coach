@@ -99,7 +99,7 @@ describe('DiagnoseCard', () => {
     expect(screen.queryByText('সম্ভাব্য কারণ')).toBeNull();
   });
 
-  it('rejects an oversize photo before any API call', async () => {
+  it('rejects an oversize photo that cannot be downscaled, before any API call', async () => {
     const { container } = renderCard();
     const input = container.querySelector('input[type="file"]') as HTMLInputElement;
     const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'big.jpg', {
@@ -107,7 +107,9 @@ describe('DiagnoseCard', () => {
     });
     fireEvent.change(input, { target: { files: [big] } });
 
-    expect(await screen.findByText('ছবিটি ২ MB-এর বেশি। ছোট ছবি দিন।')).toBeTruthy();
+    expect(
+      await screen.findByText('ছবিটি ২ MB-এর বেশি। ছোট ছবি দিন।', {}, { timeout: 5000 }),
+    ).toBeTruthy();
     expect(mockDiagnose).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(

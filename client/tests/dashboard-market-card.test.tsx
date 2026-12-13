@@ -38,6 +38,32 @@ function pricedCrop(
       source: 'DAM',
       sourceUrl: 'https://dam.gov.bd',
     },
+    retailPrice: {
+      item: `${nameEn} (board item)`,
+      itemBn: `${nameBn} (বোর্ড আইটেম)`,
+      low,
+      high,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      priceDate,
+      source: 'DAM',
+      sourceUrl: 'https://dam.gov.bd',
+    },
+    wholesalePrice: {
+      item: `${nameEn} (board item)`,
+      itemBn: `${nameBn} (বোর্ড আইটেম)`,
+      low: low - 10,
+      high: high - 10,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'wholesale',
+      priceDate,
+      source: 'DAM',
+      sourceUrl: 'https://dam.gov.bd',
+    },
     priceFormNote: null,
     demandNow: { level: 'high', note: { en: 'Strong.', bn: 'বেশি।' } },
     hasEstimate: true,
@@ -46,7 +72,7 @@ function pricedCrop(
 
 const CROPS: MarketCropSummary[] = [
   // Unpriced crop first — must never appear on the card.
-  { ...pricedCrop('tomato', 'Tomato', 'টমেটো', 0, 0), latestPrice: null },
+  { ...pricedCrop('tomato', 'Tomato', 'টমেটো', 0, 0), latestPrice: null, retailPrice: null, wholesalePrice: null },
   // Priced but not a headline crop — capped out by the 5 headline rows.
   pricedCrop('mungbean', 'Mungbean', 'মুগ ডাল', 130, 140),
   pricedCrop('rice', 'Rice', 'চাল', 62, 68),
@@ -83,6 +109,10 @@ describe('DashboardMarketCard (আজকের বাজার)', () => {
     // Headline crops render with price range and the date the price came from.
     expect(screen.getByText('Rice')).toBeInTheDocument();
     expect(screen.getByText(/৳62–68/)).toBeInTheDocument();
+    // Wholesale shown alongside retail, both labelled (Issue 17).
+    expect(screen.getAllByText('Retail').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Wholesale').length).toBeGreaterThan(0);
+    expect(screen.getByText(/৳52–58/)).toBeInTheDocument();
     expect(screen.getAllByText(/25 November 2026/).length).toBeGreaterThan(0);
     expect(screen.getByText('Onion')).toBeInTheDocument();
     expect(screen.getByText(/6 December 2026/)).toBeInTheDocument();
@@ -129,7 +159,7 @@ describe('DashboardMarketCard (আজকের বাজার)', () => {
       data: {
         source: 'DAM/TCB snapshot',
         retrievedAt: '2026-12-10',
-        crops: [{ ...pricedCrop('tomato', 'Tomato', 'টমেটো', 0, 0), latestPrice: null }],
+        crops: [{ ...pricedCrop('tomato', 'Tomato', 'টমেটো', 0, 0), latestPrice: null, retailPrice: null, wholesalePrice: null }],
       },
       isPending: false,
       error: null,

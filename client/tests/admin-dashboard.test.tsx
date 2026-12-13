@@ -136,7 +136,7 @@ describe('Admin dashboard', () => {
     expect(screen.getByText(/Farmer 10/)).toBeInTheDocument();
     expect(screen.getByText(/Extension officer 2/)).toBeInTheDocument();
     expect(screen.getAllByText('Degraded').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('officer approve').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Officer approved').length).toBeGreaterThan(0);
     expect(screen.getByText(/Actor: Admin · Administrator/)).toBeInTheDocument();
     expect(screen.getByText(/Page 1 \/ 1/)).toBeInTheDocument();
     expect(screen.getByText('Not configured · none')).toBeInTheDocument();

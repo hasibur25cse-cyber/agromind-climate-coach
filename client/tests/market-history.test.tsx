@@ -25,6 +25,32 @@ const fixtures = vi.hoisted(() => {
       source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
       sourceUrl: 'http://dam.gov.bd',
     },
+    retailPrice: {
+      item: 'Rice, medium (Paijam / BRRI dhan 28-29)',
+      itemBn: 'চাল (পাজাম, ব্রি ধান ২৮/২৯ - মাঝারি)',
+      low: 55,
+      high: 60,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      priceDate: '2026-11-25',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'http://dam.gov.bd',
+    },
+    wholesalePrice: {
+      item: 'Rice, medium (Paijam / BRRI dhan 28-29)',
+      itemBn: 'চাল (পাজাম, ব্রি ধান ২৮/২৯ - মাঝারি)',
+      low: 48,
+      high: 54,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'wholesale',
+      priceDate: '2026-11-25',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'http://dam.gov.bd',
+    },
     priceFormNote: null,
     demandNow: { level: 'moderate', note: { en: 'Steady demand.', bn: 'চাহিদা স্থির।' } },
     hasEstimate: false,
@@ -37,6 +63,8 @@ const fixtures = vi.hoisted(() => {
     imageSlug: null,
     catalogKey: 'rice',
     latestPrice: null,
+    retailPrice: null,
+    wholesalePrice: null,
     priceFormNote: { en: 'No board price for paddy grain.', bn: 'ধানের বোর্ড-দাম নেই।' },
     demandNow: { level: 'moderate', note: { en: 'Steady demand.', bn: 'চাহিদা স্থির।' } },
     hasEstimate: false,
@@ -51,6 +79,8 @@ const fixtures = vi.hoisted(() => {
       catalogKey: summary.catalogKey,
       priceFormNote: summary.priceFormNote,
       latestPrice: summary.latestPrice,
+      retailPrice: summary.retailPrice,
+      wholesalePrice: summary.wholesalePrice,
       priceHistory: [],
       priceEntries: [],
       relatedEntries: [],
@@ -136,6 +166,21 @@ describe('Market price history (improvement track B)', () => {
     expect(await screen.findByText('Price history')).toBeTruthy();
     expect(screen.getByText(/Only one published point so far/)).toBeTruthy();
     expect(screen.getByText(/Each point is a published DAM\/TCB board price/)).toBeTruthy();
+  });
+
+  it('shows retail and wholesale labelled on the card; missing = price unavailable (Issue 17)', async () => {
+    const user = userEvent.setup();
+    render(<MarketPage />);
+    // Rice card: both levels labelled with their DAM board ranges.
+    expect(screen.getAllByText('Retail').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Wholesale').length).toBeGreaterThan(0);
+    expect(screen.getByText(/৳55–60/)).toBeTruthy();
+    expect(screen.getByText(/৳48–54/)).toBeTruthy();
+    // Paddy has no board price: honest unavailable, never a number.
+    expect(screen.getAllByText('Price not available').length).toBeGreaterThanOrEqual(2);
+    await user.click(screen.getByRole('button', { name: /^Paddy/ }));
+    expect(await screen.findByRole('button', { name: /All crops/ })).toBeTruthy();
+    expect(screen.getAllByText('Price not available').length).toBeGreaterThanOrEqual(2);
   });
 
   it('hides the history card for a crop with no published board price', async () => {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DashboardForecastCard } from '@/pages/app/DashboardForecastCard';
 import { changeAppLanguage } from '@/i18n';
@@ -115,6 +115,7 @@ describe('DashboardForecastCard (আগামী ৭ দিনের আবহ�
           temperature_2m_max: FORECAST.days.map((day) => day.tempMax),
           temperature_2m_min: FORECAST.days.map((day) => day.tempMin),
           wind_speed_10m_max: FORECAST.days.map((day) => day.windMax),
+          wind_gusts_10m_max: FORECAST.days.map((day) => (day.windMax ?? 0) + 20),
         },
       }),
     }));
@@ -133,7 +134,7 @@ describe('DashboardForecastCard (আগামী ৭ দিনের আবহ�
     expect(url).toContain('longitude=90.41');
   });
 
-  it('hides silently when server and browser fallback both fail', async () => {
+  it('shows an honest unavailable state with retry when server and browser fallback both fail', async () => {
     mockState.forecast = { data: undefined, isPending: false, error: new Error('502') };
     vi.stubGlobal(
       'fetch',
@@ -141,9 +142,12 @@ describe('DashboardForecastCard (আগামী ৭ দিনের আবহ�
         throw new Error('network down');
       }),
     );
-    const { container } = render(<DashboardForecastCard initialDistrict="Dhaka" />);
-    await waitFor(() => expect(container.firstChild).toBeNull());
-    expect(screen.queryByText('Weather for the next 7 days')).toBeNull();
+    render(<DashboardForecastCard initialDistrict="Dhaka" />);
+    // Fix 2026-12-13: no silent hide — honest unavailable + retry, and
+    // the wind card renders its own unavailable state.
+    expect(await screen.findByText('Weather forecast unavailable right now')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByText('Storm wind / cyclone impact')).toBeInTheDocument();
   });
 
   afterEach(() => {

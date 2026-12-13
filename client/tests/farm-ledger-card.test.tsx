@@ -182,4 +182,46 @@ describe('FarmLedgerCard', () => {
 
     expect(screen.getByText(/No entries recorded yet/)).toBeInTheDocument();
   });
+
+  it('offers every cost/income category and per-crop totals (issue 7)', async () => {
+    const user = userEvent.setup();
+    mockState.current = queryState({
+      ...ledgerData,
+      summary: {
+        ...ledgerData.summary,
+        byCrop: [
+          { cropKey: 'Boro', totalExpense: 6500, totalIncome: 45000, net: 38500, entryCount: 2 },
+        ],
+      },
+    });
+    render(<FarmLedgerCard farmId="farm-1" canWrite crops={['Boro', 'Potato']} />);
+    await user.click(screen.getByRole('button', { name: /Expense–income ledger/ }));
+
+    for (const label of [
+      'Land preparation',
+      'Ploughing',
+      'Seed',
+      'Fertilizer',
+      'Pesticide',
+      'Irrigation',
+      'Labour',
+      'Transport',
+      'Land rent',
+      'Other',
+    ]) {
+      expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
+    }
+    expect(screen.getByText('Totals by crop')).toBeInTheDocument();
+    expect(screen.getAllByText(/Boro/).length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole('button', { name: 'Income' }));
+    for (const label of ['Crop sale', 'Straw sale', 'Other']) {
+      expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
+    }
+
+    await user.selectOptions(screen.getByLabelText('Crop (optional)'), 'Potato');
+    await user.type(screen.getByLabelText('Amount (Tk)'), '900');
+    await user.click(screen.getByRole('button', { name: 'Add entry' }));
+    expect(mockState.added[0]).toMatchObject({ cropKey: 'Potato', amountTk: 900 });
+  });
 });
