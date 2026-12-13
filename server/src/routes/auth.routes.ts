@@ -28,6 +28,7 @@ async function writeAuditLog(entry: {
   action: string;
   entity: string;
   entityId: string;
+  meta?: Record<string, unknown>;
 }): Promise<void> {
   try {
     await AuditLog.create(entry);
@@ -63,6 +64,12 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().email('Valid email is required').toLowerCase(),
   password: z.string().min(1, 'Password is required'),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  // Same rule as registration (registerSchema.password): minimum 8 characters.
+  newPassword: z.string().min(8, 'Password must be at least 8 characters'),
 });
 
 // The super-admin account is configured by email on the server
@@ -225,6 +232,87 @@ router.post(
           token,
         },
         message: 'Login successful',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// POST /api/auth/change-password
+// Authenticated self-service password change. Also the forced-change path
+// after an admin reset: login/me carry `mustChangePassword: true` (via
+// User.toJSON) and a successful change here clears the flag.
+//
+// Honest JWT limitation: tokens are stateless, so changing (or an admin
+// resetting) a password does NOT revoke already-issued tokens — an old
+// token stays valid until its 7-day expiry. Closing that gap needs a
+// token-version field checked in `authenticate`; that is a separate step
+// and is deliberately not claimed here.
+router.post(
+  '/change-password',
+  authenticate,
+  validate({ body: changePasswordSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { currentPassword, newPassword } = req.body as z.infer<
+        typeof changePasswordSchema
+      >;
+
+      // req.user has no passwordHash (select: false); reload with it.
+      const user = await User.findById(req.user!.id).select('+passwordHash');
+      if (!user) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      const isMatch = await user.comparePassword(currentPassword);
+      if (!isMatch) {
+        // 400, not 401: the session is valid, only the supplied current
+        // password is wrong — a 401 would make clients treat this as an
+        // expired session and log the user out mid-change.
+        throw new AppError(
+          'Current password is incorrect',
+          400,
+          'WRONG_CURRENT_PASSWORD',
+        );
+      }
+
+      if (newPassword === currentPassword) {
+        // Especially after an admin reset: keeping the temporary password
+        // (which the admin has seen) must not clear mustChangePassword.
+        throw new AppError(
+          'New password must be different from the current password',
+          400,
+          'SAME_PASSWORD',
+        );
+      }
+
+      const passwordHash = await bcrypt.hash(newPassword, 12);
+      // Targeted $set, NOT user.save(): save() re-validates the whole
+      // document and legacy account shapes would fail the change.
+      const updated = await User.findByIdAndUpdate(
+        user.id,
+        { $set: { passwordHash, mustChangePassword: false } },
+        { new: true },
+      );
+      if (!updated) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      await writeAuditLog({
+        actor: updated.id,
+        action: 'password_change',
+        entity: 'user',
+        entityId: updated.id,
+        meta: { forcedChange: user.mustChangePassword === true },
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          user: updated.toJSON(),
+        },
+        message: 'Password changed successfully',
       });
     } catch (error) {
       next(error);

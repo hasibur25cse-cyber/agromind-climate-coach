@@ -1,4 +1,6 @@
 ﻿import { Router, Request, Response, NextFunction } from 'express';
+import { randomInt } from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
@@ -407,7 +409,7 @@ router.get(
 
       const [users, total] = await Promise.all([
         User.find(filter)
-          .select('name email role language phone district consent officerApproved createdAt')
+          .select('name email role language phone district consent officerApproved mustChangePassword createdAt')
           // Officer queue: pending approvals first ACROSS pages (issue 27 —
           // newest-first buried older pending officers behind approved ones
           // once there was more than one page). Legacy docs without the
@@ -948,7 +950,7 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const user = await User.findById(req.params.id)
-        .select('name email role language phone district consent officerApproved createdAt')
+        .select('name email role language phone district consent officerApproved mustChangePassword createdAt')
         .lean();
       if (!user) {
         throw new AppError('User not found', 404, 'NOT_FOUND');
@@ -1104,6 +1106,95 @@ router.patch(
         success: true,
         data: { user: updated.toJSON() },
         message: 'User role updated',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+/**
+ * Server-generated temporary password for an admin reset. Crypto-random
+ * (node:crypto randomInt), 12 characters from an unambiguous alphabet
+ * (no 0/O, 1/l/I — an admin may read it aloud to a farmer over the phone),
+ * grouped XXXX-XXXX-XXXX for readability. ~70 bits of entropy; it only has
+ * to survive until the forced change on first login.
+ */
+function generateTemporaryPassword(): string {
+  const alphabet =
+    'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const chars = Array.from(
+    { length: 12 },
+    () => alphabet[randomInt(alphabet.length)],
+  );
+  return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8, 12)]
+    .map((group) => group.join(''))
+    .join('-');
+}
+
+// PATCH /api/admin/users/:id/reset-password
+// Admin-assisted reset (password-reset plan, step 1): there is no email
+// reset flow, so an admin generates a temporary password here and passes it
+// to the user. The plain password exists ONLY in this response — it is
+// never stored, logged, or written to the audit log; the database keeps
+// just the bcrypt hash plus mustChangePassword: true, and login/me surface
+// that flag so the client forces a change (POST /api/auth/change-password).
+//
+// Resetting your OWN account is allowed (an admin can lock themselves out
+// too) but flagged as `selfReset` in the response and audit meta.
+// Last-admin safeguard is not relevant: a reset changes no role.
+//
+// Honest JWT limitation: tokens are stateless, so this reset does NOT
+// revoke already-issued tokens — an old token stays valid until its 7-day
+// expiry. Closing that gap needs a token-version field checked in
+// `authenticate`; that is a separate step and is deliberately not claimed.
+router.patch(
+  '/users/:id/reset-password',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const user = await User.findById(req.params.id);
+      if (!user) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      const temporaryPassword = generateTemporaryPassword();
+      const passwordHash = await bcrypt.hash(temporaryPassword, 12);
+      // Targeted $set, NOT user.save(): save() re-validates the whole
+      // document and legacy account shapes would fail the reset.
+      const updated = await User.findByIdAndUpdate(
+        user.id,
+        { $set: { passwordHash, mustChangePassword: true } },
+        { new: true },
+      );
+      if (!updated) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      const selfReset = updated.id === req.user!.id;
+      await writeAuditLog({
+        actor: req.user!.id,
+        action: 'password_reset_by_admin',
+        entity: 'user',
+        entityId: updated.id,
+        // Never the temporary password itself — who reset whom, only.
+        meta: { email: updated.email, role: updated.role, selfReset },
+      });
+
+      // The one-time plain password must not sit in any cache.
+      res.setHeader('Cache-Control', 'no-store');
+      res.status(200).json({
+        success: true,
+        data: {
+          user: updated.toJSON(),
+          temporaryPassword,
+          mustChangePassword: true,
+          selfReset,
+        },
+        message:
+          'Temporary password generated. It is shown only once — share it with the user now; they must set a new password after logging in.',
       });
     } catch (error) {
       next(error);
