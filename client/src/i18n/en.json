@@ -124,7 +124,8 @@
     "home": "Home",
     "menu": "Main menu",
     "accountMenu": "Account menu",
-    "mobileNav": "Mobile navigation"
+    "mobileNav": "Mobile navigation",
+    "marketplace": "Marketplace"
   },
   "landing": {
     "nav": {
@@ -514,7 +515,9 @@
       "nitrogen": "Nitrogen (ppm)",
       "phosphorus": "Phosphorus (ppm)",
       "potassium": "Potassium (ppm)",
-      "testedAt": "Test date"
+      "testedAt": "Test date",
+      "sourceNote": "Lab/source (optional)",
+      "sourceNotePlaceholder": "e.g. Upazila soil testing lab"
     },
     "soilTestSourceHint": "These values are stored as reported. The app does not convert them into a fertilizer dose.",
     "waterLabel": "Water source (optional)",
@@ -873,6 +876,12 @@
       "dataNotes": "Data notes",
       "loadError": "Market data could not be loaded. Please try again.",
       "detailLoadError": "This crop's market details could not be loaded."
+    },
+    "exportChecklist": {
+      "title": "Export-readiness checklist",
+      "subtitle": "What to check before exporting — ticks stay only in this phone/browser",
+      "progress": "{{done}} / {{total}} done",
+      "disclaimer": "This is general guidance. Rules differ by product and destination and can change — confirm the current rules with EPB or your local agriculture office before shipping."
     }
   },
   "rotation": {
@@ -1915,6 +1924,11 @@
       "submit": "Send",
       "success": "Your message has been received — thank you.",
       "error": "Could not send, please try again"
+    },
+    "livestock": {
+      "title": "Livestock, poultry & fish guide",
+      "subtitle": "General basic-care and risk guidance — cattle, poultry and fish ponds",
+      "disclaimer": "This is general guidance only — not treatment. For illness or emergencies, consult your local livestock / fisheries officer. Do not decide medicine names or doses yourself."
     }
   },
   "cropTask": {
@@ -2112,6 +2126,32 @@
       "startReview": "Start review",
       "markArranged": "Incentive arranged",
       "updateError": "Could not update the incentive status."
+    },
+    "groups": {
+      "title": "Cooperative groups",
+      "subtitle": "Groups of farmers from the same area — plan together",
+      "createTitle": "Create a new group",
+      "nameLabel": "Group name",
+      "namePlaceholder": "e.g. Bogura vegetable cooperative",
+      "districtLabel": "District (leave blank for your district)",
+      "districtPlaceholder": "Your district",
+      "create": "Create group",
+      "creating": "Creating…",
+      "createError": "Could not create the group. Please try again.",
+      "empty": "No cooperative groups yet. Create the first one.",
+      "loadError": "Could not load the group list.",
+      "loading": "Loading groups…",
+      "members": "{{count}} members",
+      "join": "Join",
+      "leave": "Leave",
+      "joined": "You are a member",
+      "creator": "Created this group",
+      "planTitle": "Shared group plan",
+      "planEmpty": "No plan written yet.",
+      "planPlaceholder": "e.g. Buy seed and fertilizer together this season",
+      "planSave": "Save plan",
+      "planSaved": "Plan saved.",
+      "actionError": "That did not work. Please try again."
     }
   },
   "forecast": {
@@ -2167,6 +2207,89 @@
       "other": "Other"
     }
   },
+  "credit": {
+    "title": "Credit-readiness score",
+    "subtitle": "An estimate from your own farm records",
+    "scoreLabel": "Score",
+    "outOf": "{{score}} / {{max}}",
+    "band": {
+      "building": "Building up",
+      "developing": "Developing",
+      "strong": "Strong base"
+    },
+    "component": {
+      "ledgerRecords": "Ledger records",
+      "incomeRecords": "Income records",
+      "farmingHistory": "Farming history",
+      "riskHistory": "Risk records",
+      "farmProfile": "Farm profile"
+    },
+    "detail": {
+      "ledgerRecords": "{{entries}} entries written over {{months}} months",
+      "incomeRecords": "{{incomeEntries}} income entries, net ৳{{net}}",
+      "farmingHistory": "{{seasons}} past seasons, {{crops}} current crops",
+      "riskHistory": "{{snapshots}} risk assessments on record",
+      "farmProfile": "{{fields}} of 5 profile details filled"
+    },
+    "points": "{{points}}/{{max}} points",
+    "disclaimer": "This is only an estimate of how complete your records are — it is not a loan decision. The bank or lender decides on any loan.",
+    "howToImprove": "To improve: record expenses and income regularly, archive crops at season end, and add a soil test result.",
+    "errorTitle": "Could not load the score",
+    "computedOn": "Computed on {{date}}"
+  },
+  "soilHealth": {
+    "title": "Soil health",
+    "subtitle": "Soil test results and general guidance",
+    "empty": "No soil test result has been added yet. If you have a lab or soil-test kit report, enter the values with the “Edit soil test” button above.",
+    "testedOn": "Test date: {{date}}",
+    "sourceNote": "Lab/source: {{note}}",
+    "phAcidic": "pH is below 7 — the soil is acidic. Check with your agriculture officer how suitable that is for your crop.",
+    "phNeutral": "pH is exactly 7 — the soil is neutral.",
+    "phAlkaline": "pH is above 7 — the soil is alkaline. Check with your agriculture officer how suitable that is for your crop.",
+    "nutrientHint": "Organic matter and N, P, K values are not converted into a fertilizer dose. Use the soil-test level (low/medium/optimum) from BARC FRG 2024 with the fertilizer tab ranges and your local agriculture officer's advice.",
+    "missingHint": "Some values are still missing — adding the full report gives a clearer picture.",
+    "retestHint": "Soil condition changes from season to season; re-test from time to time as your lab or agriculture officer advises.",
+    "sourceLabel": "Guidance source: BARC Fertilizer Recommendation Guide (FRG) 2024 — general guidance, not a field-specific recommendation."
+  },
+  "sustainability": {
+    "title": "Carbon & sustainability score",
+    "subtitle": "An indicative estimate from your practices and satellite greenness",
+    "scoreLabel": "Score",
+    "outOf": "{{score}} / {{max}}",
+    "band": {
+      "starting": "Starting out",
+      "growing": "Growing",
+      "strong": "Strong base"
+    },
+    "component": {
+      "practices": "Sustainable practices",
+      "ndviLevel": "Satellite greenness (NDVI)",
+      "ndviTrend": "Greenness trend"
+    },
+    "detail": {
+      "practices": "{{ticked}} of {{total}} practices reported as in use",
+      "ndviLevel": "Mean NDVI {{meanNdvi}} ({{observations}} satellite observations)",
+      "ndviTrend": "NDVI change per year {{trendPerYear}}"
+    },
+    "points": "{{points}}/{{max}} points",
+    "practicesTitle": "Tick the practices in use on your farm",
+    "practice": {
+      "organic_manure": "Organic manure / cow-dung use",
+      "crop_rotation": "Crop rotation",
+      "reduced_tillage": "Reduced / minimum tillage",
+      "tree_planting": "Trees on bunds or in the farm",
+      "cover_crops": "Cover crops / keeping soil covered",
+      "integrated_pest_management": "Integrated pest management (IPM)"
+    },
+    "save": "Save practices",
+    "saved": "Practices saved",
+    "saveError": "Could not save. Please try again.",
+    "readOnlyNote": "Practices are reported by the farm owner.",
+    "ndviMissing": "Satellite NDVI data is not available for this farm right now, so the score covers practices only (maximum {{max}}).",
+    "disclaimer": "This is an indicative estimate only — no carbon has been measured and it creates no carbon credits.",
+    "errorTitle": "Could not load the score",
+    "sourceLine": "NDVI source: {{source}} · retrieved {{date}}"
+  },
   "report": {
     "open": "Farm report",
     "title": "Farm report",
@@ -2198,7 +2321,11 @@
     "ndviLatest": "Latest value",
     "ndviSource": "Source: {{source}} — 16-day satellite composite.",
     "officerSection": "Agriculture officer",
-    "footerNote": "This report is generated from the farm data stored in AgroMind. Estimates are labelled as such."
+    "footerNote": "This report is generated from the farm data stored in AgroMind. Estimates are labelled as such.",
+    "creditSection": "Credit readiness (estimate)",
+    "creditScore": "Credit-readiness score",
+    "creditNote": "This score only estimates how complete the records are — it is not a loan decision.",
+    "soilSource": "Soil test lab/source"
   },
   "push": {
     "title": "Push notifications",
@@ -2499,5 +2626,148 @@
     "webhooksTitle": "Outbound webhooks",
     "webhooksDispatchOff": "Webhook dispatch is off on the server (WEBHOOKS_ENABLED is not set); registrations are saved but nothing is sent yet.",
     "embeddingsNotConfigured": "Embeddings are not configured on this server yet."
+  },
+  "bizb": {
+    "analyticsTitle": "District & programme analytics",
+    "analyticsDesc": "Real farm, farmer, crop and high-risk counts by district plus programme monitoring — {{scope}}",
+    "analyticsEmpty": "No farms are recorded in this scope yet, so there is nothing to aggregate. Counts will appear here once farmers add farms.",
+    "districtLine": "{{farms}} farms · {{farmers}} farmers · {{crops}} crops · {{high}} high-risk",
+    "programTitle": "Programme monitoring (stored records)",
+    "adviceGiven": "Advice given",
+    "adviceEscalated": "Escalated to officer",
+    "communityPosts": "Community posts",
+    "officerAdvicePosts": "Officer-advice posts",
+    "communityComments": "Community comments",
+    "officerReplies": "Officer replies",
+    "farmerMessages": "Farmer messages",
+    "analyticsSource": "Source: live database aggregates (farms, latest risk snapshots, advice, community, messages); counts only, no personal data",
+    "cachedNote": "cached up to 5 minutes",
+    "indexTitle": "Weather-index illustration (district)",
+    "indexDesc": "Trigger-rate index from stored NASA POWER risk snapshots — {{scope}}",
+    "indexDisclaimer": "This is an index illustration for programme discussion only — not an insurance product, premium or payout. No climatology baseline is stored, so rainfall deficit/excess versus normal is not claimed; only observed stored rainfall is shown.",
+    "indexEmpty": "No risk snapshots are stored for farms in this scope yet, so no index can be computed. It will appear after farm risk is calculated from NASA POWER data.",
+    "indexScore": "Index (0–100)",
+    "indexMeta": "{{farms}} farms · {{observations}} observations",
+    "noAssessed": "not assessed yet",
+    "triggerLine": "{{rate}}% triggered ({{triggers}}/{{assessed}})",
+    "rainfallLine": "Observed 7-day rainfall avg {{avg}} mm · max {{max}} mm",
+    "rainfallUnavailable": "Observed rainfall not stored yet",
+    "tmaxLine": "avg max temp {{avg}}°C",
+    "dryDaysLine": "longest dry spell {{days}} days",
+    "formulaLabel": "Formula",
+    "formulaText": "index = round(100 × mean over perils with data of (moderate+high assessed snapshots ÷ assessed snapshots)), de-duplicated by farm + peril + data day, so repeated refreshes cannot inflate it.",
+    "thresholdsLine": "Verified trigger thresholds (risk rules v1): heavy rain ≥ {{rain}} mm/day (BMD), heat ≥ {{heat}}°C at rice flowering, dry spell ≥ {{dry}} days (WMO), cold wave ≤ {{cold}}°C (BMD). Heat is only assessed for rice at flowering, so its denominator can be smaller.",
+    "methodology": "Method: stored risk snapshots (NASA POWER pipeline) for farms in scope, grouped by farm district. Sparse data means a volatile index — read the assessed counts beside every rate.",
+    "indexSource": "Source: stored risk snapshots from the NASA POWER pipeline",
+    "truncatedNote": "computed from the most recent stored snapshots (cap reached)"
+  },
+  "marketplace": {
+    "title": "Marketplace",
+    "subtitle": "Input dealers, crops for sale and equipment rental — listings by AgroMind users",
+    "honestyNote": "Every listing and price here was entered by the listing owner and approved by an admin. Prices are user-entered, not verified and not government-board prices. AgroMind takes no payment — a request is only a message to the owner; agree the details directly.",
+    "tabs": {
+      "dealer": "Dealers",
+      "sale": "For sale",
+      "equipment": "Equipment rental",
+      "mine": "My listings",
+      "requests": "My requests"
+    },
+    "empty": {
+      "dealer": "No dealer has registered yet. Be the first — add your shop below.",
+      "sale": "No crop is listed for sale yet. Add yours below.",
+      "equipment": "No equipment is listed for rent yet. Add yours below.",
+      "mine": "You have not added any listing yet.",
+      "inbox": "No one has sent you a request yet.",
+      "sent": "You have not sent any request yet."
+    },
+    "status": {
+      "pending": "Awaiting approval",
+      "approved": "Approved",
+      "hidden": "Hidden by admin"
+    },
+    "addTitle": {
+      "dealer": "Register as a dealer",
+      "sale": "List a crop for sale",
+      "equipment": "List equipment for rent"
+    },
+    "editTitle": "Edit listing",
+    "pendingNote": "New and edited listings appear publicly only after admin approval.",
+    "form": {
+      "titleDealer": "Shop / dealer name",
+      "titleSale": "Headline (e.g. Boro paddy for sale)",
+      "titleEquipment": "Equipment name (e.g. Power tiller)",
+      "district": "District",
+      "phone": "Phone number",
+      "phoneOptional": "Phone number (optional)",
+      "description": "Details (optional)",
+      "products": "Products and your prices",
+      "productName": "Product name",
+      "productPrice": "Price (Tk, optional)",
+      "productUnit": "Unit (e.g. kg, bag)",
+      "addProduct": "Add another product",
+      "removeProduct": "Remove product",
+      "crop": "Crop",
+      "quantity": "Quantity",
+      "quantityUnit": "Unit (e.g. maund, kg, sack)",
+      "expectedPrice": "Expected price (Tk, optional)",
+      "dailyRate": "Daily rent (Tk, optional)",
+      "photo": "Photo (optional, max 2 MB)",
+      "photoTooLarge": "Photo is too large. Maximum size is 2 MB.",
+      "submit": "Submit for approval",
+      "saveEdit": "Save changes",
+      "requiredHint": "Please fill in the required fields."
+    },
+    "card": {
+      "products": "Products (dealer-entered prices)",
+      "priceNotGiven": "Price not given",
+      "crop": "Crop",
+      "quantity": "Quantity",
+      "expectedPrice": "Expected price (seller-entered)",
+      "dailyRate": "Daily rent (owner-entered)",
+      "perDay": "/ day",
+      "call": "Call",
+      "owner": "Listed by",
+      "userEntered": "User-entered price"
+    },
+    "request": {
+      "order": "Send order request",
+      "interest": "I am interested",
+      "booking": "Send booking request",
+      "message": "Your message",
+      "messagePlaceholderDealer": "e.g. I want 2 bags of urea. Is it available?",
+      "messagePlaceholderSale": "e.g. I want to buy this. When can I see it?",
+      "messagePlaceholderEquipment": "e.g. I need it for 2 days next week. Is it free?",
+      "contactPhone": "Your phone number (optional)",
+      "send": "Send request",
+      "sent": "Request sent to the listing owner.",
+      "failed": "Could not send the request. Please try again.",
+      "inbox": "Received",
+      "sentBox": "Sent",
+      "from": "From",
+      "to": "To",
+      "kindOrder": "Order request",
+      "kindInterest": "Buyer interest",
+      "kindBooking": "Booking request",
+      "markDone": "Mark done",
+      "markNew": "Mark as new",
+      "newBadge": "New",
+      "doneBadge": "Done",
+      "newArrived": "A new marketplace request arrived for your listing."
+    },
+    "admin": {
+      "title": "Admin moderation",
+      "description": "Approve listings so they appear publicly, or hide them.",
+      "approve": "Approve",
+      "hide": "Hide",
+      "empty": "No listings to moderate yet."
+    },
+    "toast": {
+      "created": "Listing submitted. It will appear after admin approval.",
+      "updated": "Listing saved. It will appear after admin approval.",
+      "deleted": "Listing deleted.",
+      "moderated": "Listing updated.",
+      "failed": "Something went wrong. Please try again.",
+      "deleteConfirm": "Delete this listing?"
+    }
   }
 }
