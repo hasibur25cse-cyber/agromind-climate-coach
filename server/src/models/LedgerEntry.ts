@@ -1,16 +1,27 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
 
+// Full cost/income category set (fix track D, issue 7). 'sale' is kept as
+// the crop-sale income category so existing entries stay valid.
 export const LEDGER_EXPENSE_CATEGORIES = [
+  'land_preparation',
+  'ploughing',
   'seed',
   'fertilizer',
   'pesticide',
-  'labour',
   'irrigation',
+  'labour',
   'transport',
+  'land_rent',
   'other',
 ] as const;
 
-export const LEDGER_INCOME_CATEGORIES = ['sale', 'other'] as const;
+export const LEDGER_INCOME_CATEGORIES = ['sale', 'straw_sale', 'other'] as const;
+
+export const LEDGER_ALL_CATEGORIES = [
+  ...LEDGER_EXPENSE_CATEGORIES,
+  'sale',
+  'straw_sale',
+] as const;
 
 export type LedgerEntryType = 'expense' | 'income';
 export type LedgerExpenseCategory = (typeof LEDGER_EXPENSE_CATEGORIES)[number];
@@ -53,7 +64,7 @@ const ledgerEntrySchema = new Schema<ILedgerEntryDocument>(
     },
     category: {
       type: String,
-      enum: [...LEDGER_EXPENSE_CATEGORIES, 'sale'],
+      enum: [...LEDGER_ALL_CATEGORIES],
       required: [true, 'Category is required'],
     },
     amountTk: {
