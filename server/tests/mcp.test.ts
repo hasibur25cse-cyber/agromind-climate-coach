@@ -165,7 +165,7 @@ describe('MCP Streamable HTTP transport at /mcp', () => {
     expect(res.body.result.capabilities.tools).toBeDefined();
   });
 
-  it('lists exactly the five read-only tools with provenance in descriptions', async () => {
+  it('lists exactly the six read-only tools with provenance in descriptions', async () => {
     const res = await request(app).post('/mcp').set(MCP_HEADERS).send(rpc('tools/list', {}));
     expect(res.status).toBe(200);
     const tools = res.body.result.tools as Array<{
@@ -176,6 +176,7 @@ describe('MCP Streamable HTTP transport at /mcp', () => {
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       'crop_recommendations',
       'market_prices',
+      'marketplace_listings',
       'pest_risks',
       'weather_forecast',
       'yield_estimate',
