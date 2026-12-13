@@ -1222,3 +1222,47 @@ Two private note streams are attached to a farm: officer advice visible to the f
 - **Access:** Farm owner and note author only.
 - **Response `200 OK`:** `{ "success": true, "message": "Note deleted" }`
 - **Errors:** `400 INVALID_ID`; `401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`.
+
+## 16. Marketplace (`/api/marketplace`)
+
+Dealer listings, "বিক্রির জন্য" crop-sale listings and equipment-rental
+listings behind one API (Round 4, track C; single `/app/marketplace` page).
+Listings are **only ever user-created** — nothing is seeded — and every
+price/rate is user-entered, never a verified or government-board price.
+New and edited listings start `pending`; an admin approves (`approved`,
+publicly listed) or hides (`hidden`) them. Requests are plain message
+records (order / buyer interest / booking) — **no payment flow**. A new
+request notifies the listing owner over the SSE stream
+(`marketplace.request.created`, user-scoped) and fires signed webhook
+dispatch for the same event type (env-gated by `WEBHOOKS_ENABLED`).
+Photos reuse the community media flow (B2 object key + presigned read URL
+when configured, else base64, ≤2 MB). The approved public list is cached
+for 60s (Redis/memory) and invalidated on every listing mutation. Writes
+are rate-limited (30 / 15 min per IP).
+
+- `GET /api/marketplace/listings?type=dealer|sale|equipment&district=&mine=1&all=1`
+  — authenticated. Default: approved listings only. `mine=1`: caller's own
+  in any status. `all=1`: admin only, everything (moderation).
+- `POST /api/marketplace/listings` — authenticated (farmer/officer/admin).
+  Body: `{ type, title, district, phone?, description?, products?:
+  [{ name, priceTk?, unit? }] (dealer, ≥1, phone required), crop?,
+  quantity?, quantityUnit?, expectedPriceTk? (sale), dailyRateTk?
+  (equipment), media?: { type: "photo", dataUrl } }`. `201`, status
+  `pending`.
+- `PATCH /api/marketplace/listings/:id` — owner only; edited listing
+  returns to `pending`.
+- `DELETE /api/marketplace/listings/:id` — owner or admin; its requests
+  are deleted too.
+- `PATCH /api/marketplace/listings/:id/moderation` — admin only.
+  Body: `{ status: "approved" | "hidden" }`.
+- `POST /api/marketplace/listings/:id/requests` — authenticated, not the
+  owner, listing must be `approved`. Body: `{ message, contactPhone? }`.
+  Kind is derived from the listing type. `201`.
+- `GET /api/marketplace/requests?box=inbox|sent` — requests received on
+  the caller's listings, or sent by the caller.
+- `PATCH /api/marketplace/requests/:id` — recipient only.
+  Body: `{ status: "new" | "done" }`.
+
+Errors: `400 VALIDATION_ERROR` / `400 INVALID_MEDIA` / `400 OWN_LISTING`;
+`401 UNAUTHORIZED`; `403 FORBIDDEN`; `404 NOT_FOUND`;
+`409 LISTING_NOT_OPEN`; `429 TOO_MANY_REQUESTS`.

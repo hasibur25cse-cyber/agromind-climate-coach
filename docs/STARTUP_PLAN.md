@@ -130,3 +130,44 @@ A few districts where officers genuinely use AgroMind with their farmers,
 one institution paying for reporting because it saves them field time, and
 API keys in the hands of at least one other software team — with every
 number on the public `/docs` page still dated, sourced, and true.
+
+## SMS / USSD / IVR channel (plan only — NOT implemented)
+
+> Status, honestly: **none of this exists in the product today.** AgroMind
+> is a web/PWA app with Web Push. This section is a phased plan for
+> reaching farmers without smartphones or reliable data, to be costed and
+> piloted before any claim is made.
+
+Why: risk alerts and officer advice only help if they reach the farmer in
+time. Feature-phone channels (SMS, USSD, IVR voice) are the standard way
+to reach farmers who do not use apps — but each channel needs a telecom
+aggregator/gateway contract, sender-ID/short-code approval, and per-message
+or per-minute charges, so it is a budgeted partnership decision, not a
+code-only feature.
+
+Phased plan (proposal):
+
+1. **Phase 1 — outbound SMS alerts (pilot).** Send the existing
+   district risk alerts and officer-advice notices as Bangla SMS to
+   opted-in farmers in one pilot district. Needs: an SMS aggregator
+   account (e.g. a licensed Bangladeshi bulk-SMS provider), approved
+   sender ID, opt-in/opt-out handling, and delivery-receipt logging.
+   Reuses the existing alert content; no new advice logic.
+2. **Phase 2 — USSD menu.** A dial-in menu (e.g. today's risk level,
+   latest board price for a chosen crop, request an officer callback).
+   Needs: a USSD short code via an aggregator/operator agreement and
+   session handling on the existing API. Menu content must stay within
+   the same honesty rules (dated prices, labelled estimates).
+3. **Phase 3 — IVR voice.** Bangla voice prompts for farmers who cannot
+   read SMS, starting with the same three items as USSD. Needs: IVR
+   platform/aggregator, recorded or text-to-speech Bangla prompts
+   quality-checked by a native speaker, and per-minute call costs.
+
+Cost shape (to be quoted, not yet known): gateway/aggregator setup and
+monthly platform fees, per-SMS charges that scale with the farmer list,
+short-code rental for USSD, and per-minute IVR charges. No figure is
+claimed here — written quotes from at least two aggregators and a
+per-farmer-per-month cost ceiling are prerequisites, and the channel
+launches only if an institutional partner or revenue line covers the
+recurring cost. Success is measured (delivery rate, opt-outs, alert
+response) in the pilot district before any wider rollout.

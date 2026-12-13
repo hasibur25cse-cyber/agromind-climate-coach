@@ -152,3 +152,26 @@ farmers stay free. No conversion rate is claimed; none has been measured.
 
 See `docs/STARTUP_PLAN.md` for the 12-month roadmap and company-formation
 outline.
+
+## SMS / USSD / IVR channel (plan only — NOT implemented)
+
+> Honest status: AgroMind today is a web/PWA product with Web Push.
+> SMS, USSD and IVR are a **plan**, not a feature, and must not be
+> claimed as built. See `docs/STARTUP_PLAN.md` for the phased plan.
+
+- **Value if built:** reaches feature-phone farmers with the existing
+  district risk alerts, officer advice and dated market prices — the
+  farmers the app alone cannot reach.
+- **Partners needed:** a licensed Bangladeshi SMS/USSD/IVR aggregator
+  (gateway, sender ID, short code), plus operator approvals. None is
+  contracted today.
+- **Cost structure (to be quoted):** aggregator setup/platform fees,
+  per-SMS charges, USSD short-code rental, per-minute IVR charges.
+  These are recurring, usage-scaled costs unlike today's free-tier
+  hosting, so the channel needs a paying institutional partner or a
+  revenue line before launch — it cannot run on goodwill.
+- **Revenue logic:** bundle the channel into the institutional offer
+  (district alerts as a service) rather than charging farmers per
+  message; farmer-facing alerts stay free at the point of use.
+- **Phasing:** SMS pilot in one district → USSD menu → IVR voice, each
+  gated on measured delivery/response and a written cost quote.
