@@ -86,6 +86,9 @@
     "of": "of",
     "results": "results",
     "noResults": "No results found",
+    "clearSelection": "Clear selection",
+    "districtSearchPlaceholder": "Type a district name",
+    "upazilaSearchPlaceholder": "Type an upazila name",
     "readMore": "Read more",
     "readLess": "Show less",
     "copy": "Copy",
@@ -95,7 +98,8 @@
     "poweredBy": "Data foundation",
     "demoLabel": "Interface preview",
     "dataUnavailable": "Data not available yet",
-    "naValue": "—"
+    "naValue": "—",
+    "justNow": "just now"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -575,7 +579,9 @@
       "archived": "Crop moved to history",
       "saved": "Saved",
       "empty": "No crops added to this farm yet.",
-      "legacyBadge": "Legacy"
+      "legacyBadge": "Legacy",
+      "harvestBeforePlanting": "Expected harvest date cannot be before the planting date.",
+      "nextTaskPair": "Give both the next task type and date, or leave both empty."
     },
     "owner": {
       "name": "Owner name",
@@ -583,11 +589,14 @@
       "namePlaceholder": "e.g. Abdul Karim",
       "phonePlaceholder": "01XXXXXXXXX",
       "editTitle": "Edit owner details",
-      "hint": "Name and contact number of the farm owner or caretaker — officers can reach out when needed."
+      "hint": "Name and contact number of the farm owner or caretaker — officers can reach out when needed.",
+      "saved": "Owner details saved"
     },
     "history": {
       "title": "Cultivation history",
-      "subtitle": "Previous seasons' crops"
+      "subtitle": "Previous seasons' crops",
+      "seasonLabel": "Season",
+      "harvestedOn": "Harvested on"
     },
     "title": "Farm details",
     "tabsLabel": "Farm sections",
@@ -888,8 +897,11 @@
       "seasonalityTitle": "Seasonal pattern (BBS)",
       "verifiedSeries": "Verified series",
       "dataNotes": "Data notes",
+      "searchPlaceholder": "Search crops by name",
+      "searchNoMatch": "No crop matches this search.",
       "loadError": "Market data could not be loaded. Please try again.",
-      "detailLoadError": "This crop's market details could not be loaded."
+      "detailLoadError": "This crop's market details could not be loaded.",
+      "exportSource": "Source"
     },
     "exportChecklist": {
       "title": "Export-readiness checklist",
@@ -1118,6 +1130,9 @@
     "riskUnknownNote": "Risk colours come only from real NASA POWER weather and verified rules. Farms without a snapshot stay grey.",
     "areaRiskTitle": "Area risk summary",
     "areaRiskPending": "Area risk summary could not be loaded.",
+    "pendingTitle": "Awaiting approval",
+    "pendingBody": "Your agriculture officer account is still waiting for administrator approval. This page opens by itself once you are approved — no need to log in again.",
+    "pendingRefresh": "Check status",
     "totalFarms": "Farms in area",
     "farmsWithoutRiskData": "{{count}} farms have no risk snapshot yet",
     "dominantRisks": "Dominant risks",
@@ -1452,13 +1467,13 @@
     "notificationsPending": "Saving notification settings on the server is not active yet. These choices stay on this device only.",
     "localOnly": "Saved on this device only",
     "dataTitle": "Your data",
-    "dataBody": "You can download all your data as JSON, including profile, farms, risk, advice and feedback.",
+    "dataBody": "You can download all your data as JSON, including profile, farms, ledger, community posts, marketplace listings, messages, risk, advice and feedback.",
     "exportButton": "Download all data",
     "exporting": "Preparing…",
     "exportSuccess": "Download started.",
     "exportError": "Data could not be exported. Try again.",
     "dangerTitle": "Delete account",
-    "dangerBody": "This permanently deletes your account, farms, risk, advice and feedback. It cannot be undone.",
+    "dangerBody": "This permanently deletes your account, farms, ledger, community posts, marketplace listings, messages, risk, advice and feedback. It cannot be undone.",
     "deleteButton": "Delete account and all data",
     "deleteDialogTitle": "Really delete your account?",
     "deleteDialogBody": "All farms and records will be permanently lost. This cannot be undone. Type 'delete' to confirm.",
@@ -1508,7 +1523,9 @@
     "chunkErrorBody": "Part of the app failed to load. Please try again.",
     "noActiveRisk": "No moderate or high climate risk is active for this farm, so no advice was generated.",
     "noVerifiedKnowledge": "Verified sources are not yet available for this crop, risk and stage. We do not guess.",
-    "weatherUnavailable": "Weather data is unavailable right now. Try again in a few minutes."
+    "weatherUnavailable": "Weather data is unavailable right now. Try again in a few minutes.",
+    "officerNotApproved": "Your officer account is still awaiting administrator approval.",
+    "districtRequired": "Officers must select their district from the district list when registering."
   },
   "design": {
     "title": "Design system",
@@ -2097,7 +2114,9 @@
     "income": "Possible income at board price: ৳{{low}}–৳{{high}}",
     "incomePriceNote": "Price: government board, {{date}} (৳{{low}}–৳{{high}} per kg) — the selling price may differ.",
     "source": "Source: BBS Yearbook of Agricultural Statistics 2025 — national average yield, {{year}}. Actual yield varies with variety, soil, weather and care.",
-    "disclaimer": "This is an indicative estimate — not a real forecast."
+    "disclaimer": "This is an indicative estimate — not a real forecast.",
+    "amountInvalid": "Enter a land amount greater than zero.",
+    "unit": "Unit"
   },
   "planning": {
     "market": {
