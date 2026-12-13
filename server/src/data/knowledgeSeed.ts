@@ -166,6 +166,27 @@ export const SEED_SOURCES: SeedSource[] = [
     license: 'Government of Bangladesh',
     language: 'en',
   },
+  {
+    // Round 4 Track D: livestock/fisheries guide sources. The chunks below
+    // are curated general guidance labelled to these publishers and are
+    // seeded as needs_verification — retrieval only serves verified
+    // chunks, so they cannot reach the assistant until a human verifies
+    // them against the publishers' own guidance.
+    key: 'dls-general-guidance',
+    title: 'Department of Livestock Services — general livestock guidance',
+    publisher: 'Department of Livestock Services (DLS), Government of Bangladesh',
+    url: 'https://dls.gov.bd',
+    license: 'Government of Bangladesh',
+    language: 'bn',
+  },
+  {
+    key: 'dof-general-guidance',
+    title: 'Department of Fisheries — general pond fish culture guidance',
+    publisher: 'Department of Fisheries (DoF), Government of Bangladesh',
+    url: 'https://fisheries.gov.bd',
+    license: 'Government of Bangladesh',
+    language: 'bn',
+  },
 ];
 
 export const SEED_CHUNKS: SeedChunk[] = [
@@ -806,5 +827,38 @@ export const SEED_CHUNKS: SeedChunk[] = [
       sourceUrl: 'https://www.fao.org/3/x0490e/x0490e0b.htm',
       selectable: true,
     },
+  },
+  // Round 4 Track D: livestock/fisheries basics (mirrors the help-page
+  // guide). General guidance only — no medicine names/doses, no figures.
+  // status needs_verification keeps them out of retrieval until verified.
+  {
+    sourceKey: 'dls-general-guidance',
+    topic: 'livestock_cattle_care',
+    riskTypes: [],
+    crop: 'livestock',
+    language: 'bn',
+    status: 'needs_verification',
+    text: 'গরু পালনের প্রাথমিক যত্ন (DLS সাধারণ নির্দেশনা অনুসরণে): সব সময় পরিষ্কার পানীয় পানি, সবুজ ঘাসের পাশাপাশি খড় ও দানাদার খাবার, শুকনো ও পরিষ্কার গোয়াল, এবং স্থানীয় প্রাণিসম্পদ অফিসের পরামর্শ অনুযায়ী নিয়মিত টিকা ও কৃমিনাশক। খাওয়া বন্ধ, জ্বর, মুখে লালা বা পায়ে ঘা দেখলে অসুস্থ গরুকে আলাদা রেখে দ্রুত উপজেলা প্রাণিসম্পদ অফিসে জানাতে হবে। ওষুধের নাম বা মাত্রা নিজে ঠিক করা যাবে না।',
+    tags: ['livestock', 'cattle', 'dls', 'seed:v1'],
+  },
+  {
+    sourceKey: 'dls-general-guidance',
+    topic: 'livestock_poultry_care',
+    riskTypes: [],
+    crop: 'livestock',
+    language: 'bn',
+    status: 'needs_verification',
+    text: 'মুরগি পালনের প্রাথমিক যত্ন (DLS সাধারণ নির্দেশনা অনুসরণে): শুকনো বিছানা ও বাতাস চলাচল, প্রতিদিন পরিষ্কার পানি, বয়স অনুযায়ী সুষম খাবার এবং স্থানীয় প্রাণিসম্পদ অফিসের সূচি অনুযায়ী টিকা। হঠাৎ অনেক মুরগি মারা গেলে মৃত মুরগি ধরা, বিক্রি বা খাওয়া যাবে না — দ্রুত প্রাণিসম্পদ অফিসে জানাতে হবে, কারণ বার্ড ফ্লু মানুষের জন্যও ঝুঁকিপূর্ণ।',
+    tags: ['livestock', 'poultry', 'dls', 'seed:v1'],
+  },
+  {
+    sourceKey: 'dof-general-guidance',
+    topic: 'fisheries_pond_care',
+    riskTypes: [],
+    crop: 'fisheries',
+    language: 'bn',
+    status: 'needs_verification',
+    text: 'মাছের পুকুরের প্রাথমিক যত্ন (মৎস্য অধিদপ্তরের সাধারণ নির্দেশনা অনুসরণে): পোনা ছাড়ার আগে পাড় মেরামত ও আগাছা পরিষ্কার, বিশ্বস্ত হ্যাচারি থেকে সুস্থ পোনা, নিয়মিত পরিমিত খাবার। ভোরে মাছ পানির উপরে ভেসে হাঁপালে অক্সিজেন কম বুঝতে হবে। মাছ মরতে শুরু করলে দ্রুত উপজেলা মৎস্য অফিসে জানাতে হবে।',
+    tags: ['fisheries', 'pond', 'dof', 'seed:v1'],
   },
 ];
