@@ -53,6 +53,8 @@ export interface User {
   district: string | null;
   consent: UserConsent;
   officerApproved?: boolean;
+  /** True after an admin reset: the user must set a new password before using the app. */
+  mustChangePassword?: boolean;
   createdAt: string;
 }
 
@@ -75,6 +77,21 @@ export interface RegisterInput {
 export interface LoginInput {
   email: string;
   password: string;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
+/** The server may echo the updated user; the flag is cleared either way. */
+export interface ChangePasswordResult {
+  user?: User;
+}
+
+/** Shown to the admin exactly once — never stored or re-fetched. */
+export interface ResetPasswordResult {
+  temporaryPassword: string;
 }
 
 export interface GeoPoint {
@@ -562,6 +579,7 @@ export interface AdminUser {
   phone: string | null;
   district: string | null;
   officerApproved?: boolean;
+  mustChangePassword?: boolean;
   createdAt: string;
 }
 

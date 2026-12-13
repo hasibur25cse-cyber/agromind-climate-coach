@@ -21,6 +21,8 @@ import type {
   AreaRiskOverview,
   AuthPayload,
   BacktestRun,
+  ChangePasswordInput,
+  ChangePasswordResult,
   CreateFarmInput,
   CreateRotationPlanInput,
   DataExport,
@@ -80,6 +82,7 @@ import type {
   OfficerFarmSummary,
   Paginated,
   RegisterInput,
+  ResetPasswordResult,
   RiskSnapshot,
   RotationEvaluation,
   RotationPlan,
@@ -110,6 +113,8 @@ export const api = {
     register: (input: RegisterInput) =>
       apiRequest<AuthPayload>('/auth/register', { method: 'POST', body: input }),
     logout: () => apiRequest<undefined>('/auth/logout', { method: 'POST' }),
+    changePassword: (input: ChangePasswordInput) =>
+      apiRequest<ChangePasswordResult>('/auth/change-password', { method: 'POST', body: input }),
   },
   farms: {
     list: (params: { page?: number; limit?: number; district?: string } = {}) => {
@@ -429,6 +434,8 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         method: 'PATCH',
         body: { role },
       }),
+    resetUserPassword: (id: string) =>
+      apiRequest<ResetPasswordResult>(`/admin/users/${id}/reset-password`, { method: 'PATCH' }),
     userOverview: (id: string) => apiRequest<AdminUserOverview>(`/admin/users/${id}/overview`),
     farms: (params: { page?: number; limit?: number; search?: string; district?: string } = {}) => {
       const search = new URLSearchParams();
