@@ -10,6 +10,7 @@ import { seasonImagePath } from '@/components/domain/ItemPhotos';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 
 type SeasonKey = 'kharif1' | 'kharif2' | 'rabi';
 const SEASONS: SeasonKey[] = ['kharif1', 'kharif2', 'rabi'];
@@ -130,9 +131,6 @@ function localiseMonths(value: string, lang: 'bn' | 'en'): string {
     .join(' ');
 }
 
-const selectClassName =
-  'h-12 w-full rounded-xl border border-input bg-card px-3 text-base text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
-
 /**
  * Floating quick crop-recommendation tool on the landing page.
  * Calls the real public endpoint (GET /api/geo/crop-recommendations);
@@ -189,20 +187,13 @@ export function RecommendCard() {
         <form onSubmit={onSubmit} className="mt-5 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">{t('landing.recommend.districtLabel')}</span>
-            <select
-              className={selectClassName}
+            <DistrictSelect
+              id="landing-recommend-district"
               value={district}
-              onChange={(event) => setDistrict(event.target.value)}
-              disabled={districtsQuery.isLoading}
-              aria-label={t('landing.recommend.districtLabel')}
-            >
-              <option value="">{t('landing.recommend.districtPlaceholder')}</option>
-              {districts.map((d) => (
-                <option key={d.district} value={d.district}>
-                  {districtLabel(d, lang)}
-                </option>
-              ))}
-            </select>
+              onChange={setDistrict}
+              placeholder={t('landing.recommend.districtPlaceholder')}
+              ariaLabel={t('landing.recommend.districtLabel')}
+            />
           </label>
           <fieldset className="block">
             <legend className="mb-1.5 text-sm font-semibold">{t('landing.recommend.seasonLabel')}</legend>
