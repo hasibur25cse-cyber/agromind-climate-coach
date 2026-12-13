@@ -32,7 +32,7 @@ pretending to diagnose a photo.
 # Production (default) — nothing to change:
 LLM_PROVIDER=gemini
 LLM_API_KEY=<gemini api key>
-LLM_MODEL=gemini-1.5-flash
+LLM_MODEL=gemini-2.5-flash
 
 # Local / offline:
 LLM_PROVIDER=ollama

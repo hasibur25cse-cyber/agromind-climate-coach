@@ -88,7 +88,7 @@ Set exactly these environment variables on the Render service:
 | `NASA_POWER_BASE_URL` | `https://power.larc.nasa.gov/api` |
 | `LLM_PROVIDER` | `gemini`, `openai`, `anthropic`, or `mock` |
 | `LLM_API_KEY` | Provider key; leave empty to force the verified `source_fallback` path |
-| `LLM_MODEL` | Provider model name, e.g. `gemini-1.5-flash` |
+| `LLM_MODEL` | Provider model name, e.g. `gemini-2.5-flash` |
 | `ADMIN_EMAIL` | Seed-script admin login (only needed when running `seed:admin`) |
 | `ADMIN_PASSWORD` | Seed-script admin password (only needed when running `seed:admin`) |
 
