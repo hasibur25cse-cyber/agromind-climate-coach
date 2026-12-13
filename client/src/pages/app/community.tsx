@@ -12,8 +12,10 @@ import {
   Search,
   Send,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/States';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,12 +26,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   useAddCommunityComment,
   useCommunityComments,
+  useCoopGroups,
+  useCreateCoopGroup,
+  useJoinLeaveCoopGroup,
+  useUpdateCoopGroupPlan,
   useCommunityPosts,
   useCreateCommunityPost,
   useSetIncentiveStatus,
   useTogglePinPost,
 } from '@/api/hooks';
-import type { CommunityAuthor, CommunityFeedScope, CommunityPost, UserRole } from '@/api/types';
+import type { CommunityAuthor, CommunityFeedScope, CommunityPost, CoopGroup, UserRole } from '@/api/types';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -513,6 +519,187 @@ function Feed({ scope, emptyKey, query }: { scope: CommunityFeedScope; emptyKey:
   );
 }
 
+/**
+ * Cooperative groups (Round 4 Track D point 9) — minimal section under the
+ * feed tabs: create (name + district), join/leave, member count, and one
+ * shared plan note editable by the creator. Collapsed by default (A2 rule).
+ */
+function CoopGroupCard({ group }: { group: CoopGroup }) {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const joinLeave = useJoinLeaveCoopGroup();
+  const updatePlan = useUpdateCoopGroupPlan();
+  const [planDraft, setPlanDraft] = useState<string | null>(null);
+
+  const onJoinLeave = async () => {
+    try {
+      await joinLeave.mutateAsync({ groupId: group.id, join: !group.isMember });
+    } catch {
+      toast({ description: t('community.groups.actionError'), variant: 'error' });
+    }
+  };
+
+  const onSavePlan = async () => {
+    try {
+      await updatePlan.mutateAsync({ groupId: group.id, planNote: (planDraft ?? '').trim() });
+      setPlanDraft(null);
+      toast({ description: t('community.groups.planSaved'), variant: 'success' });
+    } catch {
+      toast({ description: t('community.groups.actionError'), variant: 'error' });
+    }
+  };
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 pt-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-semibold leading-tight">{group.name}</p>
+            <p className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1">
+                <MapPin className="h-3 w-3" aria-hidden="true" />
+                {group.district}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Users className="h-3 w-3" aria-hidden="true" />
+                {t('community.groups.members', { count: group.memberCount })}
+              </span>
+              {group.isCreator ? <Badge variant="accent">{t('community.groups.creator')}</Badge> : null}
+              {group.isMember && !group.isCreator ? (
+                <Badge variant="success">{t('community.groups.joined')}</Badge>
+              ) : null}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={group.isMember ? 'outline' : 'default'}
+            disabled={joinLeave.isPending}
+            onClick={onJoinLeave}
+          >
+            {group.isMember ? t('community.groups.leave') : t('community.groups.join')}
+          </Button>
+        </div>
+
+        <div className="rounded-xl bg-muted/60 px-3.5 py-3">
+          <p className="text-xs font-semibold">{t('community.groups.planTitle')}</p>
+          {group.isCreator && planDraft !== null ? (
+            <div className="mt-2 space-y-2">
+              <Textarea
+                value={planDraft}
+                onChange={(event) => setPlanDraft(event.target.value)}
+                placeholder={t('community.groups.planPlaceholder')}
+                maxLength={1000}
+                rows={3}
+              />
+              <div className="flex gap-2">
+                <Button type="button" size="sm" disabled={updatePlan.isPending} onClick={onSavePlan}>
+                  {t('community.groups.planSave')}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setPlanDraft(null)}>
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                {group.planNote || t('community.groups.planEmpty')}
+              </p>
+              {group.isCreator ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-2"
+                  onClick={() => setPlanDraft(group.planNote)}
+                >
+                  {t('common.edit')}
+                </Button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function CoopGroupsSection() {
+  const { t } = useTranslation();
+  const { toast } = useToast();
+  const groupsQuery = useCoopGroups();
+  const createGroup = useCreateCoopGroup();
+  const [name, setName] = useState('');
+  const [district, setDistrict] = useState('');
+
+  const onCreate = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!name.trim() || createGroup.isPending) return;
+    try {
+      await createGroup.mutateAsync({
+        name: name.trim(),
+        district: district.trim() || undefined,
+      });
+      setName('');
+      setDistrict('');
+    } catch {
+      toast({ description: t('community.groups.createError'), variant: 'error' });
+    }
+  };
+
+  return (
+    <CollapsibleSection
+      className="mt-6"
+      title={t('community.groups.title')}
+      description={t('community.groups.subtitle')}
+      icon={<Users className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+    >
+      <form onSubmit={onCreate} className="mb-4 space-y-3 rounded-xl border border-border/70 p-3.5">
+        <p className="text-sm font-semibold">{t('community.groups.createTitle')}</p>
+        <div className="space-y-2">
+          <Label htmlFor="coop-group-name">{t('community.groups.nameLabel')}</Label>
+          <Input
+            id="coop-group-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder={t('community.groups.namePlaceholder')}
+            maxLength={80}
+            required
+          />
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="coop-group-district">{t('community.groups.districtLabel')}</Label>
+          <Input
+            id="coop-group-district"
+            value={district}
+            onChange={(event) => setDistrict(event.target.value)}
+            placeholder={t('community.groups.districtPlaceholder')}
+            maxLength={60}
+          />
+        </div>
+        <Button type="submit" size="sm" disabled={createGroup.isPending || !name.trim()}>
+          {createGroup.isPending ? t('community.groups.creating') : t('community.groups.create')}
+        </Button>
+      </form>
+
+      {groupsQuery.isPending ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">{t('community.groups.loading')}</p>
+      ) : groupsQuery.isError ? (
+        <p className="py-4 text-center text-sm text-destructive">{t('community.groups.loadError')}</p>
+      ) : (groupsQuery.data ?? []).length === 0 ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">{t('community.groups.empty')}</p>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {(groupsQuery.data ?? []).map((group) => (
+            <CoopGroupCard key={group.id} group={group} />
+          ))}
+        </div>
+      )}
+    </CollapsibleSection>
+  );
+}
+
 export default function CommunityPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -585,6 +772,8 @@ export default function CommunityPage() {
           <Feed scope="advice" emptyKey="community.feed.emptyAdvice" query={query} />
         </TabsContent>
       </Tabs>
+
+      <CoopGroupsSection />
     </div>
   );
 }

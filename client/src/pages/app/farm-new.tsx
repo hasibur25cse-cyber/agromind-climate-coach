@@ -55,6 +55,7 @@ const wizardSchema = z.object({
   soilPhosphorus: z.string(),
   soilPotassium: z.string(),
   soilTestedAt: z.string(),
+  soilSourceNote: z.string(),
   waterSource: z.string(),
   notes: z.string(),
   ownerName: z.string(),
@@ -166,6 +167,7 @@ export default function NewFarmPage() {
           soilTestedAt: z
             .string()
             .refine((value) => value === '' || !Number.isNaN(new Date(value).getTime()), t('validation.date')),
+          soilSourceNote: z.string().trim().max(200, t('validation.maxLength', { max: 200 })),
           waterSource: z.string().trim().max(80, t('validation.maxLength', { max: 80 })),
           notes: z.string().trim().max(1000, t('validation.maxLength', { max: 1000 })),
           consent: z.boolean().refine((value) => value === true, t('wizard.consentRequired')),
@@ -199,6 +201,7 @@ export default function NewFarmPage() {
       soilPhosphorus: '',
       soilPotassium: '',
       soilTestedAt: '',
+      soilSourceNote: '',
       waterSource: '',
       notes: '',
       consent: false,
@@ -349,6 +352,7 @@ export default function NewFarmPage() {
         'soilPhosphorus',
         'soilPotassium',
         'soilTestedAt',
+        'soilSourceNote',
         'waterSource',
         'notes',
       ]);
@@ -413,7 +417,7 @@ export default function NewFarmPage() {
 ],
       ...(values.sizeInDecimal ? { sizeInDecimal: Number(values.sizeInDecimal) } : {}),
       ...(values.soilType.trim() ? { soilType: values.soilType.trim() } : {}),
-      ...(values.soilPh || values.soilOrganicMatter || values.soilNitrogen || values.soilPhosphorus || values.soilPotassium || values.soilTestedAt
+      ...(values.soilPh || values.soilOrganicMatter || values.soilNitrogen || values.soilPhosphorus || values.soilPotassium || values.soilTestedAt || values.soilSourceNote.trim()
         ? {
             soilTest: {
               ...(values.soilPh ? { ph: Number(values.soilPh) } : {}),
@@ -422,6 +426,7 @@ export default function NewFarmPage() {
               ...(values.soilPhosphorus ? { phosphorusPpm: Number(values.soilPhosphorus) } : {}),
               ...(values.soilPotassium ? { potassiumPpm: Number(values.soilPotassium) } : {}),
               ...(values.soilTestedAt ? { testedAt: values.soilTestedAt } : {}),
+              ...(values.soilSourceNote.trim() ? { sourceNote: values.soilSourceNote.trim() } : {}),
             },
           }
         : {}),
@@ -969,6 +974,10 @@ export default function NewFarmPage() {
                       <div>
                         <Label htmlFor="soil-tested-at">{t('wizard.soilTest.testedAt')}</Label>
                         <Input id="soil-tested-at" type="date" max={today} className="mt-1.5" {...form.register('soilTestedAt')} />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <Label htmlFor="soil-source">{t('wizard.soilTest.sourceNote')}</Label>
+                        <Input id="soil-source" type="text" maxLength={200} placeholder={t('wizard.soilTest.sourceNotePlaceholder')} className="mt-1.5" {...form.register('soilSourceNote')} />
                       </div>
                     </div>
                     <p className="mt-2 text-xs text-muted-foreground">{t('wizard.soilTest.sourceHint')}</p>

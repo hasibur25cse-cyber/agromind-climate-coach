@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ClipboardList, CloudSun, ExternalLink, Send, Sprout } from 'lucide-react';
+import { Beef, ClipboardList, Egg, CloudSun, ExternalLink, Fish, Send, Sprout } from 'lucide-react';
 import { PageHeader } from '@/components/common/States';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -11,8 +11,60 @@ import { useSubmitSupportReport } from '@/api/hooks';
 import type { SupportReportCategory } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { LIVESTOCK_GUIDE } from '@/lib/livestockGuide';
 
 const BMD_URL = 'https://www.bmd.gov.bd';
+
+const LIVESTOCK_ICONS = { cattle: Beef, poultry: Egg, fish: Fish } as const;
+
+/**
+ * Livestock & fisheries guide (Round 4 Track D point 10): static,
+ * source-labelled general guidance in collapsed sections, with a
+ * disclaimer to consult the local livestock/fisheries officer.
+ */
+function LivestockGuideSection() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'bn';
+  return (
+    <section aria-labelledby="help-livestock-title" className="mb-8">
+      <h2 id="help-livestock-title" className="mb-1 text-lg font-bold">
+        {t('help.livestock.title')}
+      </h2>
+      <p className="mb-4 text-sm text-muted-foreground">{t('help.livestock.subtitle')}</p>
+      <div className="space-y-3">
+        {LIVESTOCK_GUIDE.map((section) => {
+          const Icon = LIVESTOCK_ICONS[section.key];
+          return (
+            <CollapsibleSection
+              key={section.key}
+              title={section.title[lang]}
+              icon={<Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+            >
+              <ul className="space-y-3">
+                {section.items.map((item) => (
+                  <li key={item.heading.en} className="text-sm leading-6">
+                    <span className="font-semibold">{item.heading[lang]}:</span>{' '}
+                    <span className="text-muted-foreground">{item.body[lang]}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs leading-5 text-muted-foreground">
+                {section.source[lang]} ·{' '}
+                <a href={section.sourceUrl} target="_blank" rel="noreferrer" className="underline">
+                  {section.sourceUrl.replace('https://', '')}
+                </a>
+              </p>
+            </CollapsibleSection>
+          );
+        })}
+      </div>
+      <p className="mt-3 rounded-xl bg-muted/60 px-3.5 py-3 text-sm leading-6">
+        {t('help.livestock.disclaimer')}
+      </p>
+    </section>
+  );
+}
 
 export default function HelpPage() {
   const { t } = useTranslation();
@@ -101,6 +153,8 @@ export default function HelpPage() {
           ))}
         </Accordion>
       </section>
+
+      <LivestockGuideSection />
 
       <Card className="mb-8">
         <CardHeader>

@@ -4,6 +4,7 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ErrorState, PageSkeleton } from '@/components/common/States';
 import {
+  useCreditReadiness,
   useCropYield,
   useFarm,
   useFarmNdvi,
@@ -107,6 +108,7 @@ export default function FarmReportPage() {
   const marketQuery = useMarketCrops();
   const ndviQuery = useFarmNdvi(farmId, true);
   const officerQuery = useOfficerContact(farmId);
+  const creditQuery = useCreditReadiness(farmId, true);
 
   if (farmQuery.isPending) return <PageSkeleton />;
   if (farmQuery.error || !farmQuery.data) {
@@ -181,6 +183,9 @@ export default function FarmReportPage() {
                   : ''
               }`}
             />
+          ) : null}
+          {farm.soilTest?.sourceNote ? (
+            <Row label={t('report.soilSource')} value={farm.soilTest.sourceNote} />
           ) : null}
           <Row label={t('report.water')} value={farm.waterSource ?? t('report.noData')} />
         </Section>
@@ -282,6 +287,27 @@ export default function FarmReportPage() {
               <p className="mt-1 text-xs text-muted-foreground">
                 {t('report.ndviSource', { source: ndvi!.sourceName })}
               </p>
+            </>
+          ) : (
+            <p className="text-muted-foreground">{t('report.noData')}</p>
+          )}
+        </Section>
+
+        <Section title={t('report.creditSection')}>
+          {creditQuery.data ? (
+            <>
+              <Row
+                label={t('report.creditScore')}
+                value={`${formatNumber(creditQuery.data.score, lang)} / ${formatNumber(creditQuery.data.maxScore, lang)} · ${t(`credit.band.${creditQuery.data.band}`)}`}
+              />
+              {creditQuery.data.components.map((component) => (
+                <Row
+                  key={component.key}
+                  label={t(`credit.component.${component.key}`)}
+                  value={`${formatNumber(component.points, lang)}/${formatNumber(component.maxPoints, lang)}`}
+                />
+              ))}
+              <p className="mt-1 text-xs text-muted-foreground">{t('report.creditNote')}</p>
             </>
           ) : (
             <p className="text-muted-foreground">{t('report.noData')}</p>

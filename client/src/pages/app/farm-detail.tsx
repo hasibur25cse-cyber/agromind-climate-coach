@@ -51,6 +51,7 @@ import { FarmCropsSection } from './FarmCropsSection';
 import { FarmNdviCard } from './FarmNdviCard';
 import { FarmAnomalyCard } from '@/components/domain/viz/InsightsCards';
 import { FarmLedgerCard } from './FarmLedgerCard';
+import { FarmCreditCard, FarmSoilCard, FarmSustainabilityCard } from './FarmBizCards';
 import { useAuth } from '@/providers/AuthProvider';
 
 const validTabs = ['risk', 'advice', 'backtest', 'impact', 'rotation', 'fertilizer'] as const;
@@ -77,6 +78,7 @@ function SoilTestDialog({
     phosphorusPpm: current?.phosphorusPpm?.toString() ?? '',
     potassiumPpm: current?.potassiumPpm?.toString() ?? '',
     testedAt: current?.testedAt ? current.testedAt.slice(0, 10) : '',
+    sourceNote: current?.sourceNote ?? '',
   });
 
   useEffect(() => {
@@ -88,6 +90,7 @@ function SoilTestDialog({
       phosphorusPpm: current?.phosphorusPpm?.toString() ?? '',
       potassiumPpm: current?.potassiumPpm?.toString() ?? '',
       testedAt: current?.testedAt ? current.testedAt.slice(0, 10) : '',
+      sourceNote: current?.sourceNote ?? '',
     });
   }, [current, open]);
 
@@ -102,6 +105,7 @@ function SoilTestDialog({
       ...(values.phosphorusPpm ? { phosphorusPpm: Number(values.phosphorusPpm) } : {}),
       ...(values.potassiumPpm ? { potassiumPpm: Number(values.potassiumPpm) } : {}),
       ...(values.testedAt ? { testedAt: values.testedAt } : {}),
+      ...(values.sourceNote.trim() ? { sourceNote: values.sourceNote.trim() } : {}),
     };
 
     try {
@@ -144,6 +148,17 @@ function SoilTestDialog({
           <div>
             <Label htmlFor="edit-soil-tested-at">{t('wizard.soilTest.testedAt')}</Label>
             <Input id="edit-soil-tested-at" type="date" value={values.testedAt} onChange={set('testedAt')} />
+          </div>
+          <div className="sm:col-span-2">
+            <Label htmlFor="edit-soil-source">{t('wizard.soilTest.sourceNote')}</Label>
+            <Input
+              id="edit-soil-source"
+              type="text"
+              maxLength={200}
+              placeholder={t('wizard.soilTest.sourceNotePlaceholder')}
+              value={values.sourceNote}
+              onChange={set('sourceNote')}
+            />
           </div>
         </div>
         <p className="text-xs text-muted-foreground">{t('wizard.soilTestSourceHint')}</p>
@@ -412,36 +427,7 @@ export default function FarmDetailPage() {
       </div>
 
       <OfficerContactCard farmId={farm.id} />
-      {farm.soilTest ? (
-        <div className="mb-5 rounded-2xl border border-border/80 bg-gradient-to-r from-sand/50 to-card px-4 py-3.5 text-sm shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 font-semibold">
-              <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden="true" />
-              {t('wizard.soilTestTitle')}
-            </span>
-            {farm.soilTest.testedAt ? (
-              <span className="text-xs text-muted-foreground">
-                {formatDate(farm.soilTest.testedAt, i18n.language)}
-              </span>
-            ) : null}
-          </div>
-          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {farm.soilTest.ph !== undefined ? <span>{t('wizard.soilTest.ph')}: {farm.soilTest.ph}</span> : null}
-            {farm.soilTest.organicMatterPercent !== undefined ? (
-              <span>{t('wizard.soilTest.organicMatter')}: {farm.soilTest.organicMatterPercent}</span>
-            ) : null}
-            {farm.soilTest.nitrogenPpm !== undefined ? (
-              <span>{t('wizard.soilTest.nitrogen')}: {farm.soilTest.nitrogenPpm}</span>
-            ) : null}
-            {farm.soilTest.phosphorusPpm !== undefined ? (
-              <span>{t('wizard.soilTest.phosphorus')}: {farm.soilTest.phosphorusPpm}</span>
-            ) : null}
-            {farm.soilTest.potassiumPpm !== undefined ? (
-              <span>{t('wizard.soilTest.potassium')}: {farm.soilTest.potassiumPpm}</span>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
+      <FarmSoilCard farm={farm} />
 
       {farm.notes ? (
         <div className="mb-5 rounded-2xl border border-border/80 bg-card/70 px-4 py-3.5 text-sm shadow-xs">
@@ -453,6 +439,8 @@ export default function FarmDetailPage() {
       <FarmNdviCard farmId={farm.id} />
       <FarmAnomalyCard farmId={farm.id} />
       <FarmLedgerCard farmId={farm.id} canWrite={Boolean(user && user.id === farm.owner)} />
+      <FarmCreditCard farmId={farm.id} />
+      <FarmSustainabilityCard farmId={farm.id} canWrite={Boolean(user && user.id === farm.owner)} />
 
       <Tabs value={tab} onValueChange={onTabChange}>
         <TabsList aria-label={t('farm.tabsLabel')}>

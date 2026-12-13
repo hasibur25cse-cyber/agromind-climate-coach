@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -41,6 +41,7 @@ import type {
 } from '@/api/types';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 import { MarketForecastCard } from '@/components/domain/viz/InsightsCards';
+import { EXPORT_CHECKLIST, EXPORT_CHECKLIST_STORAGE_KEY } from '@/lib/exportChecklist';
 
 /**
  * Crop Market tab (Round 2, Phase B1 — plan point 1).
@@ -598,6 +599,71 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
   );
 }
 
+/**
+ * Export-readiness checklist (Round 4 Track D point 11): collapsed section
+ * on the market list view. Ticks live only in this browser's localStorage
+ * — no server state. Items are source-labelled general guidance.
+ */
+function ExportChecklistSection() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'en' ? 'en' : 'bn';
+  const [checked, setChecked] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = window.localStorage.getItem(EXPORT_CHECKLIST_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(EXPORT_CHECKLIST_STORAGE_KEY, JSON.stringify(checked));
+    } catch {
+      // Storage unavailable (private mode) — ticks simply do not persist.
+    }
+  }, [checked]);
+
+  const done = EXPORT_CHECKLIST.filter((item) => checked[item.key]).length;
+
+  return (
+    <CollapsibleSection
+      className="mt-6"
+      title={t('market.exportChecklist.title')}
+      description={t('market.exportChecklist.subtitle')}
+      icon={<Globe2 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+    >
+      <p className="mb-3 text-sm font-semibold">
+        {t('market.exportChecklist.progress', { done, total: EXPORT_CHECKLIST.length })}
+      </p>
+      <ul className="space-y-3">
+        {EXPORT_CHECKLIST.map((item) => (
+          <li key={item.key}>
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-border/70 px-3.5 py-3">
+              <input
+                type="checkbox"
+                className="mt-1 h-5 w-5 shrink-0 accent-[hsl(var(--primary))]"
+                checked={Boolean(checked[item.key])}
+                onChange={(event) =>
+                  setChecked((prev) => ({ ...prev, [item.key]: event.target.checked }))
+                }
+              />
+              <span className="min-w-0 text-sm leading-6">
+                <span className="block font-semibold">{item.title[lang]}</span>
+                <span className="block text-muted-foreground">{item.body[lang]}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{item.source[lang]}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <Alert variant="warning" className="mt-4">
+        <p className="text-sm leading-6">{t('market.exportChecklist.disclaimer')}</p>
+      </Alert>
+    </CollapsibleSection>
+  );
+}
+
 export default function MarketPage() {
   const { t, i18n } = useTranslation();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -630,6 +696,7 @@ export default function MarketPage() {
               ))}
             </div>
           )}
+          <ExportChecklistSection />
         </>
       ) : detailQuery.isLoading ? (
         <InlineSkeleton lines={4} />
