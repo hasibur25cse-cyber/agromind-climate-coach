@@ -16,7 +16,8 @@ import { API_BASE_URL } from './api';
 export type LiveEventType =
   | 'community.post.created'
   | 'officer_advice.created'
-  | 'risk.alert';
+  | 'risk.alert'
+  | 'marketplace.request.created';
 
 export interface LiveEvent {
   id: string;
