@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Activity, BellRing, ClipboardList, ExternalLink, MessageSquareQuote, RefreshCw, Sprout, TrendingUp } from 'lucide-react';
+import { Activity, BellRing, ChevronDown, ClipboardList, MessageSquareQuote, RefreshCw, Sprout } from 'lucide-react';
 import type { Farm } from '@/api/types';
 import { useImpact } from '@/api/hooks';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,7 @@ function eventKey(action: string): string {
 export function ImpactTab({ farm }: { farm: Farm }) {
   const { t, i18n } = useTranslation();
   const impactQuery = useImpact(farm.id);
+  const [openList, setOpenList] = useState<'alerts' | 'advice' | 'feedback' | null>(null);
   const data = impactQuery.data;
 
   const totalFeedback =
@@ -84,72 +86,133 @@ export function ImpactTab({ farm }: { farm: Farm }) {
 
       <Alert variant="info">{t('impact.noEstimates')}</Alert>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />
-            {t('market.title')}
-          </CardTitle>
-          <CardDescription>{t('market.subtitle')}</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Alert variant="warning" title={t('market.notIntegratedTitle')}>
-            {t('market.notIntegratedBody')}
-          </Alert>
-          <p className="text-sm text-muted-foreground">{t('market.honestyNote')}</p>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <a
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
-              href="http://www.dam.gov.bd/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('market.damLink')}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-            <a
-              className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline"
-              href="https://bbs.gov.bd/"
-              target="_blank"
-              rel="noreferrer"
-            >
-              {t('market.bbsLink')}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </a>
-          </div>
-        </CardContent>
-      </Card>
-
       {!hasAny ? (
         <MotivatingEmpty title={t('impact.nothingTitle')} description={t('impact.nothingBody')} />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
-            {[
-              { label: t('impact.alertsSent'), value: data?.totalAlertsSent ?? 0, icon: BellRing, tone: 'bg-warning-soft text-warning' },
-              { label: t('impact.adviceGiven'), value: data?.adviceGivenCount ?? 0, icon: ClipboardList, tone: 'bg-primary-soft text-primary' },
-              { label: t('impact.feedbackCount'), value: data?.feedbackRecordedCount ?? 0, icon: MessageSquareQuote, tone: 'bg-accent-soft text-accent' },
-            ].map((item) => {
+            {(
+              [
+                { key: 'alerts' as const, label: t('impact.alertsSent'), value: data?.totalAlertsSent ?? 0, icon: BellRing, tone: 'bg-warning-soft text-warning' },
+                { key: 'advice' as const, label: t('impact.adviceGiven'), value: data?.adviceGivenCount ?? 0, icon: ClipboardList, tone: 'bg-primary-soft text-primary' },
+                { key: 'feedback' as const, label: t('impact.feedbackCount'), value: data?.feedbackRecordedCount ?? 0, icon: MessageSquareQuote, tone: 'bg-accent-soft text-accent' },
+              ]
+            ).map((item) => {
               const Icon = item.icon;
+              const isOpen = openList === item.key;
               return (
-                <Card key={item.label}>
-                  <CardContent className="p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-semibold text-muted-foreground">{item.label}</p>
-                        <p className="mt-2 text-3xl font-bold tabular-nums">
+                <Card key={item.key} className={isOpen ? 'ring-2 ring-primary/40' : undefined}>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    aria-label={`${item.label} — ${t('impact.viewList')}`}
+                    onClick={() => setOpenList(isOpen ? null : item.key)}
+                    className="block min-h-11 w-full rounded-xl p-5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span>
+                        <span className="block text-xs font-semibold text-muted-foreground">{item.label}</span>
+                        <span className="mt-2 block text-3xl font-bold tabular-nums">
                           {formatNumber(item.value, i18n.language)}
-                        </p>
-                      </div>
+                        </span>
+                        <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary">
+                          {t('impact.viewList')}
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                            aria-hidden="true"
+                          />
+                        </span>
+                      </span>
                       <span className={`grid h-10 w-10 place-items-center rounded-lg ${item.tone}`}>
                         <Icon className="h-5 w-5" aria-hidden="true" />
                       </span>
-                    </div>
-                  </CardContent>
+                    </span>
+                  </button>
                 </Card>
               );
             })}
           </div>
+
+          {openList ? (
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">
+                  {t(
+                    openList === 'alerts'
+                      ? 'impact.alertsListTitle'
+                      : openList === 'advice'
+                        ? 'impact.adviceListTitle'
+                        : 'impact.feedbackListTitle',
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {openList === 'alerts' ? (
+                  (data?.lists?.alerts ?? []).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('impact.listEmpty')}</p>
+                  ) : (
+                    <ol className="space-y-2.5">
+                      {(data?.lists?.alerts ?? []).map((alert, index) => (
+                        <li key={`${alert.at}-${index}`} className="text-sm">
+                          <span className="font-semibold">{t('impact.alertIssued')}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {formatDateTime(alert.at, i18n.language)}
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )
+                ) : openList === 'advice' ? (
+                  (data?.lists?.advice ?? []).length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{t('impact.listEmpty')}</p>
+                  ) : (
+                    <ol className="space-y-4">
+                      {(data?.lists?.advice ?? []).map((advice) => (
+                        <li key={advice.id} className="text-sm">
+                          <p className="text-xs text-muted-foreground">
+                            {formatDateTime(advice.at, i18n.language)} · {t('common.confidence')}:{' '}
+                            {t(`confidence.${advice.confidence}`, { defaultValue: t('common.unknown') })}
+                          </p>
+                          <p className="mt-1 font-semibold">{t('impact.adviceActions')}</p>
+                          <ul className="mt-0.5 list-disc space-y-0.5 ps-5 leading-6">
+                            {advice.actions.map((action, index) => (
+                              <li key={index}>{action}</li>
+                            ))}
+                          </ul>
+                          {advice.whyThisAdvice ? (
+                            <p className="mt-1 leading-6 text-muted-foreground">{advice.whyThisAdvice}</p>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ol>
+                  )
+                ) : (data?.lists?.feedback ?? []).length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{t('impact.listEmpty')}</p>
+                ) : (
+                  <ol className="space-y-2.5">
+                    {(data?.lists?.feedback ?? []).map((feedback) => (
+                      <li key={feedback.id} className="text-sm">
+                        <span className="font-semibold">
+                          {t('impact.followedLabel')}:{' '}
+                          {t(
+                            feedback.followed === 'yes'
+                              ? 'impact.followedYes'
+                              : feedback.followed === 'partly'
+                                ? 'impact.followedPartly'
+                                : 'impact.followedNo',
+                          )}
+                        </span>
+                        {feedback.note ? <span className="block leading-6">{feedback.note}</span> : null}
+                        <span className="block text-xs text-muted-foreground">
+                          {formatDateTime(feedback.at, i18n.language)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </CardContent>
+            </Card>
+          ) : null}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
@@ -211,7 +274,7 @@ export function ImpactTab({ farm }: { farm: Farm }) {
                         <div className="min-w-0">
                           <p className="font-semibold">{t(eventKey(event.action))}</p>
                           <p className="text-xs text-muted-foreground">
-                            {formatDateTime(event.at, i18n.language)} · <span className="font-mono text-2xs">{event.action}</span>
+                            {formatDateTime(event.at, i18n.language)}
                           </p>
                         </div>
                       </li>

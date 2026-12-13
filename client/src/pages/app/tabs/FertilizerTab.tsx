@@ -668,6 +668,21 @@ function DosageSection({ farmId, language, t }: {
               </div>
             ) : null}
 
+            {result.warnings?.length ? (
+              <Alert variant="warning" title={t('fertilizer.dose.doNotUseTitle')}>
+                <ul className="list-disc space-y-1 ps-5">
+                  {result.warnings.map((warning) => (
+                    <li key={warning.textEn}>
+                      {language === 'bn' ? warning.textBn : warning.textEn}{' '}
+                      <span className="text-xs text-muted-foreground">
+                        ({t('fertilizer.dose.doNotUseSource', { page: warning.page })})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </Alert>
+            ) : null}
+
             {result.source ? (
               <a
                 href={result.source.url}

@@ -15,26 +15,31 @@ import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
 
-function todayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
-}
-
-function oneYearAgoIso(): string {
+function isoDaysAgo(daysAgo: number): string {
   const date = new Date();
-  date.setFullYear(date.getFullYear() - 1);
+  date.setDate(date.getDate() - daysAgo);
   const offset = date.getTimezoneOffset();
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
 }
 
+/**
+ * Default period (fix 2026-12-13): the old default ended TODAY, but the
+ * server requires a retrospective period ending before today — so
+ * pressing "run" with the untouched defaults always errored. Default
+ * to the last 365 days ending yesterday, which always validates.
+ */
+export function defaultBacktestPeriod(): { start: string; end: string } {
+  return { start: isoDaysAgo(365), end: isoDaysAgo(1) };
+}
+
 export function BacktestTab({ farm }: { farm: Farm }) {
   const { t, i18n } = useTranslation();
-  const [start, setStart] = useState(oneYearAgoIso());
-  const [end, setEnd] = useState(todayIso());
+  const [start, setStart] = useState(() => defaultBacktestPeriod().start);
+  const [end, setEnd] = useState(() => defaultBacktestPeriod().end);
   const [errors, setErrors] = useState<{ start?: string; end?: string }>({});
   const backtest = useBacktest(farm.id);
-  const today = todayIso();
+  const today = isoDaysAgo(0);
+  const yesterday = isoDaysAgo(1);
 
   const validate = (): boolean => {
     const next: { start?: string; end?: string } = {};
@@ -43,7 +48,7 @@ export function BacktestTab({ farm }: { farm: Farm }) {
     if (start && end) {
       if (new Date(start) > new Date(end)) {
         next.end = t('backtest.dateOrder');
-      } else if (new Date(end) > new Date(`${today}T23:59:59`)) {
+      } else if (end >= today) {
         next.end = t('backtest.dateFuture');
       } else {
         const days = (new Date(end).getTime() - new Date(start).getTime()) / 86_400_000;
@@ -98,7 +103,7 @@ export function BacktestTab({ farm }: { farm: Farm }) {
                 id="backtest-start"
                 type="date"
                 className="mt-1.5"
-                max={today}
+                max={yesterday}
                 value={start}
                 onChange={(event) => setStart(event.target.value)}
                 aria-invalid={Boolean(errors.start)}
@@ -111,7 +116,7 @@ export function BacktestTab({ farm }: { farm: Farm }) {
                 id="backtest-end"
                 type="date"
                 className="mt-1.5"
-                max={today}
+                max={yesterday}
                 min={start || undefined}
                 value={end}
                 onChange={(event) => setEnd(event.target.value)}
@@ -136,7 +141,13 @@ export function BacktestTab({ farm }: { farm: Farm }) {
         </Alert>
       ) : null}
 
-      {result ? (
+      {result && result.status === 'no_data' ? (
+        <EmptyState
+          icon={History}
+          title={t('backtest.noDataTitle')}
+          description={t('backtest.noDataBody')}
+        />
+      ) : result ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[

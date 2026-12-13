@@ -46,6 +46,7 @@ import { ConfidenceBadge } from '@/components/common/RiskBadge';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDateTime, relativeTime } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
+import { isTtsSupported, speakText, stopSpeaking } from '@/lib/tts';
 
 const feedbackIcons = {
   yes: ThumbsUp,
@@ -84,7 +85,7 @@ function AdviceAction({
   );
 }
 
-function AskAdvisorCard({ language }: { language: 'bn' | 'en' }) {
+function AskAdvisorCard({ language, farmId }: { language: 'bn' | 'en'; farmId: string }) {
   const { t } = useTranslation();
   const { toast } = useToast();
   const ask = useAskAdvisor();
@@ -95,7 +96,7 @@ function AskAdvisorCard({ language }: { language: 'bn' | 'en' }) {
     const trimmed = question.trim();
     if (trimmed.length < 3) return;
     try {
-      setResult(await ask.mutateAsync({ question: trimmed, language }));
+      setResult(await ask.mutateAsync({ question: trimmed, language, farmId }));
     } catch (error) {
       toast({ description: getApiErrorMessage(error, t), variant: 'error' });
     }
@@ -448,42 +449,10 @@ export function AdviceTab({ farm }: { farm: Farm }) {
   const [feedbackNote, setFeedbackNote] = useState('');
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
-  const [ttsSupported, setTtsSupported] = useState(
-    () =>
-      typeof window !== 'undefined' &&
-      'speechSynthesis' in window &&
-      'SpeechSynthesisUtterance' in window,
-  );
-  const [banglaVoice, setBanglaVoice] = useState<SpeechSynthesisVoice | null>(null);
-  const [voicesReady, setVoicesReady] = useState(false);
-
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      !('speechSynthesis' in window) ||
-      !('SpeechSynthesisUtterance' in window)
-    ) {
-      setTtsSupported(false);
-      setVoicesReady(true);
-      return;
-    }
-
-    const loadVoices = () => {
-      const voice = window.speechSynthesis
-        .getVoices()
-        .find((candidate) => candidate.lang.toLowerCase().startsWith('bn')) ?? null;
-      setBanglaVoice(voice);
-      setVoicesReady(true);
-    };
-
-    loadVoices();
-    window.speechSynthesis.addEventListener('voiceschanged', loadVoices);
-    const timer = window.setTimeout(loadVoices, 1200);
-    return () => {
-      window.speechSynthesis.removeEventListener('voiceschanged', loadVoices);
-      window.clearTimeout(timer);
-    };
-  }, []);
+  // Read-aloud is available whenever the browser has speechSynthesis at
+  // all. A missing Bangla voice must not disable it (most phones have
+  // none installed) — the browser default voice is used instead.
+  const [ttsSupported] = useState(() => isTtsSupported());
 
   useEffect(() => {
     setFeedbackChoice(latest?.feedback?.followed ?? null);
@@ -491,12 +460,7 @@ export function AdviceTab({ farm }: { farm: Farm }) {
     setFeedbackError(null);
   }, [latest?.id, latest?.feedback?.followed]);
 
-  useEffect(
-    () => () => {
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-    },
-    [],
-  );
+  useEffect(() => () => stopSpeaking(), []);
 
   const handleGenerate = async () => {
     try {
@@ -507,16 +471,12 @@ export function AdviceTab({ farm }: { farm: Farm }) {
   };
 
   const targetLanguage = latest?.language === 'en' ? 'en' : 'bn';
-  const ttsAvailable = ttsSupported && voicesReady && (targetLanguage === 'en' || Boolean(banglaVoice));
+  const ttsAvailable = ttsSupported;
 
   const handleSpeak = () => {
     if (!latest) return;
-    if (!ttsAvailable) {
-      toast({ description: t('advice.ttsUnsupported'), variant: 'warning' });
-      return;
-    }
     if (speaking) {
-      window.speechSynthesis.cancel();
+      stopSpeaking();
       setSpeaking(false);
       return;
     }
@@ -524,24 +484,18 @@ export function AdviceTab({ farm }: { farm: Farm }) {
       ...latest.actions.map((action, index) => `${t('advice.actionNumber', { number: index + 1 })}. ${action.text}`),
       latest.whyThisAdvice,
     ].join('. ');
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = targetLanguage === 'en' ? 'en-US' : 'bn-BD';
-    utterance.rate = targetLanguage === 'en' ? 0.95 : 0.85;
-    const matchingVoice = window.speechSynthesis
-      .getVoices()
-      .find((voice) => voice.lang.toLowerCase().startsWith(targetLanguage));
-    if (!matchingVoice && targetLanguage === 'bn') {
+    const started = speakText(text, {
+      language: targetLanguage,
+      onEnd: () => setSpeaking(false),
+      onError: () => {
+        setSpeaking(false);
+        toast({ description: t('advice.ttsUnsupported'), variant: 'warning' });
+      },
+    });
+    if (!started) {
       toast({ description: t('advice.ttsUnsupported'), variant: 'warning' });
       return;
     }
-    if (matchingVoice) utterance.voice = matchingVoice;
-    utterance.onend = () => setSpeaking(false);
-    utterance.onerror = () => {
-      setSpeaking(false);
-      toast({ description: t('advice.ttsUnsupported'), variant: 'warning' });
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
     setSpeaking(true);
   };
 
@@ -622,7 +576,7 @@ export function AdviceTab({ farm }: { farm: Farm }) {
               aria-live="polite"
               className="min-h-5 text-2xs leading-5 text-muted-foreground"
             >
-              {latest && !ttsAvailable && voicesReady ? t('advice.ttsUnsupported') : '\u00A0'}
+              {latest && !ttsAvailable ? t('advice.ttsUnsupported') : t('advice.ttsFallback')}
             </p>
           </div>
           <Button size="sm" onClick={handleGenerate} loading={generate.isPending} loadingLabel={t('advice.generating')}>
@@ -633,7 +587,7 @@ export function AdviceTab({ farm }: { farm: Farm }) {
 
       <p className="text-xs text-muted-foreground">{t('advice.languageNote')}</p>
 
-      <AskAdvisorCard language={language} />
+      <AskAdvisorCard language={language} farmId={farm.id} />
 
       {generate.isPending ? (
         <div className="flex items-center gap-3 rounded-xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm" role="status">
