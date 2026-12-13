@@ -10,7 +10,7 @@ export function formatNumber(
   language: string,
   options?: Intl.NumberFormatOptions,
 ): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return '—';
+  if (value === null || value === undefined || !Number.isFinite(value)) return '—';
   try {
     return new Intl.NumberFormat(language === 'en' ? 'en-BD' : 'bn-BD', options).format(value);
   } catch {
@@ -78,7 +78,7 @@ export function relativeTime(
       }
     }
   }
-  return t('common.naValue');
+  return t('common.justNow');
 }
 
 export function daysSince(value: string | Date | null | undefined): number | null {

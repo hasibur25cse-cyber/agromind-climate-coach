@@ -53,6 +53,8 @@ export const ERROR_CODE_MESSAGES: Record<string, string> = {
   TIMEOUT: 'errors.timeout',
   INVALID_CREDENTIALS: 'errors.invalidCredentials',
   EMAIL_EXISTS: 'errors.emailExists',
+  OFFICER_NOT_APPROVED: 'errors.officerNotApproved',
+  DISTRICT_REQUIRED: 'errors.districtRequired',
   VALIDATION_ERROR: 'errors.validation',
   UNAUTHORIZED: 'errors.unauthorized',
   FORBIDDEN: 'errors.forbidden',
