@@ -21,7 +21,7 @@ import {
  */
 export function PushToggle() {
   const { t } = useTranslation();
-  const [state, setState] = useState<PushState | 'loading'>('loading');
+  const [state, setState] = useState<PushState | 'loading' | 'error'>('loading');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testMessage, setTestMessage] = useState<string | null>(null);
@@ -33,7 +33,9 @@ export function PushToggle() {
         if (!cancelled) setState(next);
       })
       .catch(() => {
-        if (!cancelled) setState('not-configured');
+        // A failed state read (network/server) must not masquerade as
+        // "push not configured on the server" (audit track E).
+        if (!cancelled) setState('error');
       });
     return () => {
       cancelled = true;
@@ -49,7 +51,7 @@ export function PushToggle() {
     } catch {
       setError(t('push.error'));
       // Re-read the real state so the switch never lies.
-      setState(await getPushState().catch(() => 'unsubscribed'));
+      setState(await getPushState().catch(() => 'error' as const));
     } finally {
       setBusy(false);
     }
@@ -85,6 +87,8 @@ export function PushToggle() {
         <p className="text-sm text-muted-foreground" aria-busy="true">
           …
         </p>
+      ) : state === 'error' ? (
+        <Alert variant="warning">{t('push.error')}</Alert>
       ) : state === 'unsupported' ? (
         <Alert variant="info">{t('push.unsupported')}</Alert>
       ) : state === 'not-configured' ? (

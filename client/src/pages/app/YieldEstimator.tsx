@@ -41,7 +41,17 @@ export function YieldEstimator({ cropKey }: { cropKey: string | null }) {
     });
   }, [info, variant, amount, unit]);
 
-  if (!cropKey || !info?.available || !variant) return null;
+  if (!cropKey) return null;
+  if (query.isPending) {
+    return (
+      <section aria-label={t('yield.title')} aria-busy="true" className="rounded-2xl border border-border/80 bg-card p-4 shadow-xs">
+        <div className="h-20 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
+        <span className="sr-only">{t('common.loading')}</span>
+      </section>
+    );
+  }
+  if (!info?.available || !variant) return null;
+  const amountInvalid = amount.trim() !== '' && !(Number(amount) > 0);
 
   const fmt = (value: number, digits = 0): string =>
     value.toLocaleString(bn ? 'bn-BD' : 'en-US', {
@@ -77,7 +87,7 @@ export function YieldEstimator({ cropKey }: { cropKey: string | null }) {
           />
         </label>
         <select
-          aria-label={t('yield.landAmount')}
+          aria-label={t('yield.unit')}
           value={unit}
           onChange={(e) => setUnit(e.target.value as LandUnit)}
           className={inputClass}
@@ -104,6 +114,9 @@ export function YieldEstimator({ cropKey }: { cropKey: string | null }) {
         ) : null}
       </div>
 
+      {amountInvalid ? (
+        <p role="alert" className="mt-2 text-xs font-medium text-destructive">{t('yield.amountInvalid')}</p>
+      ) : null}
       {estimate ? (
         <div className="mt-3 space-y-1">
           <p className="text-base font-semibold">

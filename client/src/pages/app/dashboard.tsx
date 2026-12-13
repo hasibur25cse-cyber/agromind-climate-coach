@@ -24,6 +24,7 @@ import { PageHeader, EmptyState, ErrorState, PageSkeleton, DataQualityBanner, Se
 import { RiskCards } from '@/components/domain/RiskCards';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
 import { ConfidenceBadge } from '@/components/common/RiskBadge';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
@@ -224,18 +225,19 @@ export default function DashboardPage() {
             <label htmlFor="farm-switcher" className="block text-2xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
               {t('dashboard.farmSwitcher')}
             </label>
-            <select
+            <SearchableSelect
               id="farm-switcher"
-              value={selectedFarm?.id}
-              onChange={(event) => setSearchParams({ farm: event.target.value })}
-              className="mt-0.5 w-full min-w-0 border-0 bg-transparent p-0 text-base font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {farms.map((farm) => (
-                <option key={farm.id} value={farm.id}>
-                  {farm.name} — {farm.upazila}, {farm.district}
-                </option>
-              ))}
-            </select>
+              value={selectedFarm?.id ?? ''}
+              allowClear={false}
+              onChange={(farmId) => setSearchParams({ farm: farmId })}
+              options={farms.map((farm) => ({
+                value: farm.id,
+                label: `${farm.name} — ${farm.upazila}, ${farm.district}`,
+                searchText: `${farm.name} ${farm.upazila} ${farm.district}`,
+              }))}
+              className="mt-0.5 min-w-0"
+              inputClassName="text-base font-semibold"
+            />
       </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">

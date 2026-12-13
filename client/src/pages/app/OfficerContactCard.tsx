@@ -49,6 +49,13 @@ export function OfficerContactCard({ farmId }: { farmId: string }) {
       <CardContent className="flex flex-col gap-4">
         {contactQuery.isPending ? (
           <InlineSkeleton lines={2} />
+        ) : contactQuery.isError ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{t('errors.network')}</span>
+            <Button variant="outline" size="sm" onClick={() => void contactQuery.refetch()}>
+              {t('common.retry')}
+            </Button>
+          </div>
         ) : !primary ? (
           <p className="text-sm text-muted-foreground">{t('officerContact.none')}</p>
         ) : (
@@ -71,7 +78,16 @@ export function OfficerContactCard({ farmId }: { farmId: string }) {
           </div>
         )}
 
-        {messages.length > 0 ? (
+        {messagesQuery.isPending ? (
+          <InlineSkeleton lines={2} />
+        ) : messagesQuery.isError ? (
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{t('errors.network')}</span>
+            <Button variant="outline" size="sm" onClick={() => void messagesQuery.refetch()}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        ) : messages.length > 0 ? (
           <div className="flex flex-col gap-2">
             {messages.map((message) => (
               <div
@@ -86,7 +102,7 @@ export function OfficerContactCard({ farmId }: { farmId: string }) {
                 <p className="text-xs font-semibold opacity-80">
                   {message.senderRole === 'farmer' ? t('officerContact.you') : t('officerContact.officer')}
                 </p>
-                <p className="whitespace-pre-line">{message.body}</p>
+                <p className="whitespace-pre-line break-words">{message.body}</p>
               </div>
             ))}
           </div>

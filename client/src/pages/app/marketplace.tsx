@@ -24,6 +24,7 @@ import type {
 } from '@/api/types';
 import { EmptyState, ErrorState, ListSkeleton, PageHeader } from '@/components/common/States';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -37,12 +38,9 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { useEventStream } from '@/lib/useEventStream';
 import { useDistricts } from '@/api/hooks';
 import {
-  districtLabel,
   districtMatches,
-  findDistrict,
   localizedDistrictName,
   resolveDistrictLang,
-  sortDistrictsByName,
 } from '@/lib/districts';
 import { formatDate, formatNumber } from '@/lib/utils';
 
@@ -81,112 +79,19 @@ function listingTitleOf(request: MarketplaceRequest): string {
 
 
 /**
- * Searchable district dropdown over all 64 districts (fix track D,
- * issue 18). Type to filter by Bangla or English name; the stored value
- * is always the canonical English district name, the label shown is in
- * the UI language only.
+ * Searchable district dropdown over all 64 districts — now the shared
+ * DistrictSelect (audit issue 28), kept under this name for the two call
+ * sites below. Type to filter by Bangla or English name; the stored value
+ * is always the canonical English district name.
  */
-export function DistrictPicker({
-  id,
-  value,
-  onChange,
-  allowAll = false,
-}: {
+export function DistrictPicker(props: {
   id: string;
   value: string;
   onChange: (district: string) => void;
   allowAll?: boolean;
 }) {
-  const { t, i18n } = useTranslation();
-  const lang = resolveDistrictLang(i18n.language);
-  const districtsQuery = useDistricts();
-  const districts = useMemo(
-    () => sortDistrictsByName(districtsQuery.data?.districts ?? [], lang),
-    [districtsQuery.data, lang],
-  );
-  const [query, setQuery] = useState<string | null>(null);
-  const [open, setOpen] = useState(false);
-  const selected = findDistrict(districts, value);
-  const displayValue = query ?? (value ? localizedDistrictName(districts, value, lang) : '');
-  const needle = (query ?? '').trim().toLowerCase();
-  const options = needle
-    ? districts.filter(
-        (district) =>
-          district.district.toLowerCase().includes(needle) || district.districtBn.includes(query!.trim()),
-      )
-    : districts;
-
-  const choose = (district: string) => {
-    onChange(district);
-    setQuery(null);
-    setOpen(false);
-  };
-
-  return (
-    <div className="relative">
-      <Input
-        id={id}
-        value={displayValue}
-        placeholder={t('marketplace.filter.districtSearch')}
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={open}
-        aria-controls={`${id}-options`}
-        onFocus={() => setOpen(true)}
-        onClick={() => setOpen(true)}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setOpen(true);
-        }}
-        onBlur={() => {
-          // Keep the chosen district; discard an unfinished search text.
-          window.setTimeout(() => {
-            setOpen(false);
-            setQuery(null);
-          }, 150);
-        }}
-      />
-      {open ? (
-        <ul
-          id={`${id}-options`}
-          role="listbox"
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-border bg-card p-1 shadow-lg"
-        >
-          {allowAll ? (
-            <li>
-              <button
-                type="button"
-                role="option"
-                aria-selected={value === ''}
-                className="min-h-11 w-full rounded-lg px-3 text-start text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose('')}
-              >
-                {t('marketplace.filter.allDistricts')}
-              </button>
-            </li>
-          ) : null}
-          {options.map((district) => (
-            <li key={district.district}>
-              <button
-                type="button"
-                role="option"
-                aria-selected={selected?.district === district.district}
-                className="min-h-11 w-full rounded-lg px-3 text-start text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(district.district)}
-              >
-                {districtLabel(district, lang)}
-              </button>
-            </li>
-          ))}
-          {options.length === 0 ? (
-            <li className="px-3 py-2 text-sm text-muted-foreground">{t('common.noResults')}</li>
-          ) : null}
-        </ul>
-      ) : null}
-    </div>
-  );
+  const { t } = useTranslation();
+  return <DistrictSelect {...props} placeholder={t('marketplace.filter.districtSearch')} />;
 }
 
 /* ------------------------------------------------------------------ */
@@ -260,9 +165,16 @@ function ListingForm({
         ...(p.priceTk !== undefined && !Number.isNaN(p.priceTk) ? { priceTk: p.priceTk } : {}),
         ...(p.unit?.trim() ? { unit: p.unit.trim() } : {}),
       }));
+    const phoneOk = phone.trim() === '' || /^01[3-9]\d{8}$/.test(phone.trim());
+    const pricesOk =
+      cleanProducts.every((prod) => prod.priceTk === undefined || prod.priceTk >= 0) &&
+      (!expectedPrice || Number(expectedPrice) >= 0) &&
+      (!dailyRate || Number(dailyRate) >= 0);
     const valid =
       title.trim().length >= 2 &&
       district.trim().length >= 2 &&
+      phoneOk &&
+      pricesOk &&
       (type !== 'dealer' || (phone.trim().length >= 6 && cleanProducts.length > 0)) &&
       (type !== 'sale' || (crop.trim() && Number(quantity) > 0));
     if (!valid) {

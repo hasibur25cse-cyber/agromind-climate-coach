@@ -5,7 +5,8 @@ import { Bot, Bug, CalendarCheck, CloudSun, FlaskConical, Send, Sprout, Triangle
 import { QuickActionTiles, type QuickActionTileItem } from '@/components/domain/QuickActionTiles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input, Select } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Label } from '@/components/ui/label';
 import { ErrorState, PageHeader, PageSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
@@ -26,6 +27,7 @@ import { OcrFertilizerCard } from './OcrFertilizerCard';
 import { VoiceQuestionButton } from './VoiceQuestionButton';
 import { mergeTranscript } from '@/lib/speech';
 import { cn } from '@/lib/utils';
+import { getApiErrorMessage } from '@/lib/errors';
 
 interface ChatMessage {
   id: number;
@@ -73,7 +75,8 @@ export default function AssistantPage() {
     requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }));
   };
 
-  const fail = () => toast({ description: t('errors.server'), variant: 'error' });
+  const fail = (error?: unknown) =>
+    toast({ description: error ? getApiErrorMessage(error, t) : t('errors.server'), variant: 'error' });
 
   const askAdvisor = async (
     question: string,
@@ -104,8 +107,8 @@ export default function AssistantPage() {
         history: history.length > 0 ? history : undefined,
       });
       push({ role: 'assistant', text: result.answer, sources: result.sources });
-    } catch {
-      fail();
+    } catch (error) {
+      fail(error);
     } finally {
       setBusyAction(null);
     }
@@ -210,8 +213,8 @@ export default function AssistantPage() {
           push({ role: 'assistant', text: lines });
         }
       }
-    } catch {
-      fail();
+    } catch (error) {
+      fail(error);
     } finally {
       setBusyAction(null);
     }
@@ -219,8 +222,9 @@ export default function AssistantPage() {
 
   const handleSend = async (event: FormEvent) => {
     event.preventDefault();
-    const question = input.trim();
-    if (!question || busyAction) return;
+    // Server accepts at most 500 chars; voice transcripts can run longer.
+    const question = input.trim().slice(0, 500);
+    if (question.length < 3 || busyAction) return;
     const source = inputSource;
     setInput('');
     setInputSource('typed');
@@ -276,35 +280,34 @@ export default function AssistantPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="assistant-farm">{t('assistant.farm')}</Label>
-              <Select
+              <SearchableSelect
                 id="assistant-farm"
                 value={selectedFarm?.id ?? ''}
-                onChange={(event) => {
-                  setSelectedFarmId(event.target.value);
+                allowClear={false}
+                onChange={(farmId) => {
+                  setSelectedFarmId(farmId);
                   setSelectedCrop('');
                 }}
-              >
-                {farms.map((farm) => (
-                  <option key={farm.id} value={farm.id}>
-                    {farm.name} · {farm.district}
-                  </option>
-                ))}
-              </Select>
+                options={farms.map((farm) => ({
+                  value: farm.id,
+                  label: `${farm.name} · ${farm.district}`,
+                  searchText: `${farm.name} ${farm.district} ${farm.upazila}`,
+                }))}
+              />
             </div>
             <div>
               <Label htmlFor="assistant-crop">{t('assistant.crop')}</Label>
-              <Select
+              <SearchableSelect
                 id="assistant-crop"
                 value={selectedCrop}
-                onChange={(event) => setSelectedCrop(event.target.value)}
-              >
-                <option value="">{t('assistant.allCrops')}</option>
-                {crops.map((crop) => (
-                  <option key={crop.entry.name} value={crop.entry.name}>
-                    {crop.entry.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={setSelectedCrop}
+                options={[...new Set(crops.map((crop) => crop.entry.name))].map((name) => ({
+                  value: name,
+                  label: name,
+                }))}
+                placeholder={t('assistant.allCrops')}
+                emptyOptionLabel={t('assistant.allCrops')}
+              />
             </div>
           </div>
 
@@ -320,7 +323,7 @@ export default function AssistantPage() {
                 <div
                   key={message.id}
                   className={cn(
-                    'max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
+                    'max-w-[85%] whitespace-pre-line break-words rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed',
                     message.role === 'user'
                       ? 'self-end bg-primary text-primary-foreground'
                       : 'self-start bg-muted/70',
@@ -353,6 +356,7 @@ export default function AssistantPage() {
 
           <form onSubmit={handleSend} className="flex gap-2">
             <Input
+              maxLength={500}
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder={awaitingSymptoms ? t('assistant.symptomsPlaceholder') : t('assistant.placeholder')}
@@ -369,7 +373,7 @@ export default function AssistantPage() {
                 setInput(mergeTranscript(voiceBaseRef.current, transcript))
               }
             />
-            <Button type="submit" disabled={!input.trim() || busyAction !== null} aria-label={t('assistant.send')}>
+            <Button type="submit" disabled={input.trim().length < 3 || busyAction !== null} aria-label={t('assistant.send')}>
               <Send className="h-4 w-4" aria-hidden="true" />
             </Button>
           </form>

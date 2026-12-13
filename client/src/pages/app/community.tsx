@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/States';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -175,7 +176,7 @@ function CommentsSection({ postId }: { postId: string }) {
                   <span>{comment.author?.name ?? '—'}</span>
                   <AuthorBadge author={comment.author} />
                 </p>
-                <p className="whitespace-pre-line text-sm leading-relaxed">{comment.text}</p>
+                <p className="whitespace-pre-line break-words text-sm leading-relaxed">{comment.text}</p>
               </div>
             </div>
           ))}
@@ -263,7 +264,7 @@ function PostCard({ post }: { post: CommunityPost }) {
           </div>
         ) : null}
 
-        {post.text ? <p className="whitespace-pre-line text-sm leading-relaxed">{post.text}</p> : null}
+        {post.text ? <p className="whitespace-pre-line break-words text-sm leading-relaxed">{post.text}</p> : null}
 
         {post.media?.type === 'photo' && (post.media.url || post.media.dataUrl) ? (
           <img
@@ -696,12 +697,11 @@ function CoopGroupsSection() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="coop-group-district">{t('community.groups.districtLabel')}</Label>
-          <Input
+          <DistrictSelect
             id="coop-group-district"
             value={district}
-            onChange={(event) => setDistrict(event.target.value)}
+            onChange={setDistrict}
             placeholder={t('community.groups.districtPlaceholder')}
-            maxLength={60}
           />
         </div>
         <Button type="submit" size="sm" disabled={createGroup.isPending || !name.trim()}>

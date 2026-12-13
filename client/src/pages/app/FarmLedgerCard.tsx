@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { EmptyState, ErrorState, InlineSkeleton } from '@/components/common/States';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { accentToneClasses, type AccentTone } from '@/components/common/AccentTile';
 import { useAddLedgerEntry, useDeleteLedgerEntry, useFarmLedger } from '@/api/hooks';
 import type {
@@ -297,34 +298,30 @@ export function FarmLedgerCard({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor="ledger-category">{t('ledger.category')}</Label>
-                      <select
+                      <SearchableSelect
                         id="ledger-category"
                         value={category}
-                        onChange={(event) => setCategory(event.target.value as LedgerCategory)}
-                        className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {categories.map((key) => (
-                          <option key={key} value={key}>
-                            {t(`ledger.categories.${key}`)}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(next) => setCategory(next as LedgerCategory)}
+                        allowClear={false}
+                        options={categories.map((key) => ({
+                          value: key,
+                          label: t(`ledger.categories.${key}`),
+                          searchText: key,
+                        }))}
+                        inputClassName="min-h-11 text-sm"
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ledger-crop">{t('ledger.crop')}</Label>
-                      <select
+                      <SearchableSelect
                         id="ledger-crop"
                         value={cropKey}
-                        onChange={(event) => setCropKey(event.target.value)}
-                        className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <option value="">{t('ledger.allCrops')}</option>
-                        {crops.map((crop) => (
-                          <option key={crop} value={crop}>
-                            {crop}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={setCropKey}
+                        options={[...new Set(crops)].map((crop) => ({ value: crop, label: crop }))}
+                        placeholder={t('ledger.allCrops')}
+                        emptyOptionLabel={t('ledger.allCrops')}
+                        inputClassName="min-h-11 text-sm"
+                      />
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="ledger-amount">{t('ledger.amount')}</Label>

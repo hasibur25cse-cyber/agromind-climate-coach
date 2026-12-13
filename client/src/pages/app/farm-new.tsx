@@ -24,13 +24,19 @@ import { Label, FieldError, FieldHint, RequiredMark } from '@/components/ui/labe
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
 import { PageHeader } from '@/components/common/States';
+import {
+  DistrictSelect,
+  SearchableSelect,
+  UpazilaSelect,
+  type SearchableOption,
+} from '@/components/common/SearchableSelect';
 import MapView from '@/components/domain/MapView';
 import { CropPlanningInsights } from './CropPlanningInsights';
 import { useCreateFarm, useCropCatalog, useDistricts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn } from '@/lib/utils';
-import { resolveDistrictLang, sortDistrictsByName, sortUpazilasByName } from '@/lib/districts';
+import { resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 import { SOIL_TYPES, WATER_SOURCES, soilTypeLabel, waterSourceLabel } from '@/lib/labels';
 import type { CreateFarmInput, CropAreaUnit, CropStage, CropTaskType, DistrictRef, FarmCropInput } from '@/api/types';
 
@@ -228,9 +234,19 @@ export default function NewFarmPage() {
         (crop.aliases ?? []).some((alias) => alias.toLowerCase() === lowered),
     );
   }, [cropsQuery.data, cropNameValue]);
-  const upazilas = useMemo(
-    () => sortUpazilasByName(selectedDistrict?.upazilas ?? [], resolveDistrictLang(i18n.language)),
-    [selectedDistrict, i18n.language],
+  // Searchable crop suggestions: label/value in the UI language (as the old
+  // datalist stored), typing either language (or an alias) filters.
+  const cropOptions = useMemo<SearchableOption[]>(
+    () =>
+      (cropsQuery.data ?? []).map((crop) => {
+        const label = i18n.language === 'en' ? crop.nameEn : crop.nameBn;
+        return {
+          value: label,
+          label,
+          searchText: `${crop.nameEn} ${crop.nameBn} ${(crop.aliases ?? []).join(' ')}`,
+        };
+      }),
+    [cropsQuery.data, i18n.language],
   );
 
   useEffect(() => {
@@ -613,19 +629,23 @@ export default function NewFarmPage() {
                         {t('wizard.districtLabel')}
                         <RequiredMark />
                       </Label>
-                      <Select
+                      <DistrictSelect
                         id="district"
+                        name="district"
                         className="mt-1.5"
-                        aria-invalid={Boolean(form.formState.errors.district)}
-                        {...form.register('district')}
-                      >
-                        <option value="">{t('wizard.districtPlaceholder')}</option>
-                        {districts.map((district) => (
-                          <option key={district.district} value={district.district}>
-                            {i18n.language === 'en' ? district.district : district.districtBn}
-                          </option>
-                        ))}
-                      </Select>
+                        placeholder={t('wizard.districtPlaceholder')}
+                        ariaInvalid={Boolean(form.formState.errors.district)}
+                        value={selectedDistrictName}
+                        onChange={(district) => {
+                          form.setValue('district', district, {
+                            shouldValidate: true,
+                            shouldTouch: true,
+                          });
+                          // Upazila belongs to the old district; never keep it.
+                          form.setValue('upazila', '');
+                        }}
+                        onBlur={() => void form.trigger('district')}
+                      />
                       {form.formState.errors.district ? (
                         <FieldError>{form.formState.errors.district.message}</FieldError>
                       ) : null}
@@ -635,22 +655,24 @@ export default function NewFarmPage() {
                         {t('wizard.upazilaLabel')}
                         <RequiredMark />
                       </Label>
-                      <Select
+                      <UpazilaSelect
                         id="upazila"
+                        name="upazila"
                         className="mt-1.5"
-                        disabled={!selectedDistrict}
-                        aria-invalid={Boolean(form.formState.errors.upazila)}
-                        {...form.register('upazila')}
-                      >
-                        <option value="">
-                          {selectedDistrict ? t('wizard.upazilaPlaceholder') : t('wizard.upazilaHint')}
-                        </option>
-                        {upazilas.map((upazila) => (
-                          <option key={upazila.name} value={upazila.name}>
-                            {i18n.language === 'en' ? upazila.name : upazila.nameBn}
-                          </option>
-                        ))}
-                      </Select>
+                        district={selectedDistrictName}
+                        placeholder={
+                          selectedDistrict ? t('wizard.upazilaPlaceholder') : t('wizard.upazilaHint')
+                        }
+                        ariaInvalid={Boolean(form.formState.errors.upazila)}
+                        value={form.watch('upazila')}
+                        onChange={(upazila) =>
+                          form.setValue('upazila', upazila, {
+                            shouldValidate: true,
+                            shouldTouch: true,
+                          })
+                        }
+                        onBlur={() => void form.trigger('upazila')}
+                      />
                       {form.formState.errors.upazila ? (
                         <FieldError>{form.formState.errors.upazila.message}</FieldError>
                       ) : null}
@@ -735,20 +757,23 @@ export default function NewFarmPage() {
                         {t('wizard.cropLabel')}
                         <RequiredMark />
                       </Label>
-                      <Input
+                      <SearchableSelect
                         id="crop-name"
-                        list="crop-suggestions"
+                        name="cropName"
                         className="mt-1.5"
                         placeholder={t('wizard.cropPlaceholder')}
-                        aria-invalid={Boolean(form.formState.errors.cropName)}
-                        {...form.register('cropName')}
+                        ariaInvalid={Boolean(form.formState.errors.cropName)}
+                        options={cropOptions}
+                        allowCustom
+                        value={cropNameValue}
+                        onChange={(cropName) =>
+                          form.setValue('cropName', cropName, {
+                            shouldValidate: true,
+                            shouldTouch: true,
+                          })
+                        }
+                        onBlur={() => void form.trigger('cropName')}
                       />
-                      <datalist id="crop-suggestions">
-                        {(cropsQuery.data ?? []).map((crop) => {
-                          const label = i18n.language === 'en' ? crop.nameEn : crop.nameBn;
-                          return <option key={crop.key} value={label} />;
-                        })}
-                      </datalist>
                       {form.formState.errors.cropName ? (
                         <FieldError>{form.formState.errors.cropName.message}</FieldError>
                       ) : null}
@@ -884,7 +909,7 @@ export default function NewFarmPage() {
                     <h3 className="text-sm font-semibold">{t('wizard.moreCropsTitle')}</h3>
                     <p className="mt-1 text-xs text-muted-foreground">{t('wizard.moreCropsHint')}</p>
                     {extraCrops.map((extra, index) => (
-                    <ExtraCropFields key={index} index={index} value={extra} onChange={updateExtraCrop} onRemove={removeExtraCrop} />
+                    <ExtraCropFields key={index} index={index} value={extra} cropOptions={cropOptions} onChange={updateExtraCrop} onRemove={removeExtraCrop} />
               ))}
                     {extraCrops.length < 10 ? (
                     <Button type="button" variant="outline" size="sm" className="mt-4" onClick={addExtraCrop}>
@@ -901,37 +926,37 @@ export default function NewFarmPage() {
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                       <Label htmlFor="soil">{t('wizard.soilLabel')}</Label>
-                      <Input
+                      <SearchableSelect
                         id="soil"
-                        list="soil-suggestions"
+                        name="soilType"
                         className="mt-1.5"
                         placeholder={t('wizard.soilPlaceholder')}
-                        {...form.register('soilType')}
+                        options={SOIL_TYPES.map((value) => ({
+                          value,
+                          label: t(`soilTypes.${value}`),
+                          searchText: value,
+                        }))}
+                        allowCustom
+                        value={form.watch('soilType')}
+                        onChange={(soilType) => form.setValue('soilType', soilType)}
                       />
-                      <datalist id="soil-suggestions">
-                        {SOIL_TYPES.map((value) => ({ value, label: t(`soilTypes.${value}`) })).map((soil) => (
-                          <option key={soil.value} value={soil.value}>
-                            {soil.label}
-                          </option>
-                        ))}
-                      </datalist>
                     </div>
                     <div>
                       <Label htmlFor="water">{t('wizard.waterLabel')}</Label>
-                      <Input
+                      <SearchableSelect
                         id="water"
-                        list="water-suggestions"
+                        name="waterSource"
                         className="mt-1.5"
                         placeholder={t('wizard.waterPlaceholder')}
-                        {...form.register('waterSource')}
+                        options={WATER_SOURCES.map((value) => ({
+                          value,
+                          label: t(`waterSources.${value}`),
+                          searchText: value,
+                        }))}
+                        allowCustom
+                        value={form.watch('waterSource')}
+                        onChange={(waterSource) => form.setValue('waterSource', waterSource)}
                       />
-                      <datalist id="water-suggestions">
-                        {WATER_SOURCES.map((value) => ({ value, label: t(`waterSources.${value}`) })).map((source) => (
-                          <option key={source.value} value={source.value}>
-                            {source.label}
-                          </option>
-                        ))}
-                      </datalist>
                     </div>
                   </div>
 
@@ -970,7 +995,7 @@ export default function NewFarmPage() {
                         <Input id="soil-source" type="text" maxLength={200} placeholder={t('wizard.soilTest.sourceNotePlaceholder')} className="mt-1.5" {...form.register('soilSourceNote')} />
                       </div>
                     </div>
-                    <p className="mt-2 text-xs text-muted-foreground">{t('wizard.soilTest.sourceHint')}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{t('wizard.soilTestSourceHint')}</p>
                   </details>
 
                   <div>
@@ -1148,11 +1173,13 @@ function toCropInput(entry: ExtraCropForm): FarmCropInput | null {
 function ExtraCropFields({
   index,
   value,
+  cropOptions,
   onChange,
   onRemove,
 }: {
   index: number;
   value: ExtraCropForm;
+  cropOptions: SearchableOption[];
   onChange: (index: number, field: keyof ExtraCropForm, value: string) => void;
   onRemove: (index: number) => void;
 }) {
@@ -1169,11 +1196,14 @@ function ExtraCropFields({
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor={`${prefix}-name`}>{t('farm.crops.name')}</Label>
-          <Input
+          <SearchableSelect
             id={`${prefix}-name`}
             className="mt-1.5"
+            placeholder={t('wizard.cropPlaceholder')}
+            options={cropOptions}
+            allowCustom
             value={value.name}
-            onChange={(event) => onChange(index, 'name', event.target.value)}
+            onChange={(name) => onChange(index, 'name', name)}
           />
         </div>
         <div>

@@ -411,7 +411,9 @@ export default function FarmDetailPage() {
         <span className="text-muted-foreground">
           {t(`farm.location.${farm.locationSource ?? 'district'}`)}
           {' · '}
-          {farm.location.coordinates[1].toFixed(4)}, {farm.location.coordinates[0].toFixed(4)}          
+          {farm.location?.coordinates?.length === 2
+            ? `${farm.location.coordinates[1].toFixed(4)}, ${farm.location.coordinates[0].toFixed(4)}`
+            : '—'}          
     </span>
       </span>
         <Button

@@ -10,6 +10,7 @@ import { cn, formatDate, formatNumber } from '@/lib/utils';
 import { RiskTrajectoryStrip } from '@/components/domain/viz/InsightsCards';
 import { WindImpactCard } from '@/components/domain/WindImpactCard';
 import { Button } from '@/components/ui/button';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 
 /**
  * Dashboard "আগামী ৭ দিনের আবহাওয়া" (next 7 days) forecast card.
@@ -236,18 +237,14 @@ export function DashboardForecastCard({
             >
               {t('forecast.district')}
             </label>
-            <select
+            <DistrictSelect
               id="forecast-district"
               value={district}
-              onChange={(event) => setDistrict(event.target.value)}
-              className="mt-0.5 min-h-11 max-w-[9rem] rounded-lg border border-border bg-transparent px-2 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {districtOptions.map((option) => (
-                <option key={option.district} value={option.district}>
-                  {language === 'en' ? option.district : option.districtBn}
-                </option>
-              ))}
-            </select>
+              onChange={setDistrict}
+              allowClear={false}
+              className="mt-0.5 w-40"
+              inputClassName="min-h-11 text-sm font-semibold"
+            />
           </div>
         ) : null}
       </CardHeader>

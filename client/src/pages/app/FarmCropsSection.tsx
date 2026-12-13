@@ -16,10 +16,11 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { Input, Select } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Label, FieldError } from '@/components/ui/label';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { CropImage } from '@/components/domain/CropImage';
-import { useArchiveCrop, useUpdateFarm } from '@/api/hooks';
+import { useArchiveCrop, useCropCatalog, useUpdateFarm } from '@/api/hooks';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import type { CropStage, CropTaskType, Farm, FarmCropEntry, FarmCropInput } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
 import { cn, daysUntil, formatDate } from '@/lib/utils';
@@ -111,10 +112,12 @@ function CropEditorDialog({
   farm: Farm;
   entry: FarmCropEntry | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const updateFarm = useUpdateFarm(farm.id);
+  const cropsQuery = useCropCatalog();
   const [values, setValues] = useState<CropFormState>(entry ? toFormState(entry) : EMPTY_FORM);
+  const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -127,6 +130,20 @@ function CropEditorDialog({
       setValues((previous) => ({ ...previous, [key]: event.target.value as CropFormState[K] }));
 
   const save = async () => {
+    const area = Number(values.areaValue);
+    if (values.areaValue.trim() !== '' && !(area > 0)) {
+      setFormError(t('validation.positiveNumber'));
+      return;
+    }
+    if (values.plantingDate && values.expectedHarvestDate && values.expectedHarvestDate < values.plantingDate) {
+      setFormError(t('farm.crops.harvestBeforePlanting'));
+      return;
+    }
+    if (Boolean(values.nextTaskType) !== Boolean(values.nextTaskDate)) {
+      setFormError(t('farm.crops.nextTaskPair'));
+      return;
+    }
+    setFormError(null);
     const input = toInput(values, entry ?? undefined);
     const stored = allInputs(farm);
     const editedId = entry ? cropEntryId(entry) : null;
@@ -150,12 +167,26 @@ function CropEditorDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{entry ? t('farm.crops.edit') : t('farm.crops.add')}</DialogTitle>
+          <DialogTitle>{entry ? t('farm.crops.editTitle') : t('farm.crops.add')}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="crop-name">{t('farm.crops.name')}</Label>
-            <Input id="crop-name" value={values.name} onChange={set('name')} />
+            <SearchableSelect
+              id="crop-name"
+              value={values.name}
+              allowCustom
+              placeholder={t('wizard.cropPlaceholder')}
+              options={(cropsQuery.data ?? []).map((crop) => {
+                const label = i18n.language === 'en' ? crop.nameEn : crop.nameBn;
+                return {
+                  value: label,
+                  label,
+                  searchText: `${crop.nameEn} ${crop.nameBn} ${(crop.aliases ?? []).join(' ')}`,
+                };
+              })}
+              onChange={(name) => setValues((previous) => ({ ...previous, name }))}
+            />
           </div>
           <div>
             <Label htmlFor="crop-variety">{t('farm.crops.variety')}</Label>
@@ -222,6 +253,10 @@ function CropEditorDialog({
             <Input id="crop-next-task-note" value={values.nextTaskNote} onChange={set('nextTaskNote')} />
           </div>
         </div>
+        {formError ? <FieldError>{formError}</FieldError> : null}
+        {!values.name.trim() ? (
+          <p className="text-xs text-muted-foreground">{t('farm.crops.nameRequired')}</p>
+        ) : null}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">{t('common.cancel')}</Button>
@@ -262,7 +297,13 @@ function OwnerDialog({
   const set = (key: 'name' | 'phone') => (event: ChangeEvent<HTMLInputElement>) =>
     setValues((previous) => ({ ...previous, [key]: event.target.value }));
 
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const save = async () => {
+    if (values.phone.trim() && !/^01[3-9]\d{8}$/.test(values.phone.trim())) {
+      setPhoneError(t('validation.phone'));
+      return;
+    }
+    setPhoneError(null);
     try {
       await updateFarm.mutateAsync({
         ownerName: values.name.trim() ? values.name.trim() : undefined,
@@ -279,7 +320,7 @@ function OwnerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t('farm.owner.title')}</DialogTitle>
+          <DialogTitle>{t('farm.owner.editTitle')}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -288,7 +329,8 @@ function OwnerDialog({
           </div>
           <div>
             <Label htmlFor="owner-phone">{t('farm.owner.phone')}</Label>
-            <Input id="owner-phone" type="tel" value={values.phone} onChange={set('phone')} />
+            <Input id="owner-phone" type="tel" inputMode="tel" aria-invalid={Boolean(phoneError)} value={values.phone} onChange={set('phone')} />
+            {phoneError ? <FieldError>{phoneError}</FieldError> : null}
           </div>
         </div>
         <DialogFooter>

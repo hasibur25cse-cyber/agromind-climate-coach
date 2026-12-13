@@ -11,8 +11,10 @@ import {
   MapPin,
   Scale,
   Ship,
+  Search,
   Sprout,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   Area,
@@ -31,6 +33,8 @@ import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useMarketCrop, useMarketCrops } from '@/api/hooks';
 import type {
   MarketBilingualText,
@@ -706,7 +710,17 @@ function ExportChecklistSection() {
 export default function MarketPage() {
   const { t, i18n } = useTranslation();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [cropSearch, setCropSearch] = useState('');
   const listQuery = useMarketCrops();
+  const visibleCrops = (listQuery.data?.crops ?? []).filter((crop) => {
+    const needle = cropSearch.trim().toLowerCase();
+    return (
+      !needle ||
+      crop.nameEn.toLowerCase().includes(needle) ||
+      crop.nameBn.includes(cropSearch.trim()) ||
+      crop.key.toLowerCase().includes(needle)
+    );
+  });
   const detailQuery = useMarketCrop(selectedKey);
 
   return (
@@ -729,11 +743,45 @@ export default function MarketPage() {
               <p className="text-sm">{t('market.tab.loadError')}</p>
             </Alert>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(listQuery.data?.crops ?? []).map((crop) => (
-                <CropCard key={crop.key} crop={crop} onSelect={setSelectedKey} />
-              ))}
-            </div>
+            <>
+              <div className="relative mb-4 max-w-md">
+                <Label htmlFor="market-crop-search" className="sr-only">
+                  {t('market.tab.searchPlaceholder')}
+                </Label>
+                <Search
+                  className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Input
+                  id="market-crop-search"
+                  className="ps-9 pe-11"
+                  placeholder={t('market.tab.searchPlaceholder')}
+                  value={cropSearch}
+                  onChange={(event) => setCropSearch(event.target.value)}
+                />
+                {cropSearch ? (
+                  <button
+                    type="button"
+                    aria-label={t('common.clearSelection')}
+                    className="absolute end-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => setCropSearch('')}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              {visibleCrops.length === 0 ? (
+                <p className="py-6 text-center text-sm text-muted-foreground">
+                  {t('market.tab.searchNoMatch')}
+                </p>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {visibleCrops.map((crop) => (
+                    <CropCard key={crop.key} crop={crop} onSelect={setSelectedKey} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
           <ExportChecklistSection />
         </>

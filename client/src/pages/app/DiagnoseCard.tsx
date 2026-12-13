@@ -5,7 +5,7 @@ import { Camera, ImagePlus, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Select } from '@/components/ui/input';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { Label } from '@/components/ui/label';
 import { api } from '@/api/endpoints';
 import type { DiagnoseResult } from '@/api/types';
@@ -136,19 +136,15 @@ export function DiagnoseCard({ cropOptions = [], officerLink }: DiagnoseCardProp
         {cropOptions.length > 0 ? (
           <div>
             <Label htmlFor="diagnose-crop">{t('assistant.diagnose.cropLabel')}</Label>
-            <Select
+            <SearchableSelect
               id="diagnose-crop"
               value={crop}
-              onChange={(event) => setCrop(event.target.value)}
+              onChange={setCrop}
               disabled={busy}
-            >
-              <option value="">{t('assistant.diagnose.cropUnknown')}</option>
-              {cropOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </Select>
+              options={[...new Set(cropOptions)].map((name) => ({ value: name, label: name }))}
+              placeholder={t('assistant.diagnose.cropUnknown')}
+              emptyOptionLabel={t('assistant.diagnose.cropUnknown')}
+            />
           </div>
         ) : null}
 

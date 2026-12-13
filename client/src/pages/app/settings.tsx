@@ -138,7 +138,7 @@ export default function SettingsPage() {
               ].map((row) => (
                 <div key={row.label} className="flex items-start justify-between gap-4 py-3 text-sm">
                   <dt className="text-muted-foreground">{row.label}</dt>
-                  <dd className="text-end font-semibold">{row.value}</dd>
+                  <dd className="min-w-0 break-words text-end font-semibold">{row.value}</dd>
                 </div>
               ))}
             </dl>
