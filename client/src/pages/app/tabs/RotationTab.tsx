@@ -55,6 +55,7 @@ import { Alert } from '@/components/ui/alert';
 import { Input, Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { ErrorState, MotivatingEmpty, StatsSkeleton } from '@/components/common/States';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
 import { RemoteSensingNote } from '@/components/domain/RemoteSensingNote';
@@ -1113,13 +1114,19 @@ export function RotationTab({ farm }: { farm: Farm }) {
                     alt={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
                     className="h-14 w-14 rounded-lg ring-1 ring-border"
                   />
-                  <Input
+                  <SearchableSelect
+                    id={`rotation-crop-${index}`}
                     className="min-w-0 flex-1"
-                    aria-label={t('rotation.cropName')}
-                    list="rotation-crop-options"
+                    ariaLabel={t('rotation.cropName')}
+                    allowCustom
+                    maxLength={120}
+                    options={CROP_KEYS.map((cropKey) => ({
+                      value: cropLabel(t, cropKey),
+                      label: cropLabel(t, cropKey),
+                      searchText: cropKey,
+                    }))}
                     value={row.cropKey ? cropLabel(t, row.cropKey) : row.cropName}
-                    onChange={(event) => {
-                      const cropName = event.target.value;
+                    onChange={(cropName) => {
                       const cropKey = matchCropKey(t, cropName);
                       setRows((previous) =>
                         previous.map((item, itemIndex) =>
@@ -1128,7 +1135,6 @@ export function RotationTab({ farm }: { farm: Farm }) {
                       );
                     }}
                     placeholder={t('rotation.cropNamePlaceholder')}
-                    maxLength={120}
                   />
                 </div>
                 <Select
@@ -1178,11 +1184,6 @@ export function RotationTab({ farm }: { farm: Farm }) {
                 </Button>
               </div>
             ))}
-            <datalist id="rotation-crop-options">
-              {CROP_KEYS.map((cropKey) => (
-                <option key={cropKey} value={cropLabel(t, cropKey)} />
-              ))}
-            </datalist>
           </div>
 
           <div className="flex flex-wrap gap-2">

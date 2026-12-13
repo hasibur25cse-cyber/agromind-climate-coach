@@ -135,7 +135,7 @@ function AskAdvisorCard({ language, farmId }: { language: 'bn' | 'en'; farmId: s
         {result ? (
           <div className="space-y-3 rounded-xl border border-border/70 bg-card/55 p-3.5">
             {result.escalated ? <Alert variant="warning">{t('advisorQa.escalated')}</Alert> : null}
-            <p className="whitespace-pre-line text-sm leading-7">{result.answer}</p>
+            <p className="whitespace-pre-line break-words text-sm leading-7">{result.answer}</p>
             {result.sources.length > 0 ? (
               <div className="space-y-2 border-t border-border/60 pt-3">
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -261,7 +261,7 @@ function OfficerNotesSection({ farmId, canWrite }: { farmId: string; canWrite: b
                     {formatDateTime(note.createdAt, i18n.language)}
                   </p>
                 </div>
-                <p className="mt-2 whitespace-pre-line text-sm leading-7">{note.body}</p>
+                <p className="mt-2 whitespace-pre-line break-words text-sm leading-7">{note.body}</p>
               </CardContent>
             </Card>
           ))}
@@ -423,7 +423,7 @@ function FarmerNotesSection({ farmId }: { farmId: string }) {
                     </div>
                   </div>
                 ) : (
-                  <p className="whitespace-pre-line text-sm leading-7">{note.body}</p>
+                  <p className="whitespace-pre-line break-words text-sm leading-7">{note.body}</p>
                 )}
               </CardContent>
             </Card>
