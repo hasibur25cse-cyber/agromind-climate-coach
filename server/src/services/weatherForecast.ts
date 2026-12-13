@@ -31,7 +31,14 @@ export const FORECAST_DAYS = 7;
 export const FORECAST_USER_AGENT =
   'AgroMind-Climate-Coach/1.0 (+https://agromind-climate-coach.vercel.app)';
 /** One retry after this pause on transient upstream failure (429/5xx/network). */
-export const FORECAST_RETRY_DELAY_MS = 600;
+export const FORECAST_RETRY_DELAY_MS = 300;
+/**
+ * Per-attempt upstream timeout. Kept short (fix 2026-12-13): the old
+ * 15 s x 2 attempts, multiplied by client query retries, left the
+ * dashboard skeleton spinning for ~30 s+ before the browser fallback
+ * even started. 6 s is ample for Open-Meteo's small daily payload.
+ */
+export const FORECAST_TIMEOUT_MS = 6_000;
 
 export interface ForecastDay {
   /** Calendar date in Asia/Dhaka, YYYY-MM-DD. */
@@ -46,6 +53,8 @@ export interface ForecastDay {
   tempMin: number | null;
   /** Maximum wind speed at 10 m, km/h. */
   windMax: number | null;
+  /** Maximum wind gust at 10 m, km/h. Null when not provided. */
+  windGustMax: number | null;
 }
 
 export interface DistrictForecast {
@@ -71,6 +80,7 @@ interface OpenMeteoDaily {
   temperature_2m_max?: unknown;
   temperature_2m_min?: unknown;
   wind_speed_10m_max?: unknown;
+  wind_gusts_10m_max?: unknown;
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -99,6 +109,9 @@ export function parseOpenMeteoDaily(payload: unknown): ForecastDay[] {
     throw new ForecastUpstreamError('Open-Meteo response was missing forecast variables');
   }
   const [precip, precipProb, tempMax, tempMin, wind] = columns as unknown[][];
+  // Gusts are optional in the payload (older cached/upstream shapes may
+  // omit them): missing gusts stay null, they never fail the forecast.
+  const gusts = Array.isArray(daily.wind_gusts_10m_max) ? daily.wind_gusts_10m_max : [];
 
   return daily.time.map((date, index) => {
     if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -111,6 +124,7 @@ export function parseOpenMeteoDaily(payload: unknown): ForecastDay[] {
       tempMax: numberOrNull(tempMax[index]),
       tempMin: numberOrNull(tempMin[index]),
       windMax: numberOrNull(wind[index]),
+      windGustMax: numberOrNull(gusts[index]),
     };
   });
 }
@@ -134,7 +148,7 @@ export function buildOpenMeteoUrl(latitude: number, longitude: number): string {
     latitude: String(latitude),
     longitude: String(longitude),
     daily:
-      'precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max',
+      'precipitation_sum,precipitation_probability_max,temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max',
     timezone: 'Asia/Dhaka',
     forecast_days: String(FORECAST_DAYS),
   });
@@ -171,7 +185,7 @@ async function fetchOpenMeteoPayload(url: string, districtName: string): Promise
     try {
       response = await fetch(url, {
         headers: { Accept: 'application/json', 'User-Agent': FORECAST_USER_AGENT },
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(FORECAST_TIMEOUT_MS),
       });
     } catch (error) {
       if (attempt === 0) {

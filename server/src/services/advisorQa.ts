@@ -29,6 +29,7 @@ import { BANGLADESH_DISTRICTS } from '../data/districts.js';
 import { Farm } from '../models/Farm.js';
 import { RiskSnapshot } from '../models/RiskSnapshot.js';
 import { logger } from '../config/logger.js';
+import { resolveAnswerLanguage } from './answerLanguage.js';
 import { env } from '../config/env.js';
 
 const CHEMICAL_DOSE_PATTERN =
@@ -78,6 +79,8 @@ export function promptInjectionRefusal(
  */
 export const WEAK_MATCH_SCORE = 4;
 
+export { resolveAnswerLanguage };
+
 export const ADVISOR_QA_DISCLAIMER = {
   en: 'This answer is limited to the verified excerpts shown. It is not a pesticide or chemical dose recommendation. Check the product label and ask your local agriculture officer before acting.',
   bn: 'এই উত্তর শুধু দেখানো যাচাইকৃত উদ্ধৃতির মধ্যে সীমাবদ্ধ। এটি কীটনাশক বা রাসায়নিক মাত্রার সুপারিশ নয়। ব্যবস্থা নেওয়ার আগে পণ্যের লেবেল দেখুন এবং স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।',
@@ -94,21 +97,28 @@ export function toSource(chunk: RetrievedQaChunk): IAdvisorSource {
   };
 }
 
+/**
+ * Grounded fallback when the LLM cannot produce an answer. Contract
+ * (2026-12-13 fix): never a bare "no automatic answer" — the farmer
+ * always gets the verified excerpts themselves, framed in their own
+ * language, plus a concrete next step. With no excerpts at all, give
+ * honest, useful guidance on how to get an answer instead of a dead end.
+ */
 export function fallbackAnswer(language: SupportedLanguage, chunks: RetrievedQaChunk[]): string {
   if (chunks.length === 0) {
     return language === 'bn'
-      ? 'এই প্রশ্নের জন্য যাচাইকৃত সূত্র পাওয়া যায়নি। অনুগ্রহ করে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
-      : 'No verified source was found for this question. Please ask your local agriculture officer.';
+      ? 'এই প্রশ্নের সঙ্গে মিলিয়ে যাচাইকৃত তথ্য আমাদের সংগ্রহে পাওয়া যায়নি, তাই আন্দাজে উত্তর দেওয়া হচ্ছে না। ফসলের নাম, বৃদ্ধির ধাপ ও লক্ষণসহ আবার প্রশ্ন করলে মিল পাওয়ার সম্ভাবনা বাড়বে — যেমন: "আমন ধানে ফুল আসার সময় পাতা হলুদ হলে কী করব?" জরুরি হলে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
+      : 'No verified information in our collection matches this question, so no answer is being guessed. Asking again with the crop name, growth stage and symptoms improves the match — for example: "What should I do if aman rice leaves turn yellow at flowering?" If it is urgent, please ask your local agriculture officer.';
   }
 
   const excerpts = chunks
-    .slice(0, 2)
+    .slice(0, 3)
     .map((chunk) => `• ${chunk.text} (${chunk.publisher})`)
     .join('\n');
 
   return language === 'bn'
-    ? `স্বয়ংক্রিয় উত্তর তৈরি করা যায়নি। নিচে যাচাইকৃত উদ্ধৃতি দেওয়া হলো; সরাসরি সিদ্ধান্তের আগে স্থানীয় কৃষি কর্মকর্তার সাথে যাচাই করুন।\n${excerpts}`
-    : `An automatic answer could not be generated. Below are the verified excerpts; confirm with your local agriculture officer before acting.\n${excerpts}`;
+    ? `যাচাইকৃত সূত্র থেকে আপনার প্রশ্নের প্রাসঙ্গিক তথ্য:\n${excerpts}\nসরাসরি সিদ্ধান্তের আগে স্থানীয় কৃষি কর্মকর্তার সাথে যাচাই করে নিন।`
+    : `Relevant information from verified sources:\n${excerpts}\nPlease confirm with your local agriculture officer before acting.`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -449,6 +459,8 @@ async function generateCheckedAnswer(options: {
   topChunkScore?: number;
   intent?: string;
   history?: ConversationTurn[];
+  audience?: 'farmer' | 'officer';
+  officerDistrict?: string;
 }): Promise<CheckedAnswer | null> {
   const chunkTexts = options.chunks.map((chunk) => chunk.text);
 
@@ -500,6 +512,10 @@ export interface AskAdvisorOptions {
   farmerId?: string;
   /** Recent conversation turns; sliding-window trimmed before use. */
   history?: ConversationTurn[];
+  /** 'officer' = district insights / advisory drafting for extension officers. */
+  audience?: 'farmer' | 'officer';
+  /** Officer's assigned district (retrieval context + prompt framing). */
+  officerDistrict?: string;
 }
 
 /**
@@ -508,7 +524,8 @@ export interface AskAdvisorOptions {
  * both call the same step functions above.
  */
 export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdvisorAskResult> {
-  const language = options.language;
+  // Bangla-script question => Bangla answer, whatever flag the client sent.
+  const language = resolveAnswerLanguage(options.question, options.language);
 
   // Agentic routing: classify first; the chemical-dose safety guard below
   // still runs before any routed or generated answer.
@@ -520,7 +537,7 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
   // Contextual RAG: the farm's district, current season and the crop's
   // growth stage take part in chunk scoring, not just the question text.
   const retrievalContext: QaRetrievalContext = {
-    district: farmContext?.district,
+    district: farmContext?.district ?? options.officerDistrict,
     districtBn: farmContext?.districtBn,
     season: seasonKeyForDate(new Date()),
     stage: farmContext?.stage ?? null,
@@ -606,6 +623,8 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
       topChunkScore: chunks[0]?.score,
       intent,
       history: options.history,
+      audience: options.audience,
+      officerDistrict: options.officerDistrict,
     });
 
     if (checked) {
@@ -654,7 +673,11 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
  * tests/advisorGraph.test.ts.
  */
 export async function askAdvisor(options: AskAdvisorOptions): Promise<IAdvisorAskResult> {
-  if (env.ADVISOR_ENGINE === 'legacy') return askAdvisorLegacy(options);
+  const resolved: AskAdvisorOptions = {
+    ...options,
+    language: resolveAnswerLanguage(options.question, options.language),
+  };
+  if (env.ADVISOR_ENGINE === 'legacy') return askAdvisorLegacy(resolved);
   const { askAdvisorWithGraph } = await import('./advisorGraph.js');
-  return askAdvisorWithGraph(options);
+  return askAdvisorWithGraph(resolved);
 }

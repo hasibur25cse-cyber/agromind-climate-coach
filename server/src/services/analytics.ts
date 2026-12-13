@@ -6,6 +6,12 @@ import { AdviceRecord } from '../models/AdviceRecord.js';
 import { CommunityPost } from '../models/CommunityPost.js';
 import { CommunityComment } from '../models/CommunityComment.js';
 import { OfficerMessage } from '../models/OfficerMessage.js';
+import { districtFieldClauses, resolveDistrict } from './districtScope.js';
+
+/** Canonical district for grouping: 'khulna'/'খুলনা'/'Bogra' rows merge. */
+function canonicalDistrict(value: string): string {
+  return resolveDistrict(value)?.canonical ?? value;
+}
 
 /**
  * Round-4 Track B — officer/admin analytics + weather-index illustration.
@@ -103,9 +109,10 @@ export function computeWeatherIndex(rows: SnapshotRow[]): DistrictWeatherIndex[]
 
   const byDistrict = new Map<string, SnapshotRow[]>();
   for (const row of deduped.values()) {
-    const list = byDistrict.get(row.district) ?? [];
+    const key = canonicalDistrict(row.district);
+    const list = byDistrict.get(key) ?? [];
     list.push(row);
-    byDistrict.set(row.district, list);
+    byDistrict.set(key, list);
   }
 
   const result: DistrictWeatherIndex[] = [];
@@ -195,9 +202,10 @@ export function aggregateDistricts(
 ): DistrictAnalytics[] {
   const byDistrict = new Map<string, FarmRow[]>();
   for (const farm of farms) {
-    const list = byDistrict.get(farm.district) ?? [];
+    const key = canonicalDistrict(farm.district);
+    const list = byDistrict.get(key) ?? [];
     list.push(farm);
-    byDistrict.set(farm.district, list);
+    byDistrict.set(key, list);
   }
   return [...byDistrict.entries()]
     .map(([district, list]) => {
@@ -270,7 +278,14 @@ export async function programCounts(
       ? {}
       : districts.length === 0
         ? { _id: null } // scoped to nothing: honest zeroes, never global counts
-        : { $or: [{ district: { $in: districts } }, { authorDistrict: { $in: districts } }] };
+        : {
+            // Normalised spelling variants, not exact $in: legacy rows may
+            // carry Bangla/alias district spellings (fixes #20/#24).
+            $or: districts.flatMap((d) => [
+              ...districtFieldClauses('district', d),
+              ...districtFieldClauses('authorDistrict', d),
+            ]),
+          };
   const [adviceGiven, adviceEscalated, communityPosts, officerAdvicePosts, officerReplies, farmerMessages] =
     await Promise.all([
       AdviceRecord.countDocuments({ farm: { $in: farmIds } }),

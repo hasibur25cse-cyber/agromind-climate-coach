@@ -1,4 +1,7 @@
 import { env } from '../config/env.js';
+import { answerMatchesLanguage, containsBangla } from './answerLanguage.js';
+
+export { answerMatchesLanguage, containsBangla, resolveAnswerLanguage } from './answerLanguage.js';
 import { logger } from '../config/logger.js';
 import type { RetrievedChunk } from './retrieval.js';
 import {
@@ -54,13 +57,68 @@ interface LlmContext {
 
 interface GeminiResponse {
   candidates?: Array<{
-    content?: { parts?: Array<{ text?: string }> };
+    content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     finishReason?: string;
   }>;
+  promptFeedback?: { blockReason?: string };
 }
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 25_000;
+
+/**
+ * Current Gemini flash models, tried in order when the configured model
+ * fails (retired model, quota, transient 5xx, empty reply). Root cause of
+ * the 2026-12-13 outage: the default/configured model was the retired
+ * `gemini-1.5-flash`, so EVERY text/vision call failed and users only saw
+ * the source-only fallback ("স্বয়ংক্রিয় উত্তর তৈরি করা যায়নি") or a
+ * diagnosis/OCR error. The chain makes a stale LLM_MODEL env value
+ * self-healing instead of fatal.
+ */
+export const GEMINI_FALLBACK_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+] as const;
+
+export const DEFAULT_GEMINI_MODEL = GEMINI_FALLBACK_MODELS[0];
+
+/** Models Google has retired; never call them, go straight to the chain. */
+const RETIRED_GEMINI_MODEL = /^gemini-(1\.0|1\.5)(-|$)|^gemini-pro(-vision)?$/;
+
+export function isRetiredGeminiModel(model: string): boolean {
+  return RETIRED_GEMINI_MODEL.test(model.trim().toLowerCase());
+}
+
+/**
+ * Ordered, de-duplicated list of Gemini models to try: the configured
+ * model first (unless retired), then the current flash fallbacks.
+ */
+export function geminiModelChain(configured?: string): string[] {
+  const first = (configured ?? env.LLM_MODEL).trim();
+  const chain: string[] = [];
+  if (first && !isRetiredGeminiModel(first)) chain.push(first);
+  for (const model of GEMINI_FALLBACK_MODELS) {
+    if (!chain.includes(model)) chain.push(model);
+  }
+  return chain;
+}
+
+/** thinkingConfig exists only on Gemini 2.5+; sending it to older models is a 400. */
+export function supportsThinkingConfig(model: string): boolean {
+  return /^gemini-2\.[5-9]/.test(model.trim().toLowerCase()) || /^gemini-[3-9]/.test(model.trim().toLowerCase());
+}
+
+/** Join all non-thought text parts (Gemini 2.5 may split the reply). */
+function geminiText(payload: GeminiResponse): string | null {
+  const parts = payload.candidates?.[0]?.content?.parts ?? [];
+  const text = parts
+    .filter((part) => !part.thought && typeof part.text === 'string')
+    .map((part) => part.text as string)
+    .join('')
+    .trim();
+  return text || null;
+}
 // A local CPU model is far slower than the Gemini API, so the Ollama path
 // gets a longer budget. Gemini timing is unchanged.
 const OLLAMA_REQUEST_TIMEOUT_MS = 120_000;
@@ -72,7 +130,7 @@ interface OllamaChatResponse {
 
 /** Model name that will actually be called for the active provider. */
 export function activeLlmModel(): string {
-  return env.LLM_PROVIDER === 'ollama' ? env.OLLAMA_MODEL : env.LLM_MODEL;
+  return env.LLM_PROVIDER === 'ollama' ? env.OLLAMA_MODEL : geminiModelChain()[0];
 }
 
 type LlmTextResult =
@@ -155,68 +213,95 @@ async function callTextLlm(options: {
     }
   }
 
-  const model = options.model ?? env.LLM_MODEL;
-  meta.modelUsed = model;
+  // Model fallback chain: configured model first (retired models are
+  // skipped), then current flash models. A failure on one model (404
+  // retired, 400 unsupported field, 429 quota, 5xx, empty reply, network)
+  // tries the next instead of dropping straight to the source-only
+  // fallback. Auth failures (401) stop the chain — no model will work.
+  const chain = geminiModelChain(options.model ?? env.LLM_MODEL);
+  let lastFailure: LlmTextResult | null = null;
 
-  // Gemini explicit context caching (env-gated, graceful fallback).
-  let cachedContent: string | null = null;
-  if (options.stableContext && isContextCacheEnabled()) {
-    const cache = await getOrCreateContextCache({
-      model,
-      stableContext: options.stableContext,
-    });
-    meta.contextCache = cache.outcome;
-    cachedContent = cache.name;
-  }
+  for (const [attempt, model] of chain.entries()) {
+    meta.modelUsed = model;
 
-  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-  const body: Record<string, unknown> = {
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: cachedContent ? options.prompt : fullPrompt }],
-      },
-    ],
-    generationConfig: {
-      temperature: options.temperature,
-      maxOutputTokens: options.maxOutputTokens,
-      ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
-      thinkingConfig: { thinkingBudget: 0 },
-    },
-  };
-  if (cachedContent) body.cachedContent = cachedContent;
-
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': env.LLM_API_KEY,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      logger.warn(
-        { status: response.status, model },
-        `${options.logLabel} failed; source-only fallback will be used`,
-      );
-      return { text: null, finishReason: 'unknown', failureReason: `http_${response.status}`, meta };
+    // Gemini explicit context caching (env-gated, graceful fallback).
+    // A cachedContent handle is bound to one model, so only the first
+    // attempt may use it; fallback attempts send the full prompt.
+    let cachedContent: string | null = null;
+    if (attempt === 0 && options.stableContext && isContextCacheEnabled()) {
+      const cache = await getOrCreateContextCache({
+        model,
+        stableContext: options.stableContext,
+      });
+      meta.contextCache = cache.outcome;
+      cachedContent = cache.name;
     }
 
-    const payload = (await response.json()) as GeminiResponse;
-    const finishReason = payload.candidates?.[0]?.finishReason ?? 'unknown';
-    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return { text: null, finishReason, failureReason: 'empty_response', meta };
-    return { text, finishReason, failureReason: null, meta };
-  } catch (error) {
-    logger.warn(
-      { err: error, model },
-      `${options.logLabel} errored; source-only fallback will be used`,
-    );
-    return { text: null, finishReason: 'unknown', failureReason: 'request_error', meta };
+    const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const body: Record<string, unknown> = {
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: cachedContent ? options.prompt : fullPrompt }],
+        },
+      ],
+      generationConfig: {
+        temperature: options.temperature,
+        maxOutputTokens: options.maxOutputTokens,
+        ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
+        // thinkingConfig is a Gemini 2.5+ field; older models reject it.
+        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      },
+    };
+    if (cachedContent) body.cachedContent = cachedContent;
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': env.LLM_API_KEY,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+
+      if (!response.ok) {
+        logger.warn(
+          { status: response.status, model, attempt },
+          `${options.logLabel} failed on this model; trying fallback model if any`,
+        );
+        lastFailure = {
+          text: null,
+          finishReason: 'unknown',
+          failureReason: `http_${response.status}`,
+          meta,
+        };
+        if (response.status === 401) break;
+        continue;
+      }
+
+      const payload = (await response.json()) as GeminiResponse;
+      const finishReason =
+        payload.candidates?.[0]?.finishReason ?? payload.promptFeedback?.blockReason ?? 'unknown';
+      const text = geminiText(payload);
+      if (!text) {
+        lastFailure = { text: null, finishReason, failureReason: 'empty_response', meta };
+        continue;
+      }
+      return { text, finishReason, failureReason: null, meta };
+    } catch (error) {
+      logger.warn(
+        { err: error, model, attempt },
+        `${options.logLabel} errored on this model; trying fallback model if any`,
+      );
+      lastFailure = { text: null, finishReason: 'unknown', failureReason: 'request_error', meta };
+    }
   }
+
+  return (
+    lastFailure ?? { text: null, finishReason: 'unknown', failureReason: 'request_error', meta }
+  );
 }
 
 /**
@@ -321,13 +406,19 @@ function buildAnswerPromptParts(options: {
   escalate: boolean;
   strictGrounding?: boolean;
   history?: ConversationTurn[];
+  audience?: 'farmer' | 'officer';
+  officerDistrict?: string;
 }): { stable: string; dynamic: string } {
   const numberedChunks = options.chunks
     .map((chunk, index) => `[${index}] (${chunk.publisher}) ${chunk.text}`)
     .join('\n');
 
-  const stable = `You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.
-Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}.
+  const audienceLine =
+    options.audience === 'officer'
+      ? `You are assisting a Bangladesh agriculture extension officer${options.officerDistrict ? ` responsible for ${options.officerDistrict} district` : ''}. Give district-level insight and, when asked, draft short advisory text the officer can send to farmers. Structure the answer with brief bullet points the officer can reuse.`
+      : 'You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.';
+  const stable = `${audienceLine}
+Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}. The whole answer must be in that language${options.language === 'bn' ? ' (Bangla script); do not answer in English' : ''}.
 Use ONLY the verified source excerpts below. Do not add pesticide names, fertilizer doses, product names, numbers, varieties, or claims that are not present in the excerpts.
 If the excerpts do not contain the answer, say clearly that no verified source was found and advise asking the local agriculture officer. Do not guess.
 ${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. If a helpful detail has no matching excerpt text, leave it out instead of approximating it.' : ''}
@@ -381,6 +472,9 @@ export async function generateGroundedAnswer(options: {
   intent?: string;
   /** Recent conversation turns (sliding-window trimmed before use). */
   history?: ConversationTurn[];
+  /** Officer mode: district insights + advisory drafting framing. */
+  audience?: 'farmer' | 'officer';
+  officerDistrict?: string;
 }): Promise<GroundedAnswerResult> {
   if (!isLlmConfigured()) return { draft: null, failureReason: 'not_configured' };
   if (options.chunks.length === 0) return { draft: null, failureReason: 'no_chunks' };
@@ -397,19 +491,40 @@ export async function generateGroundedAnswer(options: {
     strictGrounding: options.strictGrounding,
   });
 
-  const parts = buildAnswerPromptParts(options);
-  const result = await callTextLlm({
-    prompt: parts.dynamic,
-    stableContext: parts.stable,
-    model: routing.routedCheap ? routing.model : undefined,
-    routing,
-    temperature: 0.1,
-    maxOutputTokens: 1200,
-    logLabel: 'Q&A LLM request',
-  });
-  if (!result.text) return { draft: null, failureReason: result.failureReason, meta: result.meta };
+  const attempt = async (languageReminder: boolean) => {
+    const parts = buildAnswerPromptParts(options);
+    return callTextLlm({
+      prompt: languageReminder
+        ? `${parts.dynamic}\nIMPORTANT: the previous reply was in the wrong language. Write the answer entirely in ${options.language === 'bn' ? 'Bangla (Bangla script)' : 'English'}.`
+        : parts.dynamic,
+      stableContext: parts.stable,
+      model: routing.routedCheap ? routing.model : undefined,
+      routing,
+      temperature: 0.1,
+      maxOutputTokens: 1200,
+      logLabel: 'Q&A LLM request',
+    });
+  };
 
-  const draft = validateAnswerDraft(extractJson(result.text), options.chunks);
+  let result = await attempt(false);
+  if (!result.text) return { draft: null, failureReason: result.failureReason, meta: result.meta };
+  let draft = validateAnswerDraft(extractJson(result.text), options.chunks);
+
+  // Language contract: a Bangla question must not get an English answer.
+  // Regenerate once with an explicit reminder before giving up.
+  if (draft && !answerMatchesLanguage(draft.answer, options.language)) {
+    logger.warn(
+      { language: options.language },
+      'Q&A draft was in the wrong language; regenerating once',
+    );
+    result = await attempt(true);
+    if (!result.text) return { draft: null, failureReason: result.failureReason, meta: result.meta };
+    draft = validateAnswerDraft(extractJson(result.text), options.chunks);
+    if (draft && !answerMatchesLanguage(draft.answer, options.language)) {
+      return { draft: null, failureReason: 'language_mismatch', meta: result.meta };
+    }
+  }
+
   if (!draft) return { draft: null, failureReason: 'invalid_answer', meta: result.meta };
   return { draft, failureReason: null, meta: result.meta };
 }
@@ -603,52 +718,67 @@ async function callGeminiVision(options: {
     return { text: null, failureReason: 'vision_not_supported_by_provider' };
   }
 
-  const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
-  const body = {
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          { text: options.prompt },
-          { inlineData: { mimeType: options.mimeType, data: options.imageBase64 } },
-        ],
+  // Same model fallback chain as text: a retired configured model (the
+  // old gemini-1.5-flash default) must not make every photo fail with
+  // "ছবি বিশ্লেষণ করা হয়নি". Each model gets one attempt; auth stops it.
+  let lastFailureReason = 'request_error';
+  for (const [attempt, model] of geminiModelChain().entries()) {
+    const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const body = {
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            { text: options.prompt },
+            { inlineData: { mimeType: options.mimeType, data: options.imageBase64 } },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 1500,
+        responseMimeType: 'application/json',
+        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
-    ],
-    generationConfig: {
-      temperature: 0.1,
-      maxOutputTokens: 1500,
-      responseMimeType: 'application/json',
-      thinkingConfig: { thinkingBudget: 0 },
-    },
-  };
+    };
 
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': env.LLM_API_KEY,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': env.LLM_API_KEY,
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
 
-    if (!response.ok) {
+      if (!response.ok) {
+        logger.warn(
+          { status: response.status, model, attempt },
+          `${options.logLabel} LLM request failed on this model; trying fallback if any`,
+        );
+        lastFailureReason = `http_${response.status}`;
+        if (response.status === 401) break;
+        continue;
+      }
+
+      const payload = (await response.json()) as GeminiResponse;
+      const text = geminiText(payload);
+      if (!text) {
+        lastFailureReason = 'empty_response';
+        continue;
+      }
+      return { text, failureReason: null };
+    } catch (error) {
       logger.warn(
-        { status: response.status, model: env.LLM_MODEL },
-        `${options.logLabel} LLM request failed`,
+        { err: error, model, attempt },
+        `${options.logLabel} LLM request errored on this model; trying fallback if any`,
       );
-      return { text: null, failureReason: `http_${response.status}` };
+      lastFailureReason = 'request_error';
     }
-
-    const payload = (await response.json()) as GeminiResponse;
-    const text = payload.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) return { text: null, failureReason: 'empty_response' };
-    return { text, failureReason: null };
-  } catch (error) {
-    logger.warn({ err: error, model: env.LLM_MODEL }, `${options.logLabel} LLM request errored`);
-    return { text: null, failureReason: 'request_error' };
   }
+  return { text: null, failureReason: lastFailureReason };
 }
 
 /**
@@ -662,17 +792,21 @@ export async function diagnoseCropPhoto(options: {
   cropKey?: string;
   knownPests: KnownPestName[];
 }): Promise<DiagnosisResult> {
-  const result = await callGeminiVision({
-    prompt: buildDiagnosisPrompt(options),
-    imageBase64: options.imageBase64,
-    mimeType: options.mimeType,
-    logLabel: 'Photo diagnosis',
-  });
-  if (!result.text) return { draft: null, failureReason: result.failureReason };
-
-  const draft = validateDiagnosisDraft(extractJson(result.text), options.knownPests);
-  if (!draft) return { draft: null, failureReason: 'invalid_diagnosis' };
-  return { draft, failureReason: null };
+  // One retry when the reply is not usable JSON / fails validation —
+  // a single malformed generation must not read as "not analysed".
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const result = await callGeminiVision({
+      prompt: buildDiagnosisPrompt(options),
+      imageBase64: options.imageBase64,
+      mimeType: options.mimeType,
+      logLabel: 'Photo diagnosis',
+    });
+    if (!result.text) return { draft: null, failureReason: result.failureReason };
+    const draft = validateDiagnosisDraft(extractJson(result.text), options.knownPests);
+    if (draft) return { draft, failureReason: null };
+    logger.warn({ attempt }, 'Photo diagnosis reply failed validation; retrying once');
+  }
+  return { draft: null, failureReason: 'invalid_diagnosis' };
 }
 
 export interface KnownFertilizerName {
@@ -784,17 +918,19 @@ export async function ocrFertilizerLabel(options: {
   mimeType: string;
   knownFertilizers: KnownFertilizerName[];
 }): Promise<FertilizerOcrResult> {
-  const result = await callGeminiVision({
-    prompt: buildFertilizerOcrPrompt(options.knownFertilizers),
-    imageBase64: options.imageBase64,
-    mimeType: options.mimeType,
-    logLabel: 'Fertilizer label OCR',
-  });
-  if (!result.text) return { draft: null, failureReason: result.failureReason };
-
-  const draft = validateFertilizerOcrDraft(extractJson(result.text), options.knownFertilizers);
-  if (!draft) return { draft: null, failureReason: 'invalid_ocr' };
-  return { draft, failureReason: null };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const result = await callGeminiVision({
+      prompt: buildFertilizerOcrPrompt(options.knownFertilizers),
+      imageBase64: options.imageBase64,
+      mimeType: options.mimeType,
+      logLabel: 'Fertilizer label OCR',
+    });
+    if (!result.text) return { draft: null, failureReason: result.failureReason };
+    const draft = validateFertilizerOcrDraft(extractJson(result.text), options.knownFertilizers);
+    if (draft) return { draft, failureReason: null };
+    logger.warn({ attempt }, 'Fertilizer OCR reply failed validation; retrying once');
+  }
+  return { draft: null, failureReason: 'invalid_ocr' };
 }
 
 export function isLlmConfigured(): boolean {
@@ -837,6 +973,14 @@ export async function generateGroundedAdvice(
 
   const parsed = extractJson(result.text);
   const draft = validateDraft(parsed, chunks);
+  if (
+    draft &&
+    context.language === 'bn' &&
+    !containsBangla(`${draft.actions.map((a) => a.text).join(' ')} ${draft.whyThisAdvice}`)
+  ) {
+    logger.warn('Advice draft was not in Bangla; grounded source fallback will be used');
+    return { draft: null, failureReason: 'language_mismatch', meta: result.meta };
+  }
   if (!draft) {
     const stage = parsed === null ? 'unparseable_json' : 'invalid_draft';
     logger.warn(

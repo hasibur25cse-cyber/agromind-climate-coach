@@ -17,6 +17,7 @@ import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingChe
 import { seasonKeyForDate } from './cropRecommend.js';
 import { inferCropKeyFromText } from '../data/crops.js';
 import { logger } from '../config/logger.js';
+import { resolveAnswerLanguage } from './answerLanguage.js';
 import {
   ADVISOR_QA_DISCLAIMER,
   WEAK_MATCH_SCORE,
@@ -131,7 +132,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     const cropKey =
       options.cropKey ?? farmContext?.cropKey ?? inferCropKeyFromText(options.question) ?? undefined;
     const retrievalContext: QaRetrievalContext = {
-      district: farmContext?.district,
+      district: farmContext?.district ?? state.options.officerDistrict,
       districtBn: farmContext?.districtBn,
       season: seasonKeyForDate(new Date()),
       stage: farmContext?.stage ?? null,
@@ -247,6 +248,8 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
       topChunkScore: state.chunks[0]?.score,
       intent: state.intent,
       history: state.options.history,
+      audience: state.options.audience,
+      officerDistrict: state.options.officerDistrict,
     });
     return { draft, firstDraft: draft, generationAttempt: 0, llmMeta: meta, visited: ['generate'] };
   };
@@ -263,6 +266,8 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
       topChunkScore: state.chunks[0]?.score,
       intent: state.intent,
       history: state.options.history,
+      audience: state.options.audience,
+      officerDistrict: state.options.officerDistrict,
     });
     return { draft, generationAttempt: 1, llmMeta: meta ?? state.llmMeta, visited: ['regenerate'] };
   };
@@ -398,7 +403,9 @@ export async function runAdvisorGraph(
   deps?: AdvisorGraphDeps,
 ): Promise<{ result: IAdvisorAskResult; visited: string[] }> {
   const graph = deps ? buildAdvisorGraph(deps) : (compiledGraph ??= buildAdvisorGraph());
-  const final = await graph.invoke({ options, language: options.language });
+  // Bangla-script question => Bangla answer (same contract as legacy).
+  const language = resolveAnswerLanguage(options.question, options.language);
+  const final = await graph.invoke({ options: { ...options, language }, language });
   if (!final.result) {
     // Defensive: every graph path sets a result; never return undefined.
     throw new Error('Advisor graph finished without a result');

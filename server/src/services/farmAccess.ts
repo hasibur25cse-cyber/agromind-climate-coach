@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 import { Farm, type IFarmDocument } from '../models/Farm.js';
 import { AppError } from '../middleware/AppError.js';
+import { districtsMatch } from './districtScope.js';
 
 export async function getAccessibleFarm(req: Request, farmId: string): Promise<IFarmDocument> {
   const user = req.user;
@@ -23,7 +24,10 @@ export async function getAccessibleFarm(req: Request, farmId: string): Promise<I
       throw new AppError('Officer account is awaiting admin approval', 403, 'OFFICER_NOT_APPROVED');
     }
     const assigned = farm.assignedOfficer?.toString() === user.id;
-    const inDistrict = Boolean(user.district) && farm.district === user.district;
+    // Normalised match (case/Bangla/legacy spelling): exact string compare
+    // here blocked officers from opening their own district's message
+    // threads whenever spellings differed (fixes #22/#24).
+    const inDistrict = districtsMatch(farm.district, user.district);
     if (!assigned && !inDistrict) {
       throw new AppError(
         'Officers may only access farms in their own district or where assigned',

@@ -64,7 +64,7 @@ export function isModelRoutingEnabled(envLike: NodeJS.ProcessEnv = process.env):
 }
 
 export function cheapModelName(envLike: NodeJS.ProcessEnv = process.env): string {
-  return (envLike.LLM_CHEAP_MODEL ?? env.LLM_CHEAP_MODEL ?? '').trim() || 'gemini-2.0-flash-lite';
+  return (envLike.LLM_CHEAP_MODEL ?? env.LLM_CHEAP_MODEL ?? '').trim() || 'gemini-2.5-flash-lite';
 }
 
 /**

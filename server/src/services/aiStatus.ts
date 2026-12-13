@@ -200,7 +200,15 @@ export function buildAiStatus(
 
   // Defaults mirror server/src/config/env.ts (LLM_PROVIDER / LLM_MODEL).
   const llmProvider = (envLike.LLM_PROVIDER?.trim().toLowerCase() || 'gemini') as string;
-  const llmModel = envLike.LLM_MODEL?.trim() || 'gemini-1.5-flash';
+  // Report the model that will actually be called: a retired configured
+  // model (e.g. gemini-1.5-flash left in Render env) is skipped by the
+  // fallback chain in services/llm.ts, which starts at gemini-2.5-flash.
+  const configuredModel = envLike.LLM_MODEL?.trim() || 'gemini-2.5-flash';
+  const llmModel = /^gemini-(1\.0|1\.5)(-|$)|^gemini-pro(-vision)?$/.test(
+    configuredModel.toLowerCase(),
+  )
+    ? 'gemini-2.5-flash'
+    : configuredModel;
   // Mirrors isLlmConfigured() in services/llm.ts without exposing the key:
   // Gemini needs a key; local Ollama needs none (model has a default).
   const llmConfigured =
@@ -266,7 +274,7 @@ export function buildAiStatus(
     tokenOptimization: {
       geminiContextCache: envLike.GEMINI_CONTEXT_CACHE === '1',
       cheapModelRouting: envLike.LLM_MODEL_ROUTING === '1',
-      cheapModel: envLike.LLM_CHEAP_MODEL?.trim() || 'gemini-2.0-flash-lite',
+      cheapModel: envLike.LLM_CHEAP_MODEL?.trim() || 'gemini-2.5-flash-lite',
       historyWindowTurns: (() => {
         const raw = Number(envLike.ADVISOR_HISTORY_TURNS);
         return Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 20) : 6;
