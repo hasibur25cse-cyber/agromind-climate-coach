@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Download,
   Globe2,
+  KeyRound,
   LogOut,
   Moon,
   ShieldCheck,
@@ -32,6 +33,7 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/common/States';
+import { ChangePasswordForm } from '@/components/domain/ChangePasswordForm';
 import { PushToggle } from './PushToggle';
 import { LanguageSwitcher, ThemeToggle } from '@/components/layout/Controls';
 import { api } from '@/api/endpoints';
@@ -191,6 +193,19 @@ export default function SettingsPage() {
                 {t('common.theme')}: {t('common.light')} / {t('common.dark')}
               </p>
               <ThemeToggle />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />
+                {t('password.title')}
+              </CardTitle>
+              <CardDescription>{t('password.body')}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ChangePasswordForm />
             </CardContent>
           </Card>
 
