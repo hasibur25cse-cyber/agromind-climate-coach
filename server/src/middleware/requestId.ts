@@ -11,7 +11,9 @@ declare global {
 
 export function requestIdMiddleware(req: Request, res: Response, next: NextFunction): void {
   const existingId = req.headers['x-request-id'];
-  const requestId = (typeof existingId === 'string' && existingId) || crypto.randomUUID();
+  const requestId =
+    (typeof existingId === 'string' && /^[A-Za-z0-9._-]{1,128}$/.test(existingId) && existingId) ||
+    crypto.randomUUID();
   req.id = requestId;
   res.setHeader('X-Request-Id', requestId);
   next();

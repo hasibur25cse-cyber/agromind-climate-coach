@@ -58,8 +58,16 @@ export function accountIpKey(req: Request): string {
 /** Per IP + bearer-token hash: NAT neighbours get separate buckets. */
 export function ipTokenKey(req: Request): string {
   const auth = req.headers?.authorization;
-  if (typeof auth === 'string' && auth.length > 0) {
-    const hash = createHash('sha256').update(auth).digest('hex').slice(0, 16);
+  // The web client authenticates with the httpOnly cookie, not a Bearer
+  // header — keying only on Authorization put every cookie user behind
+  // one NAT into a single shared bucket.
+  const cookieToken =
+    typeof (req as Request & { cookies?: Record<string, unknown> }).cookies?.token === 'string'
+      ? ((req as Request & { cookies: Record<string, string> }).cookies.token as string)
+      : '';
+  const credential = typeof auth === 'string' && auth.length > 0 ? auth : cookieToken;
+  if (credential) {
+    const hash = createHash('sha256').update(credential).digest('hex').slice(0, 16);
     return `${ipKey(req)}|tok:${hash}`;
   }
   return ipKey(req);

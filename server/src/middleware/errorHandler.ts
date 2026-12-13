@@ -59,6 +59,32 @@ export function errorHandler(
     return;
   }
 
+  if (err instanceof mongoose.Error.CastError) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_ID', message: 'Invalid ID format', requestId },
+    });
+    return;
+  }
+
+  // express.json() failures (malformed JSON / body too large) carry a
+  // `type` and `status`; they are client errors, not 500s.
+  const bodyError = err as { type?: string; status?: number; statusCode?: number };
+  if (bodyError?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON', requestId },
+    });
+    return;
+  }
+  if (bodyError?.type === 'entity.too.large') {
+    res.status(413).json({
+      success: false,
+      error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large', requestId },
+    });
+    return;
+  }
+
   // Mongo duplicate key error
   if (typeof err === 'object' && err !== null && 'code' in err && (err as { code: number }).code === 11000) {
     res.status(409).json({
