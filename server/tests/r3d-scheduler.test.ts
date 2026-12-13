@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_SCHEDULER_CONFIG,
+  catchUpDue,
   cronMatches,
   loadSchedulerConfig,
   parseCron,
@@ -9,6 +10,8 @@ import {
   schedulerConfigFromYamlMap,
   schedulerConfigToYaml,
   startScheduler,
+  zonedDateString,
+  zonedDayRangeUtc,
   type RiskAlertJobDeps,
   type SchedulerConfig,
 } from '../src/services/scheduler.js';
@@ -207,5 +210,123 @@ describe('scheduler runner (fake timers)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('scheduler catch-up-on-boot (missed 06:00 Asia/Dhaka run)', () => {
+  const noTimers = {
+    setIntervalFn: () => 0,
+    clearIntervalFn: () => undefined,
+  };
+
+  it('computes the Dhaka day range in UTC for the audit dedupe check', () => {
+    // 2026-12-13T02:00Z = 08:00 Dhaka on 2026-12-13.
+    const day = zonedDayRangeUtc(new Date('2026-12-13T02:00:00Z'));
+    expect(day.date).toBe('2026-12-13');
+    expect(day.start.toISOString()).toBe('2026-12-12T18:00:00.000Z');
+    expect(day.end.toISOString()).toBe('2026-12-13T18:00:00.000Z');
+    expect(zonedDateString(new Date('2026-12-12T19:30:00Z'))).toBe('2026-12-13');
+    const schedule = parseCron('0 6 * * *');
+    expect(catchUpDue(schedule, new Date('2026-12-12T23:59:00Z'))).toBe(false); // 05:59 Dhaka
+    expect(catchUpDue(schedule, new Date('2026-12-13T00:00:00Z'))).toBe(true); // 06:00 Dhaka
+    expect(catchUpDue(schedule, new Date('2026-12-13T02:00:00Z'))).toBe(true); // 08:00 Dhaka
+  });
+
+  it('boot at 06:30 Dhaka with no run today runs the risk job once; second boot same day does not', async () => {
+    const deps = riskDeps({ now: () => new Date('2026-12-13T00:30:00Z') });
+    const checkedDays: Array<{ start: Date; end: Date; date: string }> = [];
+    const hasRiskRunOn = async (day: { start: Date; end: Date; date: string }) => {
+      checkedDays.push(day);
+      return deps.audits.some((a) => a.action === 'scheduler_risk_run');
+    };
+    const handle = startScheduler(config, {
+      ...noTimers,
+      riskDeps: deps,
+      now: () => new Date('2026-12-13T00:30:00Z'), // 06:30 Dhaka, host slept through 06:00
+      hasRiskRunOn,
+    });
+    expect(handle).not.toBeNull();
+    await expect(handle!.ready).resolves.toEqual(['riskAlert']);
+    expect(checkedDays).toHaveLength(1);
+    expect(checkedDays[0].date).toBe('2026-12-13');
+    expect(checkedDays[0].start.toISOString()).toBe('2026-12-12T18:00:00.000Z');
+    const run = deps.audits.find((a) => a.action === 'scheduler_risk_run');
+    expect(run?.meta.trigger).toBe('catchup');
+    expect(run?.meta.runDate).toBe('2026-12-13');
+    // Later ticks the same Dhaka day never re-run or re-check.
+    expect(await handle!.tick(new Date('2026-12-13T03:00:00Z'))).toEqual([]);
+    expect(checkedDays).toHaveLength(1);
+    expect(deps.audits.filter((a) => a.action === 'scheduler_risk_run')).toHaveLength(1);
+    handle!.stop();
+    // Second boot the same Dhaka day: the audit marker dedupes, no re-run.
+    const second = startScheduler(config, {
+      ...noTimers,
+      riskDeps: deps,
+      now: () => new Date('2026-12-13T04:00:00Z'), // 10:00 Dhaka
+      hasRiskRunOn,
+    });
+    await expect(second!.ready).resolves.toEqual([]);
+    expect(deps.audits.filter((a) => a.action === 'scheduler_risk_run')).toHaveLength(1);
+    second!.stop();
+  });
+
+  it('boot after 06:00 Dhaka with a run already recorded today does not double-run', async () => {
+    const deps = riskDeps({ now: () => new Date('2026-12-13T00:00:10Z') });
+    const handle = startScheduler(config, {
+      ...noTimers,
+      riskDeps: deps,
+      now: () => new Date('2026-12-13T00:00:10Z'), // 06:00:10 Dhaka, restart inside the minute
+      hasRiskRunOn: async () => true, // 'scheduler_risk_run' audit entry exists for today
+    });
+    await expect(handle!.ready).resolves.toEqual([]);
+    // Even the normal scheduled-minute tick must not fire a second run.
+    expect(await handle!.tick(new Date('2026-12-13T00:00:40Z'))).toEqual([]);
+    expect(deps.audits).toHaveLength(0);
+    expect(deps.pushes).toHaveLength(0);
+    handle!.stop();
+  });
+
+  it('boot at 05:59 Dhaka does not catch up early; a later missed minute still catches up', async () => {
+    const deps = riskDeps({ now: () => new Date('2026-12-13T02:00:00Z') });
+    let checks = 0;
+    const handle = startScheduler(config, {
+      ...noTimers,
+      riskDeps: deps,
+      now: () => new Date('2026-12-12T23:59:00Z'), // 05:59 Dhaka
+      hasRiskRunOn: async () => {
+        checks += 1;
+        return false;
+      },
+    });
+    await expect(handle!.ready).resolves.toEqual([]);
+    expect(checks).toBe(0);
+    // Host then slept through 06:00; the 08:00 Dhaka tick catches up.
+    expect(await handle!.tick(new Date('2026-12-13T02:00:00Z'))).toEqual(['riskAlert']);
+    expect(checks).toBe(1);
+    handle!.stop();
+  });
+
+  it('a failing audit check never fires blindly and retries throttled', async () => {
+    const deps = riskDeps({ now: () => new Date('2026-12-13T02:11:00Z') });
+    let checks = 0;
+    const handle = startScheduler(config, {
+      ...noTimers,
+      riskDeps: deps,
+      now: () => new Date('2026-12-13T02:00:00Z'), // 08:00 Dhaka
+      hasRiskRunOn: async () => {
+        checks += 1;
+        if (checks === 1) throw new Error('db unavailable');
+        return false;
+      },
+    });
+    await expect(handle!.ready).resolves.toEqual([]);
+    expect(deps.audits).toHaveLength(0);
+    // Within the 10-minute throttle: no re-check, no run.
+    expect(await handle!.tick(new Date('2026-12-13T02:05:00Z'))).toEqual([]);
+    expect(checks).toBe(1);
+    // After the throttle the check retries and the catch-up runs.
+    expect(await handle!.tick(new Date('2026-12-13T02:11:00Z'))).toEqual(['riskAlert']);
+    expect(checks).toBe(2);
+    handle!.stop();
   });
 });
