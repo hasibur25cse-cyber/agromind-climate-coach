@@ -77,9 +77,12 @@ describe('farm onboarding wizard', () => {
     renderWizard();
 
     await user.type(screen.getByLabelText(/খামারের নাম/), 'পাশের ধানক্ষেত');
-    await user.selectOptions(screen.getByLabelText(/^জেলা/, { selector: 'select' }), 'Dhaka');
-    await waitFor(() => expect(screen.getByLabelText(/^উপজেলা/, { selector: 'select' })).toBeEnabled());
-    await user.selectOptions(screen.getByLabelText(/^উপজেলা/, { selector: 'select' }), 'Savar');
+    // Searchable district/upazila selects (issue 28): type English, pick Bangla.
+    await user.type(screen.getByLabelText(/^জেলা/), 'dha');
+    await user.click(await screen.findByRole('option', { name: 'ঢাকা' }));
+    await waitFor(() => expect(screen.getByLabelText(/^উপজেলা/)).toBeEnabled());
+    await user.type(screen.getByLabelText(/^উপজেলা/), 'sav');
+    await user.click(await screen.findByRole('option', { name: 'সাভার' }));
     await user.click(screen.getByRole('button', { name: 'পরবর্তী' }));
 
     await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2'));
@@ -92,9 +95,12 @@ describe('farm onboarding wizard', () => {
     renderWizard();
 
     await user.type(screen.getByLabelText(/খামারের নাম/), 'পাশের ধানক্ষেত');
-    await user.selectOptions(screen.getByLabelText(/^জেলা/, { selector: 'select' }), 'Dhaka');
-    await waitFor(() => expect(screen.getByLabelText(/^উপজেলা/, { selector: 'select' })).toBeEnabled());
-    await user.selectOptions(screen.getByLabelText(/^উপজেলা/, { selector: 'select' }), 'Savar');
+    // Searchable district/upazila selects (issue 28): type English, pick Bangla.
+    await user.type(screen.getByLabelText(/^জেলা/), 'dha');
+    await user.click(await screen.findByRole('option', { name: 'ঢাকা' }));
+    await waitFor(() => expect(screen.getByLabelText(/^উপজেলা/)).toBeEnabled());
+    await user.type(screen.getByLabelText(/^উপজেলা/), 'sav');
+    await user.click(await screen.findByRole('option', { name: 'সাভার' }));
     await user.click(screen.getByRole('button', { name: 'পরবর্তী' }));
     await waitFor(() => expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2'));
 

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import bn from '@/i18n/bn.json';
@@ -140,5 +140,25 @@ describe('translation keys', () => {
       expect(hasKey(bn, key), `bn.json is missing ${key}`).toBe(true);
       expect(hasKey(en, key), `en.json is missing ${key}`).toBe(true);
     }
+  });
+
+  it('defines every literal t() key used anywhere in client/src', () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const full = `${dir}/${entry.name}`;
+        if (entry.isDirectory()) walk(full);
+        else if (/\.(ts|tsx)$/.test(entry.name)) files.push(full);
+      }
+    };
+    walk(resolve(process.cwd(), 'src'));
+    const used = new Set<string>();
+    for (const file of files) {
+      const source = readFileSync(file, 'utf8');
+      for (const match of source.matchAll(/\bt\(\s*['"]([^'"]+)['"]/g)) used.add(match[1]);
+    }
+    expect(used.size).toBeGreaterThan(1000);
+    const missing = [...used].filter((key) => !hasKey(bn, key) || !hasKey(en, key));
+    expect(missing).toEqual([]);
   });
 });

@@ -54,7 +54,9 @@ describe('landing recommendation card', () => {
     const user = userEvent.setup();
     renderCard();
 
-    await user.selectOptions(screen.getByLabelText('জেলা'), 'Dhaka');
+    // Searchable district select (issue 28): type English, pick Bangla label.
+    await user.type(screen.getByLabelText('জেলা'), 'dha');
+    await user.click(await screen.findByRole('option', { name: 'ঢাকা' }));
     await user.click(screen.getByRole('radio', { name: /রবি/ }));
     await user.click(screen.getByRole('button', { name: 'সুপারিশ দেখুন' }));
 
@@ -80,7 +82,8 @@ describe('landing recommendation card', () => {
     const user = userEvent.setup();
     renderCard();
 
-    await user.selectOptions(screen.getByLabelText('জেলা'), 'Khulna');
+    await user.click(screen.getByLabelText('জেলা'));
+    await user.click(await screen.findByRole('option', { name: 'খুলনা' }));
     await user.click(screen.getByRole('button', { name: 'সুপারিশ দেখুন' }));
 
     expect(await screen.findByText(/এখন তথ্য আনা যাচ্ছে না/)).toBeInTheDocument();

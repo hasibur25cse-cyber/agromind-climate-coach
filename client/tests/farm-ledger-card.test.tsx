@@ -127,6 +127,7 @@ describe('FarmLedgerCard', () => {
     await user.click(screen.getByRole('button', { name: /Expense–income ledger/ }));
 
     await user.click(screen.getByRole('button', { name: 'Income' }));
+    await user.click(screen.getByLabelText('Category'));
     expect(screen.getByRole('option', { name: 'Crop sale' })).toBeInTheDocument();
     await user.type(screen.getByLabelText('Amount (Tk)'), '12000');
     await user.click(screen.getByRole('button', { name: 'Add entry' }));
@@ -197,6 +198,7 @@ describe('FarmLedgerCard', () => {
     render(<FarmLedgerCard farmId="farm-1" canWrite crops={['Boro', 'Potato']} />);
     await user.click(screen.getByRole('button', { name: /Expense–income ledger/ }));
 
+    await user.click(screen.getByLabelText('Category'));
     for (const label of [
       'Land preparation',
       'Ploughing',
@@ -215,11 +217,13 @@ describe('FarmLedgerCard', () => {
     expect(screen.getAllByText(/Boro/).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: 'Income' }));
+    await user.click(screen.getByLabelText('Category'));
     for (const label of ['Crop sale', 'Straw sale', 'Other']) {
       expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
     }
 
-    await user.selectOptions(screen.getByLabelText('Crop (optional)'), 'Potato');
+    await user.click(screen.getByLabelText('Crop (optional)'));
+    await user.click(await screen.findByRole('option', { name: 'Potato' }));
     await user.type(screen.getByLabelText('Amount (Tk)'), '900');
     await user.click(screen.getByRole('button', { name: 'Add entry' }));
     expect(mockState.added[0]).toMatchObject({ cropKey: 'Potato', amountTk: 900 });

@@ -61,7 +61,8 @@ describe('DiagnoseCard', () => {
     const { container } = renderCard();
 
     await uploadPhoto(container);
-    fireEvent.change(screen.getByLabelText('ফসল (জানা থাকলে)'), { target: { value: 'ধান' } });
+    fireEvent.click(screen.getByLabelText('ফসল (জানা থাকলে)'));
+    fireEvent.click(await screen.findByRole('option', { name: 'ধান' }));
     fireEvent.click(screen.getByRole('button', { name: 'ছবি বিশ্লেষণ করুন' }));
 
     expect(await screen.findByText('ব্লাস্ট রোগ')).toBeTruthy();

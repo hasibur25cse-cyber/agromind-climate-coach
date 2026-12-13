@@ -60,9 +60,8 @@ describe('DashboardForecastCard (আগামী ৭ দিনের আবহ�
     expect(screen.getByText('80% chance of rain')).toBeInTheDocument();
     expect(screen.getAllByText(/28°/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Source: Open-Meteo forecast/)).toBeInTheDocument();
-    // District picker offers the districts for switching.
+    // Searchable district picker shows the chosen district; options open on focus.
     expect(screen.getByLabelText('District')).toHaveValue('Dhaka');
-    expect(screen.getByRole('option', { name: 'Khulna' })).toBeInTheDocument();
   });
 
   it('does not show the heavy-rain hint when heavy rain is beyond two days', () => {
@@ -93,7 +92,7 @@ describe('DashboardForecastCard (আগামী ৭ দিনের আবহ�
     expect(screen.getByText('আগামী ৭ দিনের আবহাওয়া')).toBeInTheDocument();
     expect(screen.getByText('আজ')).toBeInTheDocument();
     expect(screen.getByText(/সূত্র: Open-Meteo পূর্বাভাস/)).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'খুলনা' })).toBeInTheDocument();
+    expect(screen.getByLabelText('জেলা')).toHaveValue('ঢাকা');
   });
 
   it('shows a skeleton while loading', () => {

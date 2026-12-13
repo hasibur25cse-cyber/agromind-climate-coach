@@ -6,13 +6,14 @@ import type { PushState } from '@/lib/push';
 
 const mockPush = vi.hoisted(() => ({
   state: 'unsubscribed' as PushState,
+  failState: false,
   subscribe: vi.fn(),
   unsubscribe: vi.fn(),
   test: vi.fn(),
 }));
 
 vi.mock('@/lib/push', () => ({
-  getPushState: () => Promise.resolve(mockPush.state),
+  getPushState: () => (mockPush.failState ? Promise.reject(new Error('network')) : Promise.resolve(mockPush.state)),
   subscribeToPush: () => mockPush.subscribe(),
   unsubscribeFromPush: () => mockPush.unsubscribe(),
 }));
@@ -25,6 +26,7 @@ describe('PushToggle', () => {
   beforeEach(async () => {
     await changeAppLanguage('bn');
     mockPush.state = 'unsubscribed';
+    mockPush.failState = false;
     mockPush.subscribe.mockReset().mockResolvedValue('subscribed');
     mockPush.unsubscribe.mockReset().mockResolvedValue('unsubscribed');
     mockPush.test.mockReset().mockResolvedValue({ configured: true, subscriptions: 1, sent: 1 });
@@ -37,6 +39,15 @@ describe('PushToggle', () => {
     expect(
       await screen.findByText(/সার্ভারে পুশ নোটিফিকেশন এখনো চালু করা হয়নি/),
     ).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('a failed state read shows an error, not "not configured" (audit E)', async () => {
+    mockPush.failState = true;
+    render(<PushToggle />);
+
+    expect(await screen.findByText(/পুশ নোটিফিকেশন বদলানো যায়নি/)).toBeInTheDocument();
+    expect(screen.queryByText(/সার্ভারে পুশ নোটিফিকেশন এখনো চালু করা হয়নি/)).not.toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
