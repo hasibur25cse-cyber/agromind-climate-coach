@@ -49,7 +49,18 @@ export interface ISoilTest {
   phosphorusPpm?: number;
   potassiumPpm?: number;
   testedAt?: Date | string;
+  /** Lab / source note exactly as the farmer recorded it (e.g. lab name). */
+  sourceNote?: string;
 }
+
+/** Self-reported sustainable practices the farmer can tick for a farm. */
+export type SustainabilityPractice =
+  | 'organic_manure'
+  | 'crop_rotation'
+  | 'reduced_tillage'
+  | 'tree_planting'
+  | 'cover_crops'
+  | 'integrated_pest_management';
 
 export interface IFarm {
   id?: string;
@@ -69,6 +80,7 @@ export interface IFarm {
   cropHistory?: IArchivedCrop[];
   soilType?: string;
   soilTest?: ISoilTest;
+  sustainabilityPractices?: SustainabilityPractice[];
   waterSource?: string;
   notes?: string;
   assignedOfficer?: string; // User ID
