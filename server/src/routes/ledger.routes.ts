@@ -51,7 +51,7 @@ function isOwner(farm: { owner: unknown }, userId: string): boolean {
  * farm.routes.ts): owner and admins read any farm; officers read farms in
  * their own district or assigned to them; everyone else is forbidden.
  */
-function assertLedgerReadAccess(
+export function assertLedgerReadAccess(
   farm: { owner: unknown; district?: string; assignedOfficer?: unknown },
   user: { id?: string; role: string; district?: string | null },
 ): void {

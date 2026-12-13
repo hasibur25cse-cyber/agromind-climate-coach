@@ -12,6 +12,17 @@ import { RISK_TYPES } from '../risk/engine.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
 import { segmentFarms, type FarmFeatures } from '../services/insights.js';
+import {
+  aggregateDistricts,
+  computeWeatherIndex,
+  latestRiskFarmSets,
+  programCounts,
+  scopedFarms,
+  snapshotRowsForFarms,
+  WEATHER_INDEX_FORMULA,
+  WEATHER_INDEX_THRESHOLDS,
+} from '../services/analytics.js';
+import { cacheGetJson, cacheSetJson } from '../services/cache.js';
 
 const router = Router();
 
@@ -430,6 +441,132 @@ router.get(
         cropCount: farm.crops?.length ?? (farm.crop?.name ? 1 : 0),
       }));
       res.status(200).json({ success: true, data: segmentFarms(features) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+
+// Round-4 Track B: officer/admin analytics + weather-index illustration.
+// Both endpoints aggregate real stored records inside the caller's
+// existing officer scope (admin: all, or ?district=), return counts
+// only (no personal data), and are cached for 5 minutes through the
+// existing Redis/memory cache (cache.ts) keyed per user + district so
+// one officer's scope can never leak into another's response.
+const ANALYTICS_CACHE_TTL_SECONDS = 300;
+
+async function analyticsScope(req: Request) {
+  const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+  const filter = officerScope(req, district); // throws 403 for other-district officers
+  const farms = await scopedFarms(filter);
+  const ownDistrict =
+    req.user!.role === 'officer' ? (resolveDistrict(req.user!.district)?.canonical ?? null) : null;
+  const requestedDistrict = resolveDistrict(district)?.canonical ?? null;
+  const communityDistricts: string[] | null =
+    req.user!.role === 'admin' && !requestedDistrict
+      ? null
+      : requestedDistrict
+        ? [requestedDistrict]
+        : ownDistrict
+          ? [ownDistrict]
+          : [...new Set(farms.map((farm) => farm.district))];
+  return {
+    farms,
+    farmIds: farms.map((farm) => farm._id),
+    scopeDistrict: requestedDistrict ?? ownDistrict,
+    communityDistricts,
+  };
+}
+
+router.get(
+  '/analytics',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+      // Validate scope before touching the cache (403 must not be cached).
+      officerScope(req, district);
+      const cacheKey = `officer-analytics:${req.user!.role}:${req.user!._id}:${resolveDistrict(district)?.canonical ?? resolveDistrict(req.user!.district)?.canonical ?? 'all'}`;
+      const cached = await cacheGetJson<Record<string, unknown>>(cacheKey);
+      if (cached) {
+        res.status(200).json({ success: true, data: { ...cached, cached: true } });
+        return;
+      }
+      const { farms, farmIds, scopeDistrict, communityDistricts } = await analyticsScope(req);
+      const [{ highRiskFarmIds, farmsWithRiskData }, program] = await Promise.all([
+        latestRiskFarmSets(farmIds),
+        programCounts(farmIds, communityDistricts),
+      ]);
+      const districts = aggregateDistricts(
+        farms.map((farm) => ({
+          id: farm._id.toString(),
+          district: farm.district,
+          owner: farm.owner.toString(),
+          cropNames: [farm.crop?.name ?? '', ...(farm.crops ?? []).map((crop) => crop.name)],
+        })),
+        highRiskFarmIds,
+        farmsWithRiskData,
+      );
+      const data = {
+        generatedAt: new Date().toISOString(),
+        cached: false,
+        scopeDistrict,
+        totals: {
+          farms: farms.length,
+          farmers: new Set(farms.map((farm) => farm.owner.toString())).size,
+          districts: districts.length,
+          crops: new Set(farms.flatMap((farm) => [farm.crop?.name ?? '', ...(farm.crops ?? []).map((c) => c.name)]).filter(Boolean)).size,
+          highRiskFarms: highRiskFarmIds.size,
+          farmsWithRiskData: farmsWithRiskData.size,
+        },
+        districts,
+        program,
+        source: 'Live database aggregates (farms, latest risk snapshots, advice records, community posts/comments, officer messages)',
+      };
+      await cacheSetJson(cacheKey, data, ANALYTICS_CACHE_TTL_SECONDS);
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/weather-index',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const district = typeof req.query.district === 'string' ? req.query.district : undefined;
+      officerScope(req, district);
+      const cacheKey = `officer-weather-index:${req.user!.role}:${req.user!._id}:${resolveDistrict(district)?.canonical ?? resolveDistrict(req.user!.district)?.canonical ?? 'all'}`;
+      const cached = await cacheGetJson<Record<string, unknown>>(cacheKey);
+      if (cached) {
+        res.status(200).json({ success: true, data: { ...cached, cached: true } });
+        return;
+      }
+      const { farms, scopeDistrict } = await analyticsScope(req);
+      const { rows, truncated } = await snapshotRowsForFarms(farms);
+      const districts = computeWeatherIndex(rows);
+      const data = {
+        generatedAt: new Date().toISOString(),
+        cached: false,
+        scopeDistrict,
+        farmCount: farms.length,
+        snapshotCount: rows.length,
+        truncated,
+        districts,
+        thresholds: WEATHER_INDEX_THRESHOLDS,
+        formula: WEATHER_INDEX_FORMULA,
+        source: 'Stored risk snapshots computed from the NASA POWER pipeline (verified risk rules v1)',
+        disclaimer:
+          'Index illustration for programme discussion only — not an insurance product, premium or payout. ' +
+          'No climatology baseline is stored, so no rainfall deficit/excess versus normal is claimed.',
+      };
+      await cacheSetJson(cacheKey, data, ANALYTICS_CACHE_TTL_SECONDS);
+      res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
     }

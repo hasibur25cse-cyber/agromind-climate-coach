@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { ICommunityMedia } from '@agromind/shared';
 import { CommunityPost, ICommunityPostDocument } from '../models/CommunityPost.js';
 import { CommunityComment } from '../models/CommunityComment.js';
+import { CoopGroup, ICoopGroupDocument } from '../models/CoopGroup.js';
 import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
@@ -438,6 +439,171 @@ router.patch(
 
       const counts = await commentCounts([post.id as string]);
       res.status(200).json({ success: true, data: await serializePost(post, counts.get(post.id as string) ?? 0) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// --- Cooperative groups (Round 4, Track D point 9) -----------------------
+// Minimal by design: create (name + district), join/leave, member count,
+// and one shared plan note editable by the creator only. Group activity
+// reuses the Round-3 SSE bus ('community.group.updated', district-scoped)
+// as a "something changed, refresh" signal — never the source of truth.
+
+const createGroupSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  district: z.string().trim().min(1).max(60).optional(),
+});
+
+const planNoteSchema = z.object({
+  planNote: z.string().trim().max(1000),
+});
+
+function serializeGroup(group: ICoopGroupDocument, userId: string): Record<string, unknown> {
+  const memberIds = group.members.map((member) => String(member));
+  return {
+    id: String(group._id),
+    name: group.name,
+    district: group.district,
+    creatorId: String(group.creator),
+    memberCount: memberIds.length,
+    isMember: memberIds.includes(userId),
+    isCreator: String(group.creator) === userId,
+    planNote: group.planNote,
+    createdAt: group.createdAt,
+    updatedAt: group.updatedAt,
+  };
+}
+
+async function findGroupOr404(id: string): Promise<ICoopGroupDocument> {
+  const group = await CoopGroup.findById(id);
+  if (!group) {
+    throw new AppError('Cooperative group not found', 404, 'NOT_FOUND');
+  }
+  return group;
+}
+
+function publishGroupEvent(group: ICoopGroupDocument, action: string): void {
+  publishLiveEvent({
+    type: 'community.group.updated',
+    district: group.district,
+    payload: { groupId: String(group._id), action, memberCount: group.members.length },
+  });
+}
+
+// GET /api/community/groups — all groups, newest first (capped).
+router.get(
+  '/groups',
+  authenticate,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const groups = await CoopGroup.find().sort({ createdAt: -1 }).limit(100);
+      res.status(200).json({
+        success: true,
+        data: groups.map((group) => serializeGroup(group, req.user!.id)),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// POST /api/community/groups — creator is automatically the first member.
+// District defaults to the creator's profile district.
+router.post(
+  '/groups',
+  authenticate,
+  validate({ body: createGroupSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const input = req.body as z.infer<typeof createGroupSchema>;
+      const district =
+        resolveDistrict(input.district ?? req.user!.district)?.canonical ??
+        input.district ??
+        req.user!.district;
+      if (!district) {
+        throw new AppError(
+          'Set your district in your profile or provide one for the group',
+          400,
+          'DISTRICT_REQUIRED',
+        );
+      }
+      const group = await CoopGroup.create({
+        name: input.name,
+        district,
+        creator: req.user!.id,
+        members: [req.user!.id],
+        planNote: '',
+      });
+      publishGroupEvent(group, 'created');
+      res.status(201).json({ success: true, data: serializeGroup(group, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// POST /api/community/groups/:id/join — idempotent.
+router.post(
+  '/groups/:id/join',
+  authenticate,
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const group = await findGroupOr404(req.params.id);
+      const userId = req.user!.id;
+      if (!group.members.some((member) => String(member) === userId)) {
+        group.members.push(new mongoose.Types.ObjectId(userId));
+        await group.save();
+        publishGroupEvent(group, 'member_joined');
+      }
+      res.status(200).json({ success: true, data: serializeGroup(group, userId) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// POST /api/community/groups/:id/leave — idempotent; the creator may also
+// leave (the group and its plan note remain for the other members).
+router.post(
+  '/groups/:id/leave',
+  authenticate,
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const group = await findGroupOr404(req.params.id);
+      const userId = req.user!.id;
+      const before = group.members.length;
+      group.members = group.members.filter((member) => String(member) !== userId);
+      if (group.members.length !== before) {
+        await group.save();
+        publishGroupEvent(group, 'member_left');
+      }
+      res.status(200).json({ success: true, data: serializeGroup(group, userId) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// PATCH /api/community/groups/:id/plan — shared plan note, creator only.
+router.patch(
+  '/groups/:id/plan',
+  authenticate,
+  validateObjectId('id'),
+  validate({ body: planNoteSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const group = await findGroupOr404(req.params.id);
+      if (String(group.creator) !== req.user!.id) {
+        throw new AppError('Only the group creator can edit the shared plan note', 403, 'FORBIDDEN');
+      }
+      group.planNote = (req.body as z.infer<typeof planNoteSchema>).planNote;
+      await group.save();
+      publishGroupEvent(group, 'plan_updated');
+      res.status(200).json({ success: true, data: serializeGroup(group, req.user!.id) });
     } catch (error) {
       next(error);
     }

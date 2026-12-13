@@ -28,6 +28,7 @@ const soilTestSchema = z
     phosphorusPpm: z.number().min(0).optional(),
     potassiumPpm: z.number().min(0).optional(),
     testedAt: z.string().datetime().optional().or(z.string().date().optional()),
+    sourceNote: z.string().trim().max(200).optional(),
   })
   .strict();
 
