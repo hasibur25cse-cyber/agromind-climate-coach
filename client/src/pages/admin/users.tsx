@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/table';
 import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
-import { useAdminUsers, queryKeys } from '@/api/hooks';
+import { applyOfficerApprovalToCache, useAdminUsers, queryKeys } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -37,7 +37,8 @@ export default function AdminUsersPage() {
 
   const approveOfficer = useMutation({
     mutationFn: (id: string) => api.admin.approveOfficer(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      applyOfficerApprovalToCache(queryClient, id, true);
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
       queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
@@ -48,7 +49,8 @@ export default function AdminUsersPage() {
 
   const revokeOfficer = useMutation({
     mutationFn: (id: string) => api.admin.revokeOfficer(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      applyOfficerApprovalToCache(queryClient, id, false);
       queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
       queryClient.invalidateQueries({ queryKey: queryKeys.adminStats });
       queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
@@ -151,7 +153,7 @@ export default function AdminUsersPage() {
                         {user.name}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-xs">{user.email}</TableCell>
+                    <TableCell className="break-all text-xs">{user.email}</TableCell>
                     <TableCell>
                       <Badge variant="outline">{t(`roles.${user.role}`)}</Badge>
                     </TableCell>

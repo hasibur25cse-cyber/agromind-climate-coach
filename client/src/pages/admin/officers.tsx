@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/table';
 import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
-import { useAdminStats, useAdminUsers, queryKeys } from '@/api/hooks';
+import { applyOfficerApprovalToCache, useAdminStats, useAdminUsers, queryKeys } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -41,7 +41,8 @@ export default function AdminOfficersPage() {
 
   const approveOfficer = useMutation({
     mutationFn: (id: string) => api.admin.approveOfficer(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      applyOfficerApprovalToCache(queryClient, id, true);
       invalidate();
       toast({ description: t('admin.approveSuccess'), variant: 'success' });
     },
@@ -50,7 +51,8 @@ export default function AdminOfficersPage() {
 
   const revokeOfficer = useMutation({
     mutationFn: (id: string) => api.admin.revokeOfficer(id),
-    onSuccess: () => {
+    onSuccess: (_data, id) => {
+      applyOfficerApprovalToCache(queryClient, id, false);
       invalidate();
       toast({ description: t('admin.revokeSuccess'), variant: 'success' });
     },
@@ -122,7 +124,7 @@ export default function AdminOfficersPage() {
                         {officer.name}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-xs">{officer.email}</TableCell>
+                    <TableCell className="break-all text-xs">{officer.email}</TableCell>
                     <TableCell className="text-xs">{officer.district ?? '—'}</TableCell>
                     <TableCell className="text-xs">
                       {formatDateTime(officer.createdAt, i18n.language)}

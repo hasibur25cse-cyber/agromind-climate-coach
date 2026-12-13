@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { useAdminFarms } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/lib/utils';
@@ -62,13 +63,14 @@ export default function AdminFarmsPage() {
         </div>
         <div>
           <Label htmlFor="farm-district">{t('admin.districtFilterLabel')}</Label>
-          <Input
+          <DistrictSelect
             id="farm-district"
             className="mt-1.5"
             value={district}
+            allowAll
             placeholder={t('admin.districtFilterPlaceholder')}
-            onChange={(event) => {
-              setDistrict(event.target.value);
+            onChange={(next) => {
+              setDistrict(next);
               setPage(1);
             }}
           />

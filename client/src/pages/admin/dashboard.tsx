@@ -28,7 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
-import { Select } from '@/components/ui/input';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { PageHeader, ErrorState, EmptyState, StatsSkeleton, ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
 import { AdminStatsChartCard } from '@/components/domain/viz/VizCards';
@@ -435,21 +435,21 @@ export default function AdminDashboardPage() {
               <label htmlFor="audit-action" className="sr-only">
                 {t('admin.dashboard.action')}
               </label>
-              <Select
+              <SearchableSelect
                 id="audit-action"
                 value={auditAction}
-                onChange={(event) => {
-                  setAuditAction(event.target.value);
+                onChange={(next) => {
+                  setAuditAction(next);
                   setAuditPage(1);
                 }}
-              >
-                <option value="">{t('admin.dashboard.allActions')}</option>
-                {AUDIT_ACTIONS.map((action) => (
-                  <option key={action} value={action}>
-                    {actionLabel(t, action)}
-                  </option>
-                ))}
-              </Select>
+                options={AUDIT_ACTIONS.map((action) => ({
+                  value: action,
+                  label: actionLabel(t, action),
+                  searchText: action,
+                }))}
+                placeholder={t('admin.dashboard.allActions')}
+                emptyOptionLabel={t('admin.dashboard.allActions')}
+              />
             </div>
           </div>
         </CardHeader>

@@ -86,7 +86,7 @@ function SupportReportRow({ report }: { report: AdminSupportReport }) {
           </Badge>
         </div>
 
-        <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{report.message}</p>
+        <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{report.message}</p>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
           <div>

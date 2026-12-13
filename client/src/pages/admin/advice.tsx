@@ -5,9 +5,10 @@ import { MessageSquareText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Input, Select } from '@/components/ui/input';
+import { Select } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { useAdminAdvice } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime } from '@/lib/utils';
@@ -64,13 +65,14 @@ export default function AdminAdvicePage() {
         </div>
         <div>
           <Label htmlFor="advice-district">{t('admin.districtFilterLabel')}</Label>
-          <Input
+          <DistrictSelect
             id="advice-district"
             className="mt-1.5"
             value={district}
+            allowAll
             placeholder={t('admin.districtFilterPlaceholder')}
-            onChange={(event) => {
-              setDistrict(event.target.value);
+            onChange={(next) => {
+              setDistrict(next);
               setPage(1);
             }}
           />

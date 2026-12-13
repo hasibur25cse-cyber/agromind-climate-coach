@@ -67,7 +67,7 @@ function CommunityPostCard({ post }: { post: AdminCommunityPost }) {
           </div>
         </div>
 
-        {post.text ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{post.text}</p> : null}
+        {post.text ? <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{post.text}</p> : null}
 
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           {post.media ? (

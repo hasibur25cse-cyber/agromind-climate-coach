@@ -37,7 +37,8 @@ import {
 import { PageHeader, EmptyState, ErrorState , ListSkeleton } from '@/components/common/States';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
 import { api } from '@/api/endpoints';
-import { useKnowledge, queryKeys } from '@/api/hooks';
+import { useCropCatalog, useKnowledge, queryKeys } from '@/api/hooks';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -128,6 +129,7 @@ export default function AdminKnowledgePage() {
   usePageTitle(t('admin.knowledgeTitle'));
 
   const knowledgeQuery = useKnowledge();
+  const cropCatalog = useCropCatalog();
   const knowledge = normalizeKnowledge(knowledgeQuery.data);
 
   const filtered = useMemo(() => {
@@ -601,19 +603,18 @@ export default function AdminKnowledgePage() {
           <div className="space-y-4">
             <div>
               <Label htmlFor="chunk-source">{t('admin.sourceLabel')}<RequiredMark /></Label>
-              <Select
+              <SearchableSelect
                 id="chunk-source"
                 className="mt-1.5"
                 value={chunkForm.source}
-                onChange={(event) => setChunkForm((current) => ({ ...current, source: event.target.value }))}
-              >
-                <option value="">{t('admin.selectSource')}</option>
-                {knowledge.sources.map((source) => (
-                  <option key={source.id} value={source.id}>
-                    {source.title} — {source.publisher}
-                  </option>
-                ))}
-              </Select>
+                onChange={(source) => setChunkForm((current) => ({ ...current, source }))}
+                options={knowledge.sources.map((source) => ({
+                  value: source.id,
+                  label: `${source.title} — ${source.publisher}`,
+                }))}
+                placeholder={t('admin.selectSource')}
+                emptyOptionLabel={t('admin.selectSource')}
+              />
             </div>
             <div>
               <Label htmlFor="chunk-text">{t('admin.chunkTextLabel')}<RequiredMark /></Label>
@@ -628,11 +629,17 @@ export default function AdminKnowledgePage() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="chunk-crop">{t('common.crop')}<RequiredMark /></Label>
-                <Input
+                <SearchableSelect
                   id="chunk-crop"
                   className="mt-1.5"
+                  allowCustom
                   value={chunkForm.crop}
-                  onChange={(event) => setChunkForm((current) => ({ ...current, crop: event.target.value }))}
+                  onChange={(crop) => setChunkForm((current) => ({ ...current, crop }))}
+                  options={(cropCatalog.data ?? []).map((crop) => ({
+                    value: crop.key,
+                    label: i18n.language === 'en' ? crop.nameEn : crop.nameBn,
+                    searchText: `${crop.key} ${crop.nameEn} ${crop.nameBn}`,
+                  }))}
                 />
               </div>
               <div>
