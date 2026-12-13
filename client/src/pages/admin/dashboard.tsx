@@ -32,6 +32,7 @@ import { Select } from '@/components/ui/input';
 import { PageHeader, ErrorState, EmptyState, StatsSkeleton, ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
 import { AdminStatsChartCard } from '@/components/domain/viz/VizCards';
+import { OfficerAnalyticsCard, WeatherIndexCard } from '@/components/domain/viz/AnalyticsCards';
 import { AiStatusCard } from '@/components/domain/AiStatusCard';
 import {
   useAdminAuditLog,
@@ -220,6 +221,10 @@ export default function AdminDashboardPage() {
           </section>
 
           <AdminStatsChartCard stats={stats} />
+
+          <OfficerAnalyticsCard />
+
+          <WeatherIndexCard />
         </>
       )}
 
