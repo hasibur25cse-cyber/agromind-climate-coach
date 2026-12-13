@@ -1,78 +1,187 @@
-import rateLimit from 'express-rate-limit';
+import { createHash } from 'node:crypto';
+import type { Request, Response } from 'express';
+import rateLimit, { type Options } from 'express-rate-limit';
+
+/**
+ * Rate limiting (fix #26).
+ *
+ * Root cause of the old behaviour: every limiter keyed on `req.ip` only,
+ * the app never set `trust proxy`, so behind Render's proxy ALL users
+ * shared the proxy's IP bucket — 5 auth attempts per 15 minutes for the
+ * whole site, successful logins counted too. One user locked out everyone
+ * for up to 15 minutes.
+ *
+ * Now (with `trust proxy = 1` in app.ts so `req.ip` is the real client):
+ * - Login is limited per account + IP, counting FAILED attempts only.
+ *   The window is 30 s, so a lockout can never exceed 30 seconds, and a
+ *   different account (even from the same IP/NAT) is never affected.
+ * - A generous per-IP failed-login cap remains purely as a credential-
+ *   stuffing brake (100 failed attempts / 30 s from one IP).
+ * - Register is limited per account + IP plus a generous per-IP cap, so
+ *   many people registering at once from one NAT do not block each other.
+ * - Authenticated API/advisor/etc. limiters key on IP + a hash of the
+ *   bearer token, so users behind one NAT get separate buckets.
+ */
 
 const isTest = process.env.NODE_ENV === 'test';
 
-export const authRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: isTest ? 1000 : 5, // 5 attempts in 15 mins for login/register (API contract)
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => isTest,
-  message: {
-    success: false,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Too many authentication attempts. Please try again after 15 minutes.',
-    },
-  },
+/** Lockout ceiling for auth: a blocked login frees within this window. */
+export const AUTH_WINDOW_MS = 30_000;
+export const LOGIN_MAX_FAILED_PER_ACCOUNT_IP = 5;
+export const LOGIN_MAX_FAILED_PER_IP = 100;
+export const REGISTER_MAX_PER_ACCOUNT_IP = 5;
+export const REGISTER_MAX_PER_IP = 60;
+
+/** IPv6 addresses are bucketed by /64 so one host cannot rotate addresses. */
+export function ipKey(req: Request): string {
+  const ip = (req.ip || req.socket?.remoteAddress || 'unknown').trim().toLowerCase();
+  const bare = ip.startsWith('::ffff:') ? ip.slice(7) : ip;
+  if (bare.includes(':')) {
+    return bare.split(':').slice(0, 4).join(':') + '::/64';
+  }
+  return bare;
+}
+
+function accountKey(req: Request): string {
+  const email =
+    typeof (req.body as { email?: unknown } | undefined)?.email === 'string'
+      ? (req.body as { email: string }).email.trim().toLowerCase()
+      : '';
+  return email || 'no-email';
+}
+
+/** Per account + IP: one user's failures never consume another's budget. */
+export function accountIpKey(req: Request): string {
+  return `${ipKey(req)}|${accountKey(req)}`;
+}
+
+/** Per IP + bearer-token hash: NAT neighbours get separate buckets. */
+export function ipTokenKey(req: Request): string {
+  const auth = req.headers?.authorization;
+  if (typeof auth === 'string' && auth.length > 0) {
+    const hash = createHash('sha256').update(auth).digest('hex').slice(0, 16);
+    return `${ipKey(req)}|tok:${hash}`;
+  }
+  return ipKey(req);
+}
+
+function tooManyHandler(message: string, windowMs: number) {
+  return (req: Request, res: Response): void => {
+    const resetTime = (req as Request & { rateLimit?: { resetTime?: Date } }).rateLimit?.resetTime;
+    const retryAfterSeconds = resetTime
+      ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
+      : Math.ceil(windowMs / 1000);
+    res.setHeader('Retry-After', String(retryAfterSeconds));
+    res.status(429).json({
+      success: false,
+      error: { code: 'TOO_MANY_REQUESTS', message, retryAfterSeconds },
+    });
+  };
+}
+
+type LimiterOverrides = Partial<Options> & { enforceInTest?: boolean };
+
+function makeLimiter(overrides: LimiterOverrides) {
+  const { enforceInTest, ...options } = overrides;
+  return rateLimit({
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => isTest && !enforceInTest,
+    ...options,
+  });
+}
+
+/** Login: failed attempts only, per account + IP, ≤30 s lockout. */
+export function createLoginRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: AUTH_WINDOW_MS,
+    max: LOGIN_MAX_FAILED_PER_ACCOUNT_IP,
+    keyGenerator: accountIpKey,
+    skipSuccessfulRequests: true,
+    handler: tooManyHandler(
+      'Too many failed login attempts for this account. Please try again in a few seconds (within 30 seconds).',
+      AUTH_WINDOW_MS,
+    ),
+    ...overrides,
+  });
+}
+
+/** Login brake per IP (failed only, generous): credential-stuffing guard. */
+export function createLoginIpRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: AUTH_WINDOW_MS,
+    max: LOGIN_MAX_FAILED_PER_IP,
+    keyGenerator: ipKey,
+    skipSuccessfulRequests: true,
+    handler: tooManyHandler(
+      'Too many failed login attempts from this network. Please try again in a few seconds (within 30 seconds).',
+      AUTH_WINDOW_MS,
+    ),
+    ...overrides,
+  });
+}
+
+/** Register: per account + IP so simultaneous sign-ups never collide. */
+export function createRegisterRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: AUTH_WINDOW_MS,
+    max: REGISTER_MAX_PER_ACCOUNT_IP,
+    keyGenerator: accountIpKey,
+    handler: tooManyHandler(
+      'Too many registration attempts for this account. Please try again in a few seconds (within 30 seconds).',
+      AUTH_WINDOW_MS,
+    ),
+    ...overrides,
+  });
+}
+
+export function createRegisterIpRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: AUTH_WINDOW_MS,
+    max: REGISTER_MAX_PER_IP,
+    keyGenerator: ipKey,
+    handler: tooManyHandler(
+      'Too many registration attempts from this network. Please try again in a few seconds (within 30 seconds).',
+      AUTH_WINDOW_MS,
+    ),
+    ...overrides,
+  });
+}
+
+export const loginRateLimiter = createLoginRateLimiter();
+export const loginIpRateLimiter = createLoginIpRateLimiter();
+export const registerRateLimiter = createRegisterRateLimiter();
+export const registerIpRateLimiter = createRegisterIpRateLimiter();
+
+/** Back-compat alias (per account + IP, 30 s window). Prefer the specific ones. */
+export const authRateLimiter = createLoginRateLimiter();
+
+export const advisorRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many question requests. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
 
-export const advisorRateLimiter = rateLimit({
+export const embeddingsRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
-  max: isTest ? 1000 : 20,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => isTest,
-  message: {
-    success: false,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Too many question requests. Please try again after 15 minutes.',
-    },
-  },
+  max: 30,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many embedding requests. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
 
-export const embeddingsRateLimiter = rateLimit({
+export const apiRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
-  max: isTest ? 1000 : 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => isTest,
-  message: {
-    success: false,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Too many embedding requests. Please try again after 15 minutes.',
-    },
-  },
+  // Per user (IP + token), not per shared IP: a busy dashboard session is
+  // fine and NAT neighbours never share this budget.
+  max: 600,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Rate limit exceeded. Please slow down your requests.', 15 * 60 * 1000),
 });
 
-export const apiRateLimiter = rateLimit({
+export const marketplaceWriteRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
-  max: isTest ? 10000 : 200,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => isTest,
-  message: {
-    success: false,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Rate limit exceeded. Please slow down your requests.',
-    },
-  },
-});
-
-export const marketplaceWriteRateLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: isTest ? 1000 : 30,
-  standardHeaders: true,
-  legacyHeaders: false,
-  skip: () => isTest,
-  message: {
-    success: false,
-    error: {
-      code: 'TOO_MANY_REQUESTS',
-      message: 'Too many marketplace requests. Please try again after 15 minutes.',
-    },
-  },
+  max: 30,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many marketplace requests. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
