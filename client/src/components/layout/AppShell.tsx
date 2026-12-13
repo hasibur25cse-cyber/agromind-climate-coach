@@ -136,6 +136,12 @@ const navItems: NavItem[] = [
     roles: ['farmer', 'officer', 'admin'],
   },
   {
+    to: '/app/marketplace',
+    labelKey: 'nav.marketplace',
+    icon: Store,
+    roles: ['farmer', 'officer', 'admin'],
+  },
+  {
     to: '/app/community',
     labelKey: 'nav.community',
     icon: UsersRound,
