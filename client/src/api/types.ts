@@ -593,6 +593,23 @@ export interface DataExport {
   adviceRecords: unknown[];
   feedback: unknown[];
   backtests: unknown[];
+  ledgerEntries: unknown[];
+  cropCareLogs: unknown[];
+  farmerNotes: unknown[];
+  officerNotes: unknown[];
+  officerMessages: unknown[];
+  communityPosts: unknown[];
+  communityComments: unknown[];
+  marketplaceListings: unknown[];
+  marketplaceRequests: unknown[];
+  coopGroups: unknown[];
+  rotationPlans: unknown[];
+  rotationEvaluations: unknown[];
+  supportReports: unknown[];
+  /** Endpoint only — push keys are never exported. */
+  pushSubscriptions: unknown[];
+  /** Webhook secrets are never exported. */
+  webhooks: unknown[];
 }
 
 export interface DeleteAccountResult {
@@ -605,6 +622,22 @@ export interface DeleteAccountResult {
     advice: number;
     feedback: number;
     backtests: number;
+    ledgerEntries: number;
+    cropCareLogs: number;
+    farmerNotes: number;
+    officerNotes: number;
+    officerMessages: number;
+    communityPosts: number;
+    communityComments: number;
+    marketplaceListings: number;
+    marketplaceRequests: number;
+    pushSubscriptions: number;
+    rotationPlans: number;
+    rotationEvaluations: number;
+    supportReports: number;
+    webhooks: number;
+    webhookDeliveries: number;
+    coopGroups: number;
   };
 }
 

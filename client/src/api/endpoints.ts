@@ -126,8 +126,9 @@ export const api = {
       apiRequest<Farm>(`/farms/${id}`, { method: 'PATCH', body: input }),
     remove: (id: string) => apiRequest<undefined>(`/farms/${id}`, { method: 'DELETE' }),
     risk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk`),
-    ndvi: (id: string) => apiRequest<FarmNdvi>(`/farms/${id}/ndvi`),
-    anomalies: (id: string) => apiRequest<FarmAnomalies>(`/farms/${id}/anomalies`),
+    ndvi: (id: string) => apiRequest<FarmNdvi>(`/farms/${id}/ndvi`, { timeoutMs: 60_000 }),
+    anomalies: (id: string) =>
+      apiRequest<FarmAnomalies>(`/farms/${id}/anomalies`, { timeoutMs: 120_000 }),
     weather: (id: string, params: { start?: string; end?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.start) search.set('start', params.start);
@@ -135,16 +136,29 @@ export const api = {
       const qs = search.toString();
       return apiRequest<FarmWeather>(`/farms/${id}/weather${qs ? `?${qs}` : ''}`);
     },
-    refreshRisk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk/refresh`, { method: 'POST' }),
+    refreshRisk: (id: string) =>
+      apiRequest<RiskSnapshot>(`/farms/${id}/risk/refresh`, { method: 'POST', timeoutMs: 90_000 }),
     advice: (id: string) => apiRequest<AdviceRecord[]>(`/farms/${id}/advice`),
     generateAdvice: (id: string, language: SupportedLanguage) =>
-      apiRequest<AdviceRecord>(`/farms/${id}/advice`, { method: 'POST', body: { language } }),
+      apiRequest<AdviceRecord>(`/farms/${id}/advice`, {
+        method: 'POST',
+        body: { language },
+        // Weather fetch (45s upstream) + one deadline-bounded LLM call (50s).
+        timeoutMs: 120_000,
+      }),
     feedback: (adviceId: string, input: { followed: 'yes' | 'no' | 'partly'; note?: string }) =>
       apiRequest<AdviceFeedback>(`/advice/${adviceId}/feedback`, { method: 'POST', body: input }),
     backtest: (
       id: string,
       input: { periodStart: string; periodEnd: string },
-    ) => apiRequest<BacktestRun>(`/farms/${id}/backtest`, { method: 'POST', body: input }),
+    ) =>
+      apiRequest<BacktestRun>(`/farms/${id}/backtest`, {
+        method: 'POST',
+        body: input,
+        // Up to ~5 sequential NASA POWER chunks (45s upstream timeout each);
+        // the 30s default aborted healthy backtests (audit track E).
+        timeoutMs: 180_000,
+      }),
     getBacktest: (id: string, runId: string) =>
       apiRequest<BacktestRun>(`/farms/${id}/backtest/${runId}`),
     impact: (id: string) => apiRequest<ImpactLedger>(`/farms/${id}/impact`),
@@ -234,7 +248,7 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     creditReadiness: (farmId: string) =>
       apiRequest<CreditReadiness>(`/farms/${farmId}/credit-readiness`),
     sustainability: (farmId: string) =>
-      apiRequest<SustainabilityScore>(`/farms/${farmId}/sustainability`),
+      apiRequest<SustainabilityScore>(`/farms/${farmId}/sustainability`, { timeoutMs: 60_000 }),
     updateSustainabilityPractices: (farmId: string, practices: SustainabilityPractice[]) =>
       apiRequest<{ farmId: string; practices: SustainabilityPractice[] }>(
         `/farms/${farmId}/sustainability/practices`,
@@ -326,7 +340,10 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<AdvisorAskResult>('/advisor/ask', {
         method: 'POST',
         body: input,
-        timeoutMs: 60_000,
+        // Server LLM calls are deadline-bounded (50s each) but the advisor
+        // may generate twice (grounding self-check retry); 60s aborted
+        // answers the server was about to return (audit track E).
+        timeoutMs: 180_000,
       }),
   },
   assistant: {
@@ -334,13 +351,13 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<DiagnoseResult>('/assistant/diagnose', {
         method: 'POST',
         body: input,
-        timeoutMs: 60_000,
+        timeoutMs: 180_000,
       }),
     ocrFertilizer: (input: OcrFertilizerInput) =>
       apiRequest<OcrFertilizerResult>('/assistant/ocr-fertilizer', {
         method: 'POST',
         body: input,
-        timeoutMs: 60_000,
+        timeoutMs: 180_000,
       }),
   },
   officer: {

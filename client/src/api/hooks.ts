@@ -147,9 +147,44 @@ export function useMe(enabled = true) {
     queryFn: api.auth.me,
     enabled,
     retry: false,
-    staleTime: 5 * 60_000,
-    refetchOnWindowFocus: false,
+    // Short stale window + focus refetch: role / officerApproved can change
+    // server-side at any moment (admin approval, role change). The old
+    // 5-minute stale time with no focus refetch left a newly approved
+    // officer looking unapproved until a hard reload (issue 27).
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    // While an officer is waiting for approval, poll so the account becomes
+    // active by itself the moment an admin approves — no re-login needed.
+    refetchInterval: (query) =>
+      query.state.data?.role === 'officer' && !query.state.data?.officerApproved
+        ? 15_000
+        : false,
   });
+}
+
+/**
+ * Reflect an officer approve/revoke in every cached admin user list right
+ * away, using the mutation response. Invalidation alone left the old
+ * "pending" row on screen whenever the refetch was slow or failed, which
+ * read as "approval did not work" (issue 27).
+ */
+export function applyOfficerApprovalToCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  userId: string,
+  officerApproved: boolean,
+): void {
+  queryClient.setQueriesData<Paginated<AdminUser>>(
+    { queryKey: ['admin', 'users'] },
+    (previous) => {
+      if (!previous || !Array.isArray(previous.data)) return previous;
+      return {
+        ...previous,
+        data: previous.data.map((row) =>
+          row.id === userId ? { ...row, officerApproved } : row,
+        ),
+      };
+    },
+  );
 }
 
 export function useFarms(page = 1, limit = 50, district?: string) {
