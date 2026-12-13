@@ -10,7 +10,15 @@ import { formatNumber, relativeTime } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { RiskPhoto } from './ItemPhotos';
 
-const expectedTypes: RiskType[] = ['heat', 'heavy_rain', 'drought', 'cold_wave'];
+/**
+ * Every risk type always renders a card (fix 2026-12-13: heat looked
+ * "missing" because outside rice-flowering it is honestly `unknown`
+ * with a null score). Missing snapshot data renders the honest
+ * unavailable card; an unknown level still shows the real observed
+ * temperature so the card is never an empty shell.
+ */
+export const EXPECTED_RISK_TYPES: RiskType[] = ['heat', 'heavy_rain', 'drought', 'cold_wave'];
+const expectedTypes = EXPECTED_RISK_TYPES;
 
 function RiskSkeleton() {
   return (
@@ -98,6 +106,13 @@ function RiskCard({ risk, computedAt }: { risk?: RiskItem; computedAt?: string }
         </span>
       </div>
       <p className="mt-2 flex-1 text-sm leading-7 text-muted-foreground">{risk.explanation}</p>
+      {level === 'unknown' && temperatureMax !== null ? (
+        <p className="mt-2 rounded-lg bg-muted/50 px-3 py-2 text-xs leading-6 text-muted-foreground">
+          {t('risk.unknownObserved', {
+            value: formatNumber(temperatureMax, i18n.language, { maximumFractionDigits: 1 }),
+          })}
+        </p>
+      ) : null}
 
       <details className="group mt-3 rounded-xl border border-border/70 bg-muted/25 transition-colors open:bg-muted/35">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-semibold">
@@ -203,7 +218,7 @@ export function RiskCards({
       {!isLoading ? (
         <p className="mt-4 flex items-start gap-2 rounded-xl border border-dashed border-border/80 bg-card/40 px-3 py-2.5 text-xs leading-6 text-muted-foreground">
           <Wind className="mt-1 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{t('aboutAi.cycloneRoadmap')}</span>
+          <span>{t('risk.windNote')}</span>
         </p>
       ) : null}
     </div>
