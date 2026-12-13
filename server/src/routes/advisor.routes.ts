@@ -42,7 +42,17 @@ router.post(
     try {
       const body = req.body as z.infer<typeof askSchema>;
       const { inputSource, ...question } = body;
-      const result = await askAdvisor({ ...question, farmerId: req.user!.id });
+      // Officer/admin accounts get the officer-suited assistant (district
+      // insights + advisory drafting) through the same grounded pipeline;
+      // the audience is derived from the authenticated role, never from
+      // the request body.
+      const isOfficer = req.user!.role === 'officer' || req.user!.role === 'admin';
+      const result = await askAdvisor({
+        ...question,
+        farmerId: req.user!.id,
+        audience: isOfficer ? 'officer' : 'farmer',
+        officerDistrict: isOfficer ? (req.user!.district ?? undefined) : undefined,
+      });
 
       await AuditLog.create({
         actor: req.user!.id,

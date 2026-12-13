@@ -24,7 +24,7 @@ router.get(
 
       const adviceRecordIds = adviceIds.map((item) => item._id);
 
-      const [feedbackRecordedCount, feedbackGroups, recentAuditEvents] = await Promise.all([
+      const [feedbackRecordedCount, feedbackGroups, recentAuditEvents, alertEvents, adviceRecords, feedbackRecords] = await Promise.all([
         AdviceFeedback.countDocuments({ adviceRecord: { $in: adviceRecordIds } }),
         AdviceFeedback.aggregate<{ _id: string; count: number }>([
           { $match: { adviceRecord: { $in: adviceRecordIds } } },
@@ -39,6 +39,23 @@ router.get(
           .sort({ at: -1 })
           .limit(10)
           .select('action at meta')
+          .lean(),
+        // Clickable stat lists (fix track D, issue 12): the actual records
+        // behind each count, newest first, capped for a simple list view.
+        AuditLog.find({ entity: 'farm', entityId: farm.id, action: 'risk_alert' })
+          .sort({ at: -1 })
+          .limit(50)
+          .select('action at meta')
+          .lean(),
+        AdviceRecord.find({ farm: farm._id })
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .select('actions whyThisAdvice confidence createdAt')
+          .lean(),
+        AdviceFeedback.find({ adviceRecord: { $in: adviceRecordIds } })
+          .sort({ createdAt: -1 })
+          .limit(50)
+          .select('followed note createdAt')
           .lean(),
       ]);
 
@@ -61,6 +78,22 @@ router.get(
             at: event.at,
             meta: event.meta ?? null,
           })),
+          lists: {
+            alerts: alertEvents.map((event) => ({ at: event.at, meta: event.meta ?? null })),
+            advice: adviceRecords.map((record) => ({
+              id: String(record._id),
+              at: record.createdAt,
+              confidence: record.confidence,
+              actions: (record.actions ?? []).map((action) => action.text),
+              whyThisAdvice: record.whyThisAdvice,
+            })),
+            feedback: feedbackRecords.map((record) => ({
+              id: String(record._id),
+              at: record.createdAt,
+              followed: record.followed,
+              note: record.note ?? null,
+            })),
+          },
           evaluatedAt: new Date(),
         },
       });

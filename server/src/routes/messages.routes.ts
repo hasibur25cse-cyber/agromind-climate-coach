@@ -8,7 +8,7 @@ import { validate } from '../middleware/validate.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
 import { AppError } from '../middleware/AppError.js';
 import { getAccessibleFarm } from '../services/farmAccess.js';
-import { districtsMatch } from '../services/districtScope.js';
+import { districtMatchClauses, districtsMatch } from '../services/districtScope.js';
 import { notifyOfficerMessage } from '../services/push.js';
 
 const router = Router();
@@ -26,7 +26,15 @@ interface OfficerCandidate {
 
 /** Approved officers serving a district (name-normalised match), best first. */
 async function districtOfficers(district: string): Promise<OfficerCandidate[]> {
-  const officers = await User.find({ role: 'officer', officerApproved: true })
+  // Scope in the query itself: the old code fetched the first 50 approved
+  // officers overall and filtered afterwards, so a district officer beyond
+  // that page was never found and farmer messages got officer=null (#22).
+  const clauses = districtMatchClauses(district);
+  const officers = await User.find({
+    role: 'officer',
+    officerApproved: true,
+    ...(clauses.length ? { $or: clauses } : {}),
+  })
     .select('name phone district')
     .limit(50);
   return officers

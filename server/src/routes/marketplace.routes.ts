@@ -19,6 +19,7 @@ import { publishLiveEvent } from '../services/eventBus.js';
 import { dispatchWebhookEvent } from '../services/webhooks.js';
 import { resolveMediaForRead, resolveStoredMedia } from '../services/objectStorage.js';
 import { cacheDelete, cacheGetJson, cacheSetJson } from '../services/cache.js';
+import { districtMatchClauses, resolveDistrict } from '../services/districtScope.js';
 
 /**
  * Marketplace (Round 4, track C) — dealer listings, "বিক্রির জন্য" crop
@@ -240,7 +241,7 @@ router.get(
 
       const filter: Record<string, unknown> = {};
       if (type) filter.type = type;
-      if (district) filter.district = district;
+      if (district) filter.$or = districtMatchClauses(district);
       if (mine) filter.owner = req.user!.id;
       else if (!all) filter.status = 'approved';
 
@@ -275,7 +276,7 @@ router.post(
         type: input.type,
         owner: req.user!.id,
         title: input.title,
-        district: input.district,
+        district: resolveDistrict(input.district)?.canonical ?? input.district,
         phone: input.phone,
         description: input.description,
         products: input.type === 'dealer' ? (input.products ?? []) : [],
@@ -312,6 +313,9 @@ router.patch(
       const input = req.body as z.infer<typeof updateListingSchema>;
       const { media, ...fields } = input;
       Object.assign(listing, fields);
+      if (fields.district) {
+        listing.district = resolveDistrict(fields.district)?.canonical ?? fields.district;
+      }
       if (media !== undefined) {
         listing.media = await resolveStoredMedia(validatePhoto(media));
       }

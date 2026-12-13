@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { Farm } from '../models/Farm.js';
 import {
   LedgerEntry,
+  LEDGER_ALL_CATEGORIES,
   LEDGER_EXPENSE_CATEGORIES,
   LEDGER_INCOME_CATEGORIES,
 } from '../models/LedgerEntry.js';
@@ -18,7 +19,7 @@ const router = Router();
 const ledgerCreateSchema = z
   .object({
     type: z.enum(['expense', 'income']),
-    category: z.enum([...LEDGER_EXPENSE_CATEGORIES, 'sale']),
+    category: z.enum(LEDGER_ALL_CATEGORIES),
     amountTk: z.number().positive().max(100_000_000),
     date: z.string().datetime().optional().or(z.string().date().optional()),
     cropKey: z.string().trim().min(1).max(80).optional(),
@@ -75,18 +76,29 @@ export function assertLedgerReadAccess(
   }
 }
 
+interface LedgerCropTotals {
+  cropKey: string;
+  totalExpense: number;
+  totalIncome: number;
+  net: number;
+  entryCount: number;
+}
+
 interface LedgerSummary {
   totalExpense: number;
   totalIncome: number;
   net: number;
   expenseByCategory: Record<string, number>;
   incomeByCategory: Record<string, number>;
+  /** Per-crop totals for entries tagged with a crop; untagged entries are
+   *  only in the overall totals, never guessed into a crop. */
+  byCrop: LedgerCropTotals[];
   entryCount: number;
 }
 
 /** Totals from the farmer's own entries only — nothing estimated. */
 export function summarizeLedger(
-  entries: Array<{ type: string; category: string; amountTk: number }>,
+  entries: Array<{ type: string; category: string; amountTk: number; cropKey?: string | null }>,
 ): LedgerSummary {
   const summary: LedgerSummary = {
     totalExpense: 0,
@@ -94,20 +106,40 @@ export function summarizeLedger(
     net: 0,
     expenseByCategory: {},
     incomeByCategory: {},
+    byCrop: [],
     entryCount: entries.length,
   };
+  const cropTotals = new Map<string, LedgerCropTotals>();
   for (const entry of entries) {
+    const cropKey = entry.cropKey?.trim();
+    let crop: LedgerCropTotals | undefined;
+    if (cropKey) {
+      crop = cropTotals.get(cropKey) ?? {
+        cropKey,
+        totalExpense: 0,
+        totalIncome: 0,
+        net: 0,
+        entryCount: 0,
+      };
+      cropTotals.set(cropKey, crop);
+      crop.entryCount += 1;
+    }
     if (entry.type === 'expense') {
       summary.totalExpense += entry.amountTk;
       summary.expenseByCategory[entry.category] =
         (summary.expenseByCategory[entry.category] ?? 0) + entry.amountTk;
+      if (crop) crop.totalExpense += entry.amountTk;
     } else if (entry.type === 'income') {
       summary.totalIncome += entry.amountTk;
       summary.incomeByCategory[entry.category] =
         (summary.incomeByCategory[entry.category] ?? 0) + entry.amountTk;
+      if (crop) crop.totalIncome += entry.amountTk;
     }
   }
   summary.net = summary.totalIncome - summary.totalExpense;
+  summary.byCrop = [...cropTotals.values()]
+    .map((crop) => ({ ...crop, net: crop.totalIncome - crop.totalExpense }))
+    .sort((a, b) => a.cropKey.localeCompare(b.cropKey));
   return summary;
 }
 

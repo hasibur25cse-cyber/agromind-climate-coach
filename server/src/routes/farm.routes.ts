@@ -197,6 +197,9 @@ router.post(
     try {
       const farmData = {
         ...req.body,
+        // Store the canonical district spelling so officer scoping matches
+        // regardless of how the client spelled it (fixes #21/#24).
+        district: resolveDistrict(req.body.district)?.canonical ?? req.body.district,
         owner: req.user!.id,
       };
 
@@ -350,6 +353,9 @@ router.patch(
       }
 
       Object.assign(farm, req.body);
+      if (typeof req.body.district === 'string') {
+        farm.district = resolveDistrict(req.body.district)?.canonical ?? req.body.district;
+      }
       await farm.save();
 
       res.status(200).json({

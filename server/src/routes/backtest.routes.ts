@@ -88,6 +88,33 @@ router.post(
         endDate: periodEnd,
       });
 
+      // Honest empty state (fix 2026-12-13): when NASA POWER has no
+      // complete day in the period, this is "no data yet" — a positive
+      // 200 state the client renders as such, not an error and not a
+      // fabricated run. No BacktestRun is saved for empty data.
+      if (result.daysEvaluated === 0) {
+        res.status(200).json({
+          success: true,
+          data: {
+            status: 'no_data',
+            runId: null,
+            farmId: farm.id,
+            periodStart,
+            periodEnd,
+            alertsCount: 0,
+            alerts: [],
+            dataSource: 'NASA POWER',
+            dataSourceUrl: weather.sourceUrl,
+            ruleVersion: result.ruleVersion,
+            retrospective: true,
+            daysEvaluated: 0,
+            daysMissing: result.daysMissing,
+            createdAt: new Date().toISOString(),
+          },
+        });
+        return;
+      }
+
       const run = await BacktestRun.create({
         farm: farm._id,
         periodStart,
@@ -120,6 +147,7 @@ router.post(
       res.status(201).json({
         success: true,
         data: {
+          status: 'ok',
           runId: run.id,
           farmId: farm.id,
           periodStart,

@@ -6,7 +6,12 @@ import { User } from '../models/User.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { env } from '../config/env.js';
 import { authenticate, JwtPayload } from '../middleware/auth.js';
-import { authRateLimiter } from '../middleware/rateLimiter.js';
+import {
+  loginIpRateLimiter,
+  loginRateLimiter,
+  registerIpRateLimiter,
+  registerRateLimiter,
+} from '../middleware/rateLimiter.js';
 import { validate } from '../middleware/validate.js';
 import { AppError } from '../middleware/AppError.js';
 import { UserRole, SupportedLanguage } from '@agromind/shared';
@@ -67,7 +72,8 @@ function setTokenCookie(res: Response, token: string): void {
 // POST /api/auth/register
 router.post(
   '/register',
-  authRateLimiter,
+  registerIpRateLimiter,
+  registerRateLimiter,
   validate({ body: registerSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -78,8 +84,19 @@ router.post(
         throw new AppError('An account with this email already exists', 409, 'EMAIL_EXISTS');
       }
 
+      const resolvedDistrict = district ? resolveDistrict(district) : undefined;
+      if (role === 'officer' && !isSuperAdminEmail(email) && !resolvedDistrict?.matched) {
+        // An officer without a recognised district has no area: farmers in
+        // the district can never reach them (fix #21/#24). Require one of
+        // the 64 districts (English or Bangla spelling) at registration.
+        throw new AppError(
+          'Officers must select their district from the district list',
+          400,
+          'DISTRICT_REQUIRED',
+        );
+      }
       const passwordHash = await bcrypt.hash(password, 12);
-      const canonicalDistrict = district ? (resolveDistrict(district)?.canonical ?? district) : undefined;
+      const canonicalDistrict = resolvedDistrict?.canonical;
       const user = await User.create({
         name,
         email,
@@ -130,7 +147,8 @@ router.post(
 // POST /api/auth/login
 router.post(
   '/login',
-  authRateLimiter,
+  loginIpRateLimiter,
+  loginRateLimiter,
   validate({ body: loginSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

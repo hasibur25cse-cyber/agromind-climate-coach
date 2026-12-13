@@ -69,10 +69,21 @@ router.post(
         cropKey: body.cropKey,
       });
       if (!diagnosis) {
+        // Honest, specific error: not-configured is a server setup issue,
+        // anything else is a transient analysis failure worth retrying.
+        const notConfigured =
+          failureReason === 'not_configured' ||
+          failureReason === 'vision_not_supported_by_provider';
         throw new AppError(
-          'ছবি বিশ্লেষণ এখন করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন, অথবা স্থানীয় কৃষি অফিসারকে গাছটি দেখান।',
-          502,
-          'DIAGNOSIS_UNAVAILABLE',
+          notConfigured
+            ? body.language === 'en'
+              ? 'Photo analysis is not configured on this server yet. Please show the plant to your local agriculture officer.'
+              : 'এই সার্ভারে ছবি বিশ্লেষণ এখনো চালু করা হয়নি। অনুগ্রহ করে স্থানীয় কৃষি অফিসারকে গাছটি দেখান।'
+            : body.language === 'en'
+              ? 'The photo could not be analysed just now. Please try again in a moment with a clear, close-up photo of the affected leaf, or show the plant to your local agriculture officer.'
+              : 'ছবিটি এখন বিশ্লেষণ করা যায়নি। আক্রান্ত পাতার কাছ থেকে তোলা পরিষ্কার ছবি দিয়ে একটু পরে আবার চেষ্টা করুন, অথবা স্থানীয় কৃষি অফিসারকে গাছটি দেখান।',
+          notConfigured ? 503 : 502,
+          notConfigured ? 'DIAGNOSIS_NOT_CONFIGURED' : 'DIAGNOSIS_UNAVAILABLE',
         );
       }
 
@@ -115,10 +126,19 @@ router.post(
 
       const { result, failureReason } = await readFertilizerLabel({ imageBase64, mimeType });
       if (!result) {
+        const notConfigured =
+          failureReason === 'not_configured' ||
+          failureReason === 'vision_not_supported_by_provider';
         throw new AppError(
-          'লেবেল এখন পড়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন, অথবা বস্তার গায়ের লেখা নিজে দেখে নিন।',
-          502,
-          'OCR_UNAVAILABLE',
+          notConfigured
+            ? body.language === 'en'
+              ? 'Label reading is not configured on this server yet. Please read the printing on the sack yourself.'
+              : 'এই সার্ভারে লেবেল পড়া এখনো চালু করা হয়নি। অনুগ্রহ করে বস্তার গায়ের লেখা নিজে দেখে নিন।'
+            : body.language === 'en'
+              ? 'The label could not be read just now. Please try again in a moment with a clear, straight-on photo of the label, or read the printing on the sack yourself.'
+              : 'লেবেলটি এখন পড়া যায়নি। লেবেলের সোজাসুজি তোলা পরিষ্কার ছবি দিয়ে একটু পরে আবার চেষ্টা করুন, অথবা বস্তার গায়ের লেখা নিজে দেখে নিন।',
+          notConfigured ? 503 : 502,
+          notConfigured ? 'OCR_NOT_CONFIGURED' : 'OCR_UNAVAILABLE',
         );
       }
 

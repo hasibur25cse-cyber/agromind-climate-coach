@@ -5,6 +5,7 @@ import type { ICommunityMedia } from '@agromind/shared';
 import { CommunityPost, ICommunityPostDocument } from '../models/CommunityPost.js';
 import { CommunityComment } from '../models/CommunityComment.js';
 import { CoopGroup, ICoopGroupDocument } from '../models/CoopGroup.js';
+import { AuditLog } from '../models/AuditLog.js';
 import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
@@ -439,6 +440,46 @@ router.patch(
 
       const counts = await commentCounts([post.id as string]);
       res.status(200).json({ success: true, data: await serializePost(post, counts.get(post.id as string) ?? 0) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// DELETE /api/community/posts/:id — the author deletes their own post
+// (photo/video included) with its comments. Anyone else gets 403; admin
+// moderation delete lives in admin.routes.ts.
+router.delete(
+  '/posts/:id',
+  authenticate,
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const post = await CommunityPost.findById(req.params.id);
+      if (!post) {
+        throw new AppError('Community post not found', 404, 'NOT_FOUND');
+      }
+      if (String(post.author) !== req.user!.id) {
+        throw new AppError('Only the author can delete this post', 403, 'FORBIDDEN');
+      }
+      await post.deleteOne();
+      const deletedComments = await CommunityComment.deleteMany({ post: post._id });
+      await AuditLog.create({
+        actor: req.user!.id,
+        action: 'community_post_delete',
+        entity: 'community_post',
+        entityId: post.id,
+        meta: {
+          author: String(post.author),
+          ownPost: true,
+          deletedComments: deletedComments.deletedCount ?? 0,
+        },
+      });
+      res.status(200).json({
+        success: true,
+        data: { id: post.id, deletedComments: deletedComments.deletedCount ?? 0 },
+        message: 'Community post deleted',
+      });
     } catch (error) {
       next(error);
     }
