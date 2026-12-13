@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Activity, BarChart3, Layers, TrendingUp } from 'lucide-react';
 import { api } from '@/api/endpoints';
@@ -25,23 +25,35 @@ const PlotlyYieldChart = lazy(() => import('./PlotlyYieldChart'));
  * host page/test that renders without a QueryClientProvider. Failures
  * hide the card silently — the host surface must never break.
  */
-function useInsightsData<T>(load: () => Promise<T>, deps: unknown[]): T | null {
-  const [data, setData] = useState<T | null>(null);
+function useInsightsState<T>(
+  load: () => Promise<T>,
+  deps: unknown[],
+): { data: T | null; loading: boolean; failed: boolean } {
+  const [state, setState] = useState<{ data: T | null; loading: boolean; failed: boolean }>({
+    data: null,
+    loading: true,
+    failed: false,
+  });
   useEffect(() => {
     let cancelled = false;
+    setState({ data: null, loading: true, failed: false });
     load()
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (!cancelled) setState({ data: result, loading: false, failed: false });
       })
       .catch(() => {
-        if (!cancelled) setData(null);
+        if (!cancelled) setState({ data: null, loading: false, failed: true });
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
-  return data;
+  return state;
+}
+
+function useInsightsData<T>(load: () => Promise<T>, deps: unknown[]): T | null {
+  return useInsightsState(load, deps).data;
 }
 
 function ChartFallback() {
@@ -120,38 +132,71 @@ export function MarketForecastCard({ cropKey }: { cropKey: string }) {
   );
 }
 
-/** Farm detail: NDVI + weather anomaly flags. */
+/**
+ * Farm detail: crop condition check (fix 2026-12-13 — plain Bangla,
+ * honest states). Satellite greenness + recent weather vs this farm's
+ * typical values. Loading, unavailable, not-enough-data, all-fine and
+ * worth-checking states are each stated plainly; raw NDVI/median
+ * numbers are shown only as a small labelled measure, never as jargon
+ * the farmer must decode.
+ */
 export function FarmAnomalyCard({ farmId }: { farmId: string }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const data = useInsightsData(() => api.farms.anomalies(farmId), [farmId]);
-  if (!data || !data.available) return null;
-  const { ndvi, weather } = data;
+  const { data, loading, failed } = useInsightsState(
+    () => api.farms.anomalies(farmId),
+    [farmId],
+  );
 
-  return (
+  const shell = (body: ReactNode) => (
     <CollapsibleSection
       title={t('r3e.anomalyTitle')}
       description={t('r3e.anomalyDesc')}
       icon={<Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
       className="mb-4"
     >
-      <div className="space-y-4 text-sm leading-6">
-        {ndvi ? (
-          ndvi.status === 'insufficient_observations' ? (
+      {body}
+    </CollapsibleSection>
+  );
+
+  if (loading) {
+    return shell(
+      <p className="text-sm text-muted-foreground" role="status">
+        {t('r3e.anomalyLoading')}
+      </p>,
+    );
+  }
+  if (failed || !data || !data.available) {
+    return shell(
+      <p className="text-sm leading-6 text-muted-foreground">{t('r3e.anomalyUnavailable')}</p>,
+    );
+  }
+
+  const { ndvi, weather } = data;
+  const hasBelow = Boolean(
+    ndvi && ndvi.status === 'ok' && ndvi.anomalies.some((a) => a.direction === 'below_typical'),
+  );
+
+  return shell(
+    <div className="space-y-4 text-sm leading-6">
+      {ndvi ? (
+        ndvi.status === 'insufficient_observations' ? (
+          <p className="text-muted-foreground">
+            {t('r3e.anomalyInsufficient', {
+              n: formatNumber(ndvi.observations, language),
+              min: formatNumber(ndvi.minObservations ?? 6, language),
+            })}
+          </p>
+        ) : ndvi.anomalies.length === 0 ? (
+          <div>
+            <p className="font-semibold">{t('r3e.anomalyOkTitle')}</p>
             <p className="text-muted-foreground">
-              {t('r3e.anomalyInsufficient', {
-                n: formatNumber(ndvi.observations, language),
-                min: formatNumber(ndvi.minObservations ?? 6, language),
-              })}
+              {t('r3e.anomalyNone', { n: formatNumber(ndvi.observations, language) })}
             </p>
-          ) : ndvi.anomalies.length === 0 ? (
-            <p className="text-muted-foreground">
-              {t('r3e.anomalyNone', {
-                n: formatNumber(ndvi.observations, language),
-                median: formatNumber(ndvi.median ?? 0, language),
-              })}
-            </p>
-          ) : (
+          </div>
+        ) : (
+          <div>
+            {hasBelow ? <p className="mb-2 font-semibold">{t('r3e.anomalyCheckTitle')}</p> : null}
             <ul className="space-y-2">
               {ndvi.anomalies.map((anomaly) => (
                 <li key={anomaly.date} className="flex flex-wrap items-baseline gap-2">
@@ -159,36 +204,57 @@ export function FarmAnomalyCard({ farmId }: { farmId: string }) {
                     {formatDate(anomaly.date, language)}
                   </Badge>
                   <span>
-                    NDVI {formatNumber(anomaly.ndvi, language)} —{' '}
-                    {t(anomaly.direction === 'below_typical' ? 'r3e.anomalyBelow' : 'r3e.anomalyAbove')}
+                    {t(
+                      anomaly.direction === 'below_typical'
+                        ? 'r3e.anomalyBelow'
+                        : 'r3e.anomalyAbove',
+                    )}{' '}
+                    <span className="text-xs text-muted-foreground">
+                      (
+                      {t('r3e.anomalyGreenness', {
+                        value: formatNumber(anomaly.ndvi, language),
+                        median: formatNumber(ndvi.median ?? 0, language),
+                      })}
+                      )
+                    </span>
                   </span>
                 </li>
               ))}
             </ul>
-          )
-        ) : null}
+          </div>
+        )
+      ) : (
+        <p className="text-muted-foreground">{t('r3e.anomalyUnavailable')}</p>
+      )}
 
-        <div>
-          <h3 className="font-semibold">{t('r3e.weatherDeviationTitle')}</h3>
-          {weather && weather.status === 'ok' ? (
-            <ul className="mt-1 space-y-1 text-muted-foreground">
-              {weather.deviations.map((deviation) => (
-                <li key={deviation.variable}>
-                  {t(deviation.variable === 'tempMax' ? 'r3e.weatherTempMax' : 'r3e.weatherPrecip')}:{' '}
-                  {t('r3e.weatherVsUsual', {
-                    recent: formatNumber(deviation.recentMean, language),
-                    baseline: formatNumber(deviation.baselineMean, language),
-                  })}{' '}
-                  — {t(deviation.flagged ? 'r3e.weatherFlagged' : 'r3e.weatherNormal')}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="mt-1 text-muted-foreground">{t('r3e.weatherUnavailable')}</p>
-          )}
-        </div>
+      <div>
+        <h3 className="font-semibold">{t('r3e.weatherDeviationTitle')}</h3>
+        {weather && weather.status === 'ok' && weather.deviations.length > 0 ? (
+          <ul className="mt-1 space-y-1 text-muted-foreground">
+            {weather.deviations.map((deviation) => (
+              <li key={deviation.variable}>
+                {t(
+                  deviation.variable === 'tempMax'
+                    ? 'r3e.weatherTempSentence'
+                    : 'r3e.weatherRainSentence',
+                  {
+                    recent: formatNumber(deviation.recentMean, language, {
+                      maximumFractionDigits: 1,
+                    }),
+                    baseline: formatNumber(deviation.baselineMean, language, {
+                      maximumFractionDigits: 1,
+                    }),
+                  },
+                )}{' '}
+                {t(deviation.flagged ? 'r3e.weatherFlaggedPlain' : 'r3e.weatherNormalPlain')}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-muted-foreground">{t('r3e.weatherUnavailable')}</p>
+        )}
       </div>
-    </CollapsibleSection>
+    </div>,
   );
 }
 
