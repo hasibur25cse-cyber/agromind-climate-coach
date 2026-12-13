@@ -750,6 +750,14 @@ export interface IFertilizerDoseStage {
   nutrients: FertilizerNutrientSymbol[];
 }
 
+export interface IFertilizerDoseWarning {
+  textEn: string;
+  textBn: string;
+  /** FRG 2024 page the warning is taken from (source label). */
+  page: number;
+  sourceId: string;
+}
+
 export interface IFertilizerDoseTable {
   cropKey: string;
   cropNameEn: string;
@@ -759,6 +767,8 @@ export interface IFertilizerDoseTable {
   yieldGoalBn: string;
   soilLevels: IFertilizerDoseRow[];
   stages: IFertilizerDoseStage[];
+  /** Verified do-not-use warnings only; absent when FRG gives none. */
+  warnings?: IFertilizerDoseWarning[];
   sourceId: string;
   page: number;
 }
@@ -786,6 +796,7 @@ export interface IFertilizerDoseResponse {
   nutrientTargets?: IFertilizerDoseRow;
   productEquivalents?: IFertilizerDoseProductEquivalent[];
   stages?: IFertilizerDoseStage[];
+  warnings?: IFertilizerDoseWarning[];
   source?: IFertilizerSource;
   disclaimer: { en: string; bn: string };
   ruleVersion: string;
