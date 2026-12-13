@@ -1,5 +1,6 @@
 import type {
   FertilizerDoseSeason,
+  IFertilizerDoseWarning,
   FertilizerNutrientSymbol,
   IFertilizerDoseStage,
   IFertilizerNutrientRange,
@@ -87,6 +88,24 @@ const RICE_DIRECT_SEEDED_STAGES: IFertilizerDoseStage[] = [
     nutrients: ['N'],
   },
 ];
+
+/**
+ * Verified do-not-use warnings (fix track D, issue 13). Only warnings the
+ * FRG 2024 crop table itself states are listed — currently the legume
+ * rule "if Rhizobium inoculum is used, do not apply N fertilizer", taken
+ * from each crop's own timing text above with its FRG page. Crops without
+ * such a statement get no warning; none is invented.
+ */
+function rhizobiumWarning(page: number, rateEn: string, rateBn: string): IFertilizerDoseWarning[] {
+  return [
+    {
+      textEn: `Do not apply nitrogen (N) fertilizer if Rhizobium inoculum is used (${rateEn}).`,
+      textBn: `রাইজোবিয়াম ইনোকুলাম ব্যবহার করলে নাইট্রোজেন (N) সার প্রয়োগ করবেন না (${rateBn})।`,
+      page,
+      sourceId: FERTILIZER_DOSE_SOURCE_ID,
+    },
+  ];
+}
 
 export const FERTILIZER_DOSE_TABLES: Record<string, IFertilizerDoseTable> = {
   'rice-boro': {
@@ -216,6 +235,7 @@ export const FERTILIZER_DOSE_TABLES: Record<string, IFertilizerDoseTable> = {
     yieldGoalEn: '1.5 ± 0.15 t/ha',
     yieldGoalBn: '১.৫ ± ০.১৫ টন/হেক্টর',
     page: 83,
+    warnings: rhizobiumWarning(83, '50 g/kg seed or 1.5 kg/ha', '৫০ গ্রাম/কেজি বীজ বা ১.৫ কেজি/হেক্টর'),
     sourceId: FERTILIZER_DOSE_SOURCE_ID,
     soilLevels: [
       row('optimum', { N: range(0, 7), P: range(0, 5), K: range(0, 8), S: range(0, 4) }),
@@ -240,6 +260,7 @@ export const FERTILIZER_DOSE_TABLES: Record<string, IFertilizerDoseTable> = {
     yieldGoalEn: '1.2 ± 0.12 t/ha',
     yieldGoalBn: '১.২ ± ০.১২ টন/হেক্টর',
     page: 84,
+    warnings: rhizobiumWarning(84, '40 g/kg seed or 1.6 kg/ha', '৪০ গ্রাম/কেজি বীজ বা ১.৬ কেজি/হেক্টর'),
     sourceId: FERTILIZER_DOSE_SOURCE_ID,
     soilLevels: [
       row('optimum', { N: range(0, 6), P: range(0, 5), K: range(0, 8), S: range(0, 4) }),
@@ -326,6 +347,7 @@ export const FERTILIZER_DOSE_TABLES: Record<string, IFertilizerDoseTable> = {
     yieldGoalEn: '2.6 ± 0.26 t/ha',
     yieldGoalBn: '২.৬ ± ০.২৬ টন/হেক্টর',
     page: 87,
+    warnings: rhizobiumWarning(87, '30 g/kg seed', '৩০ গ্রাম/কেজি বীজ'),
     sourceId: FERTILIZER_DOSE_SOURCE_ID,
     soilLevels: [
       row('optimum', { N: range(0, 12), P: range(0, 10), K: range(0, 20), S: range(0, 10) }),
@@ -357,6 +379,7 @@ export const FERTILIZER_DOSE_TABLES: Record<string, IFertilizerDoseTable> = {
     yieldGoalEn: '2.0 ± 0.2 t/ha',
     yieldGoalBn: '২.০ ± ০.২ টন/হেক্টর',
     page: 88,
+    warnings: rhizobiumWarning(88, '20 g/kg seed', '২০ গ্রাম/কেজি বীজ'),
     sourceId: FERTILIZER_DOSE_SOURCE_ID,
     soilLevels: [
       row('optimum', { N: range(0, 9), P: range(0, 12), K: range(0, 20), S: range(0, 7) }),

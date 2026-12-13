@@ -1082,25 +1082,36 @@ export interface MarketEstimate {
   seasonalBasis: string;
 }
 
+export interface MarketLatestPrice {
+  item: string;
+  itemBn: string;
+  low: number;
+  high: number;
+  currency: 'BDT';
+  unit: string;
+  market: string;
+  marketLevel: MarketLevel;
+  priceDate: string;
+  source: string;
+  sourceUrl: string;
+}
+
 export interface MarketCropSummary {
   key: string;
   nameEn: string;
   nameBn: string;
   imageSlug: string | null;
   catalogKey: string | null;
-  latestPrice: {
-    item: string;
-    itemBn: string;
-    low: number;
-    high: number;
-    currency: 'BDT';
-    unit: string;
-    market: string;
-    marketLevel: MarketLevel;
-    priceDate: string;
-    source: string;
-    sourceUrl: string;
-  } | null;
+  /** Headline (retail) board price — kept for existing consumers. */
+  latestPrice: MarketLatestPrice | null;
+  /**
+   * Retail (খুচরা) and wholesale (পাইকারি) prices for the SAME headline
+   * board item, each labelled with source/date/unit/level. Either is
+   * null when the published boards carry no such price — never invented
+   * (Issue 17: wholesale was in the snapshot but never surfaced).
+   */
+  retailPrice: MarketLatestPrice | null;
+  wholesalePrice: MarketLatestPrice | null;
   /** Why there is no headline price, or what the price actually refers to. */
   priceFormNote: BilingualText | null;
   demandNow: { level: DemandLevel; note: BilingualText };
@@ -1115,6 +1126,8 @@ export interface MarketCropDetail {
   catalogKey: string | null;
   priceFormNote: BilingualText | null;
   latestPrice: MarketCropSummary['latestPrice'];
+  retailPrice: MarketLatestPrice | null;
+  wholesalePrice: MarketLatestPrice | null;
   /**
    * Dated headline-price history points, oldest first (see
    * marketHistory.ts). Empty for crops with no published board price.
@@ -1160,6 +1173,42 @@ export interface MarketCropDetail {
 
 function headlineEntry(crop: MarketCrop): MarketPriceEntry | null {
   return crop.priceEntries.find((entry) => entry.headline) ?? null;
+}
+
+function toLatestPrice(entry: MarketPriceEntry | null): MarketLatestPrice | null {
+  if (!entry) return null;
+  return {
+    item: entry.item,
+    itemBn: entry.itemBn,
+    low: entry.priceLow,
+    high: entry.priceHigh,
+    currency: entry.currency,
+    unit: entry.unit,
+    market: entry.market,
+    marketLevel: entry.marketLevel,
+    priceDate: entry.priceDate,
+    source: entry.source,
+    sourceUrl: entry.sourceUrl,
+  };
+}
+
+/**
+ * Wholesale counterpart of the headline item: same grade group and same
+ * source board, wholesale level. Matching source+group guarantees the two
+ * levels describe the same item on the same board/date — never a mix.
+ * Null when the board publishes no wholesale price for the item.
+ */
+function wholesaleEntry(crop: MarketCrop): MarketPriceEntry | null {
+  const headline = headlineEntry(crop);
+  if (!headline) return null;
+  return (
+    crop.priceEntries.find(
+      (entry) =>
+        entry.group === headline.group &&
+        entry.source === headline.source &&
+        entry.marketLevel === 'wholesale',
+    ) ?? null
+  );
 }
 
 function roundToBand(value: number): number {
@@ -1243,21 +1292,10 @@ export function listMarketCrops(): MarketCropSummary[] {
       nameBn: crop.nameBn,
       imageSlug: crop.imageSlug,
       catalogKey: crop.catalogKey,
-      latestPrice: headline
-        ? {
-            item: headline.item,
-            itemBn: headline.itemBn,
-            low: headline.priceLow,
-            high: headline.priceHigh,
-            currency: headline.currency,
-            unit: headline.unit,
-            market: headline.market,
-            marketLevel: headline.marketLevel,
-            priceDate: headline.priceDate,
-            source: headline.source,
-            sourceUrl: headline.sourceUrl,
-          }
-        : null,
+      latestPrice: toLatestPrice(headline),
+      retailPrice:
+        headline && headline.marketLevel === 'retail' ? toLatestPrice(headline) : null,
+      wholesalePrice: toLatestPrice(wholesaleEntry(crop)),
       priceFormNote: crop.priceFormNote,
       demandNow: crop.demandNow,
       hasEstimate: estimateMarketPrice(crop) !== null,
@@ -1289,6 +1327,8 @@ export function getMarketCropDetail(key: string): MarketCropDetail | null {
     catalogKey: crop.catalogKey,
     priceFormNote: crop.priceFormNote,
     latestPrice: summary.latestPrice,
+    retailPrice: summary.retailPrice,
+    wholesalePrice: summary.wholesalePrice,
     priceHistory: getPriceHistory(crop.key),
     priceEntries: crop.priceEntries,
     relatedEntries: crop.relatedEntries,
