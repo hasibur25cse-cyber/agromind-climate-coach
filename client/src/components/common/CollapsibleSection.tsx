@@ -14,6 +14,7 @@ export function CollapsibleSection({
   icon,
   children,
   defaultOpen = false,
+  onOpenChange,
   className,
   contentClassName,
 }: {
@@ -22,6 +23,8 @@ export function CollapsibleSection({
   icon?: ReactNode;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** Lets a card fetch its data only once expanded (A2 + lazy data). */
+  onOpenChange?: (open: boolean) => void;
   className?: string;
   contentClassName?: string;
 }) {
@@ -30,6 +33,7 @@ export function CollapsibleSection({
       type="single"
       collapsible
       defaultValue={defaultOpen ? 'details' : undefined}
+      onValueChange={(value) => onOpenChange?.(value === 'details')}
       className={cn('rounded-2xl border border-border/80 border-s-4 border-s-[hsl(43_75%_55%)] bg-card px-4 shadow-xs dark:border-s-[hsl(43_60%_45%)]', className)}
     >
       <AccordionItem value="details" className="border-b-0">
