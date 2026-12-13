@@ -7,6 +7,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { RequireAuth, AuthLoading } from '@/guards/RequireAuth';
 import { RequireRole } from '@/guards/RequireRole';
 import { useAuth } from '@/providers/AuthProvider';
+import { ForcedPasswordChange } from '@/components/domain/ForcedPasswordChange';
 import LandingPage from '@/pages/landing';
 
 
@@ -94,6 +95,9 @@ function OfflineBanner() {
 function AppRoutes() {
   const { isAuthenticated, user } = useAuth();
   const home = user?.role === 'admin' ? '/admin' : user?.role === 'officer' ? '/officer' : '/app';
+  // Admin-issued temporary password: nothing else is reachable until the
+  // user sets their own password (or logs out from that screen).
+  if (user?.mustChangePassword) return <ForcedPasswordChange />;
   return (
     <Suspense fallback={<AuthLoading />}>
       <Routes>
