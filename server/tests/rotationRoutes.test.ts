@@ -156,7 +156,7 @@ function evaluationDocument(overrides: Record<string, unknown> = {}) {
 
 function mockEmptyPlans(): void {
   vi.spyOn(RotationPlan, 'find').mockReturnValue({
-    sort: vi.fn().mockResolvedValue([]),
+    sort: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([]) }),
   } as never);
   vi.spyOn(RotationEvaluation, 'find').mockReturnValue({
     sort: vi.fn().mockReturnValue({
@@ -378,7 +378,7 @@ describe('Rotation API', () => {
 
   it('returns the latest evaluation in the plans list', async () => {
     vi.spyOn(RotationPlan, 'find').mockReturnValue({
-      sort: vi.fn().mockResolvedValue([planDocument()]),
+      sort: vi.fn().mockReturnValue({ limit: vi.fn().mockResolvedValue([planDocument()]) }),
     } as never);
     vi.spyOn(RotationEvaluation, 'find').mockReturnValue({
       sort: vi.fn().mockReturnValue({

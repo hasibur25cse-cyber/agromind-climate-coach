@@ -177,6 +177,24 @@ describe('marketplace listings', () => {
     );
   });
 
+  it('accepts media: null (explicit no-photo) instead of 500ing (audit E)', async () => {
+    mockAuth(owner);
+    const created = makeListing({ status: 'pending' });
+    vi.spyOn(MarketplaceListing, 'create').mockResolvedValue(created as never);
+    const res = await request(app)
+      .post('/api/marketplace/listings')
+      .set('Authorization', `Bearer ${tokenFor(owner)}`)
+      .send({
+        type: 'sale',
+        title: 'Boro paddy for sale',
+        district: 'Bogura',
+        crop: 'Boro paddy',
+        quantity: 40,
+        media: null,
+      });
+    expect(res.status).toBe(201);
+  });
+
   it('canonicalises a Bangla district name and filters by either spelling (issue 18)', async () => {
     mockAuth(owner);
     const created = makeListing({ status: 'pending' });

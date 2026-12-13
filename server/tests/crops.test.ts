@@ -270,7 +270,7 @@ describe('Phase 2 crop entries, history, care log and officer summary', () => {
       return entry;
     });
     vi.spyOn(CropCareLog, 'find').mockReturnValue({
-      sort: () => ({ lean: () => Promise.resolve(careLogs.map((log) => ({ ...log }))) }),
+      sort: () => ({ limit: () => ({ lean: () => Promise.resolve(careLogs.map((log) => ({ ...log }))) }) }),
     } as any);
     vi.spyOn(CropCareLog, 'findOneAndDelete').mockImplementation((async (filter: any) => {
       const index = careLogs.findIndex((log) => String(log._id) === String(filter._id));

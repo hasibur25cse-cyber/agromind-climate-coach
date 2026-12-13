@@ -125,9 +125,10 @@ describe('Officer contact & messaging (/api/farms/:farmId/officer-contact, /mess
     vi.spyOn(OfficerMessage, 'find').mockReturnValue({
       sort: () => ({
         limit: () =>
+          // Route fetches newest-first and reverses for display.
           Promise.resolve([
-            { toJSON: () => ({ id: 'm1', senderRole: 'farmer', body: 'প্রশ্ন' }) },
             { toJSON: () => ({ id: 'm2', senderRole: 'officer', body: 'উত্তর' }) },
+            { toJSON: () => ({ id: 'm1', senderRole: 'farmer', body: 'প্রশ্ন' }) },
           ]),
       }),
     } as any);
@@ -138,7 +139,7 @@ describe('Officer contact & messaging (/api/farms/:farmId/officer-contact, /mess
 
     expect(res.status).toBe(200);
     expect(res.body.data).toHaveLength(2);
-    expect(res.body.data[1].senderRole).toBe('officer');
+    expect(res.body.data.map((m: { id: string }) => m.id)).toEqual(['m1', 'm2']);
   });
 
   it('rejects an empty message body', async () => {
@@ -155,15 +156,22 @@ describe('Officer contact & messaging (/api/farms/:farmId/officer-contact, /mess
   it('lists message threads in the officer inbox', async () => {
     vi.spyOn(User, 'findById').mockResolvedValue(officerUser as any);
     vi.spyOn(Farm, 'find').mockReturnValue({
-      select: () => ({ limit: () => Promise.resolve([mockFarm]) }),
+      select: () => ({
+        limit: () => ({ lean: () => Promise.resolve([{ ...mockFarm, _id: FARM_ID }]) }),
+      }),
     } as any);
-    vi.spyOn(OfficerMessage, 'countDocuments').mockResolvedValue(2 as any);
-    vi.spyOn(OfficerMessage, 'findOne').mockReturnValue({
-      sort: () =>
-        Promise.resolve({
-          toJSON: () => ({ id: 'm2', senderRole: 'officer', body: 'উত্তর', createdAt: '2026-12-07T00:00:00.000Z' }),
-        }),
-    } as any);
+    vi.spyOn(OfficerMessage, 'aggregate').mockResolvedValue([
+      {
+        _id: FARM_ID,
+        messageCount: 2,
+        lastMessage: {
+          _id: 'm2',
+          senderRole: 'officer',
+          body: 'উত্তর',
+          createdAt: '2026-12-07T00:00:00.000Z',
+        },
+      },
+    ] as any);
 
     const res = await request(app)
       .get('/api/officer/message-threads')

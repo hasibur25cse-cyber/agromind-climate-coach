@@ -77,7 +77,9 @@ describe('Admin Endpoints (/api/admin)', () => {
         { _id: 'admin', count: 1 },
       ] as any);
       vi.spyOn(User, 'countDocuments').mockImplementation((async (filter: any) =>
-        filter?.officerApproved === false ? 1 : 3) as any);
+        // Pending count uses { officerApproved: { $ne: true } } so legacy
+        // officers without the field are counted too (issue 27).
+        filter?.officerApproved?.$ne === true ? 1 : 3) as any);
 
       vi.spyOn(Farm, 'countDocuments').mockResolvedValue(4);
       vi.spyOn(Farm, 'distinct').mockResolvedValue(['Bogra', 'Rangpur', 'Khulna'] as any);
@@ -250,6 +252,10 @@ describe('Admin Endpoints (/api/admin)', () => {
       vi.spyOn(User, 'findById')
         .mockResolvedValueOnce(adminUser as any)
         .mockResolvedValueOnce(officer as any);
+      // Approval is a targeted $set (issue 27), not a full-document save().
+      const updateSpy = vi
+        .spyOn(User, 'findByIdAndUpdate')
+        .mockResolvedValueOnce({ ...officer, officerApproved: true } as any);
       const auditSpy = vi.spyOn(AuditLog, 'create');
 
       const res = await request(app)
@@ -258,8 +264,12 @@ describe('Admin Endpoints (/api/admin)', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.message).toBe('Officer approved successfully');
-      expect(officer.officerApproved).toBe(true);
-      expect(officer.save).toHaveBeenCalled();
+      expect(updateSpy).toHaveBeenCalledWith(
+        officer.id,
+        { $set: { officerApproved: true } },
+        { new: true },
+      );
+      expect(officer.save).not.toHaveBeenCalled();
       expect(auditSpy).toHaveBeenCalledWith(
         expect.objectContaining({ action: 'officer_approve', entity: 'user' }),
       );

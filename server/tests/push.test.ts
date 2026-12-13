@@ -114,6 +114,9 @@ describe('Web Push (/api/push, push service)', () => {
     const upsertSpy = vi
       .spyOn(PushSubscription, 'findOneAndUpdate')
       .mockResolvedValue(subscription as any);
+    vi.spyOn(PushSubscription, 'find').mockReturnValue({
+      sort: () => ({ select: () => ({ lean: () => Promise.resolve([{ _id: 's1' }]) }) }),
+    } as any);
 
     const res = await request(app)
       .post('/api/push/subscribe')

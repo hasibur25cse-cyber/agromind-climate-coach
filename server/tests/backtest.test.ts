@@ -111,3 +111,35 @@ describe('Back-test empty state vs results', () => {
     expect(res.body.data.daysEvaluated).toBe(0);
   });
 });
+
+describe('Back-test fetched run shape (audit E)', () => {
+  it('GET returns the same shape as POST (runId/farmId/alertsCount)', async () => {
+    const runId = '65f1a2b3c4d5e6f7a8b9c0d3';
+    vi.spyOn(BacktestRun, 'findOne').mockResolvedValue({
+      id: runId,
+      periodStart: '2025-01-01',
+      periodEnd: '2025-02-01',
+      alerts: [{ date: '2025-01-10', riskType: 'heat', level: 'high', ruleId: 'r1' }],
+      dataSource: 'NASA POWER',
+      dataSourceUrl: 'https://example.com',
+      ruleVersion: 'v1',
+      retrospective: true,
+      daysEvaluated: 32,
+      daysMissing: 0,
+      createdAt: new Date('2025-02-02T00:00:00Z'),
+    } as never);
+
+    const res = await request(app)
+      .get(`/api/farms/${farm.id}/backtest/${runId}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({
+      status: 'ok',
+      runId,
+      farmId: farm.id,
+      alertsCount: 1,
+      daysEvaluated: 32,
+    });
+  });
+});

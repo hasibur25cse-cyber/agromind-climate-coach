@@ -280,6 +280,10 @@ describe('Auth Endpoints (/api/auth)', () => {
         vi.spyOn(User, 'findOne').mockReturnValueOnce({
           select: vi.fn().mockResolvedValueOnce(mockUser),
         } as any);
+        // Promotion is a targeted $set, not a full-document save() (issue 27).
+        const updateSpy = vi
+          .spyOn(User, 'findByIdAndUpdate')
+          .mockResolvedValueOnce(mockUser as any);
 
         const res = await request(app).post('/api/auth/login').send({
           email: SUPER,
@@ -288,7 +292,10 @@ describe('Auth Endpoints (/api/auth)', () => {
 
         expect(res.status).toBe(200);
         expect(mockUser.role).toBe('admin');
-        expect(save).toHaveBeenCalled();
+        expect(updateSpy).toHaveBeenCalledWith(mockUser.id, {
+          $set: { role: 'admin', officerApproved: false },
+        });
+        expect(save).not.toHaveBeenCalled();
         expect(res.body.data.user.role).toBe('admin');
       } finally {
         delete process.env.SUPER_ADMIN_EMAIL;

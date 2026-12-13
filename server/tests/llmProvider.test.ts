@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../src/config/env.js';
 import {
   activeLlmModel,
+  llmAttemptTimeoutMs,
+  LLM_CALL_DEADLINE_MS,
   diagnoseCropPhoto,
   generateGroundedAdvice,
   generateGroundedAnswer,
@@ -242,5 +244,21 @@ describe('LLM provider switch — Ollama (local/offline)', () => {
     expect(draft).toBeNull();
     expect(failureReason).toBe('vision_not_supported_by_provider');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('LLM call deadline (audit E)', () => {
+  it('bounds the whole model-fallback chain, not just one attempt', () => {
+    const start = 1_000_000;
+    const deadline = start + LLM_CALL_DEADLINE_MS;
+    // First attempt gets the per-attempt cap.
+    expect(llmAttemptTimeoutMs(deadline, start)).toBe(25_000);
+    // After two slow attempts only the remainder is available.
+    expect(llmAttemptTimeoutMs(deadline, start + 40_000)).toBe(10_000);
+    // Past (or nearly past) the deadline the chain stops honestly.
+    expect(llmAttemptTimeoutMs(deadline, deadline - 500)).toBe(0);
+    expect(llmAttemptTimeoutMs(deadline, deadline + 5_000)).toBe(0);
+    expect(LLM_CALL_DEADLINE_MS).toBeLessThan(60_000);
   });
 });

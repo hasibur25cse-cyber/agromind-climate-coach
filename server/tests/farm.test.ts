@@ -10,6 +10,12 @@ import { AdviceFeedback } from '../src/models/AdviceFeedback.js';
 import { BacktestRun } from '../src/models/BacktestRun.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { CropCareLog } from '../src/models/CropCareLog.js';
+import { LedgerEntry } from '../src/models/LedgerEntry.js';
+import { FarmerNote } from '../src/models/FarmerNote.js';
+import { OfficerNote } from '../src/models/OfficerNote.js';
+import { OfficerMessage } from '../src/models/OfficerMessage.js';
+import { RotationPlan } from '../src/models/RotationPlan.js';
+import { RotationEvaluation } from '../src/models/RotationEvaluation.js';
 import { env } from '../src/config/env.js';
 
 describe('Farm Management Endpoints (/api/farms)', () => {
@@ -561,7 +567,7 @@ describe('Farm Management Endpoints (/api/farms)', () => {
   });
 
   describe('DELETE /api/farms/:id', () => {
-    it('deletes farm and cascades deletion of risks, advice, backtests', async () => {
+    it('deletes farm and cascades deletion of risks, advice, backtests, ledger, messages, notes, rotation', async () => {
       vi.spyOn(User, 'findById').mockResolvedValue(farmerUser as any);
       const mockFarm = {
         id: '65f1a2b3c4d5e6f7a8b9c0f5',
@@ -578,6 +584,9 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       const deleteAdviceSpy = vi.spyOn(AdviceRecord, 'deleteMany').mockResolvedValueOnce({} as any);
       const deleteBacktestSpy = vi.spyOn(BacktestRun, 'deleteMany').mockResolvedValueOnce({} as any);
       const deleteCareLogSpy = vi.spyOn(CropCareLog, 'deleteMany').mockResolvedValueOnce({} as any);
+      const cascadeSpies = [
+        LedgerEntry, FarmerNote, OfficerNote, OfficerMessage, RotationEvaluation, RotationPlan,
+      ].map((model) => vi.spyOn(model, 'deleteMany').mockResolvedValueOnce({} as any));
       const deleteFarmSpy = vi.spyOn(Farm, 'findByIdAndDelete').mockResolvedValueOnce({} as any);
 
       const res = await request(app)
@@ -594,6 +603,9 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       expect(deleteAdviceSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
       expect(deleteBacktestSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
       expect(deleteCareLogSpy).toHaveBeenCalledWith({ farm: mockFarm.id });
+      for (const spy of cascadeSpies) {
+        expect(spy).toHaveBeenCalledWith({ farm: mockFarm.id });
+      }
       expect(deleteFarmSpy).toHaveBeenCalledWith(mockFarm.id);
     });
   });

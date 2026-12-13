@@ -89,11 +89,14 @@ const storedEntries = [
   },
 ];
 
-function mockFind(entries: unknown[]) {
+function mockFind(entries: unknown[], allEntries: unknown[] = entries) {
   const lean = vi.fn().mockResolvedValue(entries);
   const limit = vi.fn().mockReturnValue({ lean });
   const sort = vi.fn().mockReturnValue({ limit });
-  return vi.spyOn(LedgerEntry, 'find').mockReturnValue({ sort } as never);
+  const select = vi.fn().mockReturnValue({
+    lean: vi.fn().mockResolvedValue(allEntries),
+  });
+  return vi.spyOn(LedgerEntry, 'find').mockReturnValue({ sort, select } as never);
 }
 
 describe('summarizeLedger', () => {
@@ -178,6 +181,27 @@ describe('farm ledger routes', () => {
     expect(res.body.data.summary.totalExpense).toBe(18000);
     expect(res.body.data.summary.totalIncome).toBe(45000);
     expect(res.body.data.summary.net).toBe(27000);
+  });
+
+  it('summary covers entries beyond the displayed page (audit E)', async () => {
+    vi.spyOn(User, 'findById').mockResolvedValue(owner as never);
+    vi.spyOn(Farm, 'findById').mockResolvedValue(makeFarm() as never);
+    // Page shows 1 entry; the full set has an extra income entry that
+    // must still count in the totals.
+    mockFind([storedEntries[0]], [
+      ...storedEntries,
+      { type: 'income', category: 'sale', amountTk: 5000 },
+    ]);
+
+    const res = await request(app)
+      .get(`/api/farms/${FARM_ID}/ledger`)
+      .set('Authorization', `Bearer ${tokenFor(owner)}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.entries).toHaveLength(1);
+    expect(res.body.data.summary.entryCount).toBe(5);
+    expect(res.body.data.summary.totalIncome).toBe(50000);
+    expect(res.body.data.summary.net).toBe(32000);
   });
 
   it('rejects unauthenticated reads and writes', async () => {
