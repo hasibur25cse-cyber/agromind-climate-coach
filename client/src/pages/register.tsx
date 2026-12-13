@@ -13,8 +13,8 @@ import { Label, FieldError, FieldHint, RequiredMark } from '@/components/ui/labe
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
 import { useAuth } from '@/providers/AuthProvider';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { useDistricts } from '@/api/hooks';
-import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -36,13 +36,12 @@ const registerFormSchema = z.object({
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
 export default function RegisterPage() {
-  const { t, i18n } = useTranslation();
-  const districtsQuery = useDistricts();
-  const districtOptions = sortDistrictsByName(districtsQuery.data?.districts ?? [], resolveDistrictLang(i18n.language));
+  const { t } = useTranslation();
   const { register: registerUser, user } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
+  const districtsQuery = useDistricts();
   usePageTitle(t('nav.register'));
 
   const schema = useMemo(
@@ -101,7 +100,7 @@ export default function RegisterPage() {
 
   const role = form.watch('role');
 
-  if (user) return <Navigate to={user.role === 'officer' ? '/officer' : '/app'} replace />;
+  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : user.role === 'officer' ? '/officer' : '/app'} replace />;
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
@@ -285,21 +284,25 @@ export default function RegisterPage() {
                 <span className="font-normal text-muted-foreground">({t('common.optional')})</span>
               )}
             </Label>
-            <Select
+            <DistrictSelect
               id="district"
+              name="district"
+              disabled={districtsQuery.isPending}
               className="mt-1.5"
-              aria-invalid={Boolean(form.formState.errors.district)}
-              {...form.register('district')}
-            >
-              <option value="">{t('auth.districtPlaceholder')}</option>
-              {districtOptions.map((item) => (
-                <option key={item.district} value={item.district}>
-                  {districtLabel(item, resolveDistrictLang(i18n.language))}
-                </option>
-              ))}
-            </Select>
+              placeholder={t('auth.districtPlaceholder')}
+              ariaInvalid={Boolean(form.formState.errors.district)}
+              value={form.watch('district')}
+              onChange={(district) =>
+                form.setValue('district', district, { shouldValidate: true, shouldTouch: true })
+              }
+              onBlur={() => void form.trigger('district')}
+            />
             {form.formState.errors.district ? (
               <FieldError>{form.formState.errors.district.message}</FieldError>
+            ) : districtsQuery.isPending ? (
+              <FieldHint>{t('common.loading')}</FieldHint>
+            ) : districtsQuery.isError ? (
+              <FieldError>{t('errors.network')}</FieldError>
             ) : null}
           </div>
         </div>

@@ -20,6 +20,13 @@ interface LocationState {
   from?: string;
 }
 
+/** Only same-app absolute paths may be honoured as a post-login target. */
+function safeFrom(state: LocationState | null): string | null {
+  const from = state?.from;
+  if (!from || !from.startsWith('/') || from.startsWith('//') || from.includes('\\')) return null;
+  return from;
+}
+
 export default function LoginPage() {
   const { t } = useTranslation();
   const { login, user } = useAuth();
@@ -54,7 +61,7 @@ export default function LoginPage() {
 
   if (user) {
     const state = location.state as LocationState | null;
-    return <Navigate to={state?.from ?? destination} replace />;
+    return <Navigate to={safeFrom(state) ?? destination} replace />;
   }
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -64,7 +71,7 @@ export default function LoginPage() {
       const state = location.state as LocationState | null;
       const roleHome =
         payload.user.role === 'admin' ? '/admin' : payload.user.role === 'officer' ? '/officer' : '/app';
-      navigate(state?.from ?? roleHome, { replace: true });
+      navigate(safeFrom(state) ?? roleHome, { replace: true });
     } catch (error) {
       form.setError('root.server', { message: getApiErrorMessage(error, t) });
     }

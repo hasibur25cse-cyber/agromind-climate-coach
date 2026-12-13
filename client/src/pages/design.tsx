@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Bell, Check, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Input, Select, Textarea } from '@/components/ui/input';
+import { Input, Textarea } from '@/components/ui/input';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { Label, FieldHint } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
@@ -46,6 +48,7 @@ function Swatch({ className, label, token }: { className: string; label: string;
 export default function DesignPage() {
   const { t } = useTranslation();
   const { toast } = useToast();
+  const [designDistrict, setDesignDistrict] = useState('');
   usePageTitle(t('design.title'));
 
   return (
@@ -119,11 +122,13 @@ export default function DesignPage() {
             </div>
             <div>
               <Label htmlFor="design-district">{t('common.district')}</Label>
-              <Select id="design-district" className="mt-1.5">
-                <option>{t('wizard.districtPlaceholder')}</option>
-                <option>ঢাকা</option>
-                <option>রংপুর</option>
-              </Select>
+              <DistrictSelect
+                id="design-district"
+                className="mt-1.5"
+                value={designDistrict}
+                onChange={setDesignDistrict}
+                placeholder={t('wizard.districtPlaceholder')}
+              />
             </div>
             <div>
               <Label htmlFor="design-notes">{t('common.notes')}</Label>
