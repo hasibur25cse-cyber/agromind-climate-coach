@@ -10,9 +10,11 @@
  *
  * Auth: none, deliberately — every tool is read-only and serves the same
  * public data as the unauthenticated /api/market, /api/pests, /api/yield
- * and /api/weather/forecast endpoints. Abuse is bounded by a dedicated
- * per-IP rate limiter. If a future tool ever exposes user/farm data, it
- * must NOT be added here without authentication.
+ * and /api/weather/forecast endpoints. The one user-created dataset,
+ * marketplace_listings, exposes only admin-approved listings with phone
+ * numbers and owner identities stripped. Abuse is bounded by a dedicated
+ * per-IP rate limiter. If a future tool ever exposes private user/farm
+ * data, it must NOT be added here without authentication.
  */
 import { Router, type Request, type Response } from 'express';
 import rateLimit from 'express-rate-limit';

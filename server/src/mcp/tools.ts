@@ -12,6 +12,7 @@
  *   weather_forecast     — 7-day Open-Meteo forecast for a district
  *   pest_risks           — compiled pest/disease awareness profiles
  *   yield_estimate       — BBS Yearbook average-yield estimator
+ *   marketplace_listings — admin-approved user listings (no phone numbers)
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -37,6 +38,12 @@ import {
   YIELD_SOURCE_YEAR,
   getCropYield,
 } from '../data/yieldData.js';
+import mongoose from 'mongoose';
+import {
+  MarketplaceListing,
+  MARKETPLACE_TYPES,
+  type MarketplaceType,
+} from '../models/Marketplace.js';
 
 /** Error whose message is safe/useful to return to the MCP client. */
 export class McpToolError extends Error {
@@ -330,6 +337,72 @@ export function yieldEstimateTool(input: { crop: string; acres?: number; variant
 }
 
 /* ------------------------------------------------------------------ */
+/* marketplace_listings                                                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Read-only view of admin-approved marketplace listings (dealer / crop
+ * sale / equipment rental). Listings are user-entered and user-priced —
+ * the payload says so — and phone numbers / owner identities are
+ * deliberately NOT exposed over unauthenticated MCP; contacting a
+ * listing owner happens inside AgroMind after login. Needs the database
+ * (HTTP transport on the running server); the stdio transport has no DB
+ * connection, so there the tool answers honestly that listings are
+ * unavailable instead of inventing any.
+ */
+export async function marketplaceListingsTool(input: {
+  type?: MarketplaceType;
+  district?: string;
+}) {
+  const base = {
+    source: 'AgroMind marketplace — listings created by AgroMind users, approved by an admin',
+    limits:
+      'USER-ENTERED listings and prices, NOT verified and NOT government-board ' +
+      'prices. Only admin-approved listings are shown; an empty list means no ' +
+      'approved listing matches (nothing is seeded). Phone numbers are not ' +
+      'exposed here — log in to AgroMind to contact a listing owner. There is ' +
+      'no payment flow; requests are plain messages.',
+  };
+  if (mongoose.connection.readyState !== 1) {
+    return {
+      ...base,
+      available: false,
+      listings: [],
+      message:
+        'Marketplace listings need the AgroMind database, which this MCP ' +
+        'transport is not connected to (e.g. local stdio). Use the HTTP ' +
+        'transport on the running AgroMind server.',
+    };
+  }
+  const filter: Record<string, unknown> = { status: 'approved' };
+  if (input.type) filter.type = input.type;
+  if (input.district?.trim()) filter.district = input.district.trim();
+  const rows = await MarketplaceListing.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .select('-phone -owner -media')
+    .lean();
+  return {
+    ...base,
+    available: true,
+    listings: rows.map((row) => ({
+      id: String(row._id),
+      type: row.type,
+      title: row.title,
+      district: row.district,
+      description: row.description ?? null,
+      products: row.products ?? [],
+      crop: row.crop ?? null,
+      quantity: row.quantity ?? null,
+      quantityUnit: row.quantityUnit ?? null,
+      expectedPriceTk: row.expectedPriceTk ?? null,
+      dailyRateTk: row.dailyRateTk ?? null,
+      createdAt: row.createdAt,
+    })),
+  };
+}
+
+/* ------------------------------------------------------------------ */
 /* Registration                                                        */
 /* ------------------------------------------------------------------ */
 
@@ -486,6 +559,40 @@ export function registerAgroMindTools(server: McpServer, deps: McpToolDeps = {})
     async (input) => {
       try {
         return jsonResult(yieldEstimateTool(input));
+      } catch (error) {
+        return errorResult(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    'marketplace_listings',
+    {
+      title: 'AgroMind marketplace listings (dealers, crop sales, equipment rental)',
+      description:
+        'Admin-approved AgroMind marketplace listings: input dealers with ' +
+        'user-entered product prices, "for sale" crop listings and ' +
+        'equipment-rental listings, optionally filtered by type ' +
+        '(dealer|sale|equipment) and district. IMPORTANT: listings and ' +
+        'prices are USER-ENTERED, not verified and not government-board ' +
+        'prices; nothing is seeded, so an empty list is honest. Phone ' +
+        'numbers are not exposed — contacting an owner happens inside ' +
+        'AgroMind after login, and there is no payment flow.',
+      inputSchema: {
+        type: z
+          .enum(MARKETPLACE_TYPES)
+          .optional()
+          .describe('Optional listing type: dealer, sale or equipment'),
+        district: z
+          .string()
+          .optional()
+          .describe('Optional Bangladesh district name, e.g. "Bogura"'),
+      },
+      annotations: { ...READ_ONLY, openWorldHint: false },
+    },
+    async (input) => {
+      try {
+        return jsonResult(await marketplaceListingsTool(input));
       } catch (error) {
         return errorResult(error);
       }
