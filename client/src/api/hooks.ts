@@ -40,6 +40,7 @@ import type {
   OfficerMessageThread,
   OfficerNote,
   OfficerFarmSummary,
+  OfficerAnalytics,
   AdvisorAskInput,
   CropCatalogEntry,
   MarketCropDetail,
@@ -613,7 +614,11 @@ export function useWeatherForecast(district: string) {
     queryFn: () => api.weather.forecast(district),
     enabled: Boolean(district),
     staleTime: 60 * 60_000,
-    retry: shouldRetry,
+    // No query-level retry (fix 2026-12-13): the server already retries
+    // Open-Meteo once, and on failure the dashboard immediately falls
+    // back to fetching Open-Meteo from the browser. Retrying here only
+    // multiplied the wait before that fallback could start.
+    retry: false,
     refetchOnWindowFocus: false,
   });
 }
@@ -718,6 +723,14 @@ export function useSendFarmMessage(farmId: string) {
       queryClient.invalidateQueries({ queryKey: ['farm-messages', farmId] });
       queryClient.invalidateQueries({ queryKey: ['officer-threads'] });
     },
+  });
+}
+
+export function useOfficerAnalytics() {
+  return useQuery<OfficerAnalytics>({
+    queryKey: ['officer-analytics'],
+    queryFn: () => api.officer.analytics(),
+    ...queryDefaults,
   });
 }
 
@@ -993,6 +1006,16 @@ export function useUpdateCoopGroupPlan() {
       api.community.updateGroupPlan(groupId, planNote),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
+    },
+  });
+}
+
+export function useDeleteCommunityPost() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (postId: string) => api.community.deletePost(postId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
     },
   });
 }

@@ -373,7 +373,9 @@ export interface BacktestAlert {
 }
 
 export interface BacktestRun {
-  runId: string;
+  /** 'no_data' = honest empty state: no real weather for the period. */
+  status?: 'ok' | 'no_data';
+  runId: string | null;
   farmId: string;
   periodStart: string;
   periodEnd: string;
@@ -395,6 +397,18 @@ export interface ImpactLedger {
   feedbackRecordedCount: number;
   actionsFollowedSummary: { yes: number; partly: number; no: number };
   recentAuditEvents: { action: string; at: string; meta?: Record<string, unknown> | null }[];
+  /** Records behind each stat count, for the clickable list views. */
+  lists?: {
+    alerts: { at: string; meta?: Record<string, unknown> | null }[];
+    advice: {
+      id: string;
+      at: string;
+      confidence: string;
+      actions: string[];
+      whyThisAdvice: string;
+    }[];
+    feedback: { id: string; at: string; followed: 'yes' | 'partly' | 'no'; note?: string | null }[];
+  };
   evaluatedAt?: string;
 }
 
@@ -1278,6 +1292,13 @@ export interface FertilizerDoseProductEquivalent {
   maxKgPerHa: number;
 }
 
+export interface FertilizerDoseWarning {
+  textEn: string;
+  textBn: string;
+  page: number;
+  sourceId: string;
+}
+
 export interface FertilizerDoseResponse {
   available: boolean;
   reason?: 'CROP_DOSE_NOT_AVAILABLE' | 'SEASON_REQUIRED' | 'SOIL_LEVEL_REQUIRED' | 'CROP_KEY_UNRESOLVED';
@@ -1291,6 +1312,7 @@ export interface FertilizerDoseResponse {
   nutrientTargets?: FertilizerDoseRow;
   productEquivalents?: FertilizerDoseProductEquivalent[];
   stages?: FertilizerDoseStage[];
+  warnings?: FertilizerDoseWarning[];
   source?: FertilizerSource;
   disclaimer: { en: string; bn: string };
   ruleVersion: string;
@@ -1532,14 +1554,18 @@ export interface CropCareLogInput {
 /** Farm expense–income ledger (খরচ-আয় হিসাব) — farmer-entered amounts only. */
 export type LedgerEntryType = 'expense' | 'income';
 export type LedgerExpenseCategory =
+  | 'land_preparation'
+  | 'ploughing'
   | 'seed'
   | 'fertilizer'
   | 'pesticide'
-  | 'labour'
   | 'irrigation'
+  | 'labour'
   | 'transport'
+  | 'land_rent'
   | 'other';
-export type LedgerIncomeCategory = 'sale' | 'other';
+/** 'sale' = crop sale (kept for existing entries); 'straw_sale' = straw sale. */
+export type LedgerIncomeCategory = 'sale' | 'straw_sale' | 'other';
 export type LedgerCategory = LedgerExpenseCategory | LedgerIncomeCategory;
 
 export interface LedgerEntry {
@@ -1556,12 +1582,21 @@ export interface LedgerEntry {
   updatedAt?: string;
 }
 
+export interface LedgerCropTotals {
+  cropKey: string;
+  totalExpense: number;
+  totalIncome: number;
+  net: number;
+  entryCount: number;
+}
+
 export interface LedgerSummary {
   totalExpense: number;
   totalIncome: number;
   net: number;
   expenseByCategory: Partial<Record<LedgerExpenseCategory, number>>;
   incomeByCategory: Partial<Record<LedgerIncomeCategory, number>>;
+  byCrop?: LedgerCropTotals[];
   entryCount: number;
 }
 
@@ -1669,6 +1704,9 @@ export interface MarketCropSummary {
   imageSlug: string | null;
   catalogKey: string | null;
   latestPrice: MarketLatestPrice | null;
+  /** Same headline item at each level; null = board publishes none. */
+  retailPrice: MarketLatestPrice | null;
+  wholesalePrice: MarketLatestPrice | null;
   priceFormNote: MarketBilingualText | null;
   demandNow: { level: 'high' | 'moderate' | 'low' | 'seasonal'; note: MarketBilingualText };
   hasEstimate: boolean;
@@ -1754,6 +1792,8 @@ export interface MarketCropDetail {
   catalogKey: string | null;
   priceFormNote: MarketBilingualText | null;
   latestPrice: MarketLatestPrice | null;
+  retailPrice: MarketLatestPrice | null;
+  wholesalePrice: MarketLatestPrice | null;
   priceHistory: MarketPriceHistoryPoint[];
   priceEntries: MarketPriceEntry[];
   relatedEntries: MarketPriceEntry[];
@@ -1812,6 +1852,8 @@ export interface ForecastDay {
   tempMax: number | null;
   tempMin: number | null;
   windMax: number | null;
+  /** Maximum wind gust at 10 m, km/h (null/absent when not provided). */
+  windGustMax?: number | null;
 }
 
 export interface DistrictForecast {

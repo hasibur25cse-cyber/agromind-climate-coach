@@ -304,6 +304,10 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       }),
     togglePin: (postId: string) =>
       apiRequest<CommunityPost>(`/community/posts/${postId}/pin`, { method: 'PATCH' }),
+    deletePost: (postId: string) =>
+      apiRequest<{ id: string; deletedComments: number }>(`/community/posts/${postId}`, {
+        method: 'DELETE',
+      }),
     groups: () => apiRequest<CoopGroup[]>('/community/groups'),
     createGroup: (input: { name: string; district?: string }) =>
       apiRequest<CoopGroup>('/community/groups', { method: 'POST', body: input }),
