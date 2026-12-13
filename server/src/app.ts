@@ -83,6 +83,10 @@ function setStaticHeaders(res: ServerResponse, filePath: string): void {
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  // Behind exactly one proxy hop (Render). Without this, req.ip is the
+  // proxy's address for every visitor and per-IP rate limits become a
+  // single global bucket that locks out all users at once (fix #26).
+  app.set('trust proxy', 1);
   const serveClient = options.serveClient ?? env.NODE_ENV === 'production';
   const clientDist = serveClient ? (options.clientDistPath ?? resolveClientDist()) : null;
 
