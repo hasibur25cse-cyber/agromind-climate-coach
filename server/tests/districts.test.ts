@@ -24,15 +24,52 @@ describe('Bangladesh districts dataset (plan point 8)', () => {
     }
   });
 
-  it('contains 495 upazilas, each with a pure-Bangla nameBn', () => {
+  it('contains 503 upazilas, each with a pure-Bangla nameBn', () => {
     const all = BANGLADESH_DISTRICTS.flatMap((d) => d.upazilas);
-    expect(all.length).toBe(495);
+    expect(all.length).toBe(503);
     for (const d of BANGLADESH_DISTRICTS) {
       expect(d.upazilas.length, d.district).toBeGreaterThan(0);
       for (const u of d.upazilas) {
         expect(BENGALI.test(u.nameBn), `${d.district}/${u.name}`).toBe(true);
         expect(LATIN.test(u.nameBn), `${d.district}/${u.name}`).toBe(false);
       }
+    }
+  });
+
+  // 2026-12-13 audit: 8 NICAR-approved 2026 upazilas were missing and
+  // 15 nameBn values named a different upazila (Bogura Sadar read
+  // 'মাগুরা সদর'). Pin the corrected pairs so they cannot regress.
+  it('includes the 8 NICAR 2026 upazilas and corrected nameBn pairs', () => {
+    const byDistrict = new Map(
+      BANGLADESH_DISTRICTS.map((d) => [d.district, new Map(d.upazilas.map((u) => [u.name, u.nameBn]))]),
+    );
+    const expected: Array<[string, string, string]> = [
+      ['Bogura', 'Mokamtala', 'মোকামতলা'],
+      ['CoxsBazar', 'Matamuhuri', 'মাতামুহুরী'],
+      ['Thakurgaon', 'Ruhia', 'রুহিয়া'],
+      ['Thakurgaon', 'Bhulli', 'ভূল্লী'],
+      ['Lakshmipur', 'Chandraganj', 'চন্দ্রগঞ্জ'],
+      ['Chittagong', 'Fatikchhari North', 'ফটিকছড়ি উত্তর'],
+      ['Cumilla', 'Bangra', 'বাঙ্গরা'],
+      ['Mymensingh', 'Dakshin Gafargaon', 'দক্ষিণ গফরগাঁও'],
+      ['Bogura', 'Bogura Sadar', 'বগুড়া সদর'],
+      ['Khulna', 'Dighalia', 'দিঘলিয়া'],
+      ['Khulna', 'Paikgachha', 'পাইকগাছা'],
+      ['Barguna', 'Patharghata', 'পাথরঘাটা'],
+      ['Barishal', 'Ujirpur', 'উজিরপুর'],
+      ['Chittagong', 'Mirsarai', 'মীরসরাই'],
+      ['Khagrachhari', 'Manikchhari', 'মানিকছড়ি'],
+      ['Noakhali', 'Hatiya', 'হাতিয়া'],
+      ['Jashore', 'Jashore Sadar', 'যশোর সদর'],
+      ['Rajshahi', 'Mohanpur', 'মোহনপুর'],
+      ['Nilphamari', 'Kishoreganj', 'কিশোরগঞ্জ'],
+      ['Nilphamari', 'Saidpur', 'সৈয়দপুর'],
+      ['Rangpur', 'Badarganj', 'বদরগঞ্জ'],
+      ['Rangpur', 'Taraganj', 'তারাগঞ্জ'],
+      ['Moulvibazar', 'Kamalganj', 'কমলগঞ্জ'],
+    ];
+    for (const [district, name, nameBn] of expected) {
+      expect(byDistrict.get(district)?.get(name), `${district}/${name}`).toBe(nameBn);
     }
   });
 
