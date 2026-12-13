@@ -17,6 +17,7 @@ export const WEBHOOK_EVENT_TYPES = [
   'officer_advice.created',
   'risk.alert',
   'webhook.test',
+  'marketplace.request.created',
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];

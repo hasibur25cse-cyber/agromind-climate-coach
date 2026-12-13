@@ -1,5 +1,22 @@
 import mongoose, { Document, Schema, Types } from 'mongoose';
-import { IFarm, CropStage, CropAreaUnit, CropSeason, CropTaskType } from '@agromind/shared';
+import {
+  IFarm,
+  CropStage,
+  CropAreaUnit,
+  CropSeason,
+  CropTaskType,
+  SustainabilityPractice,
+} from '@agromind/shared';
+
+/** Practices a farmer can self-report for the sustainability card. */
+export const SUSTAINABILITY_PRACTICES: SustainabilityPractice[] = [
+  'organic_manure',
+  'crop_rotation',
+  'reduced_tillage',
+  'tree_planting',
+  'cover_crops',
+  'integrated_pest_management',
+];
 
 export interface IFarmDocument extends Omit<IFarm, 'id' | '_id' | 'owner' | 'assignedOfficer'>, Document {
   _id: Types.ObjectId;
@@ -214,6 +231,12 @@ const farmSchema = new Schema<IFarmDocument>(
       phosphorusPpm: { type: Number, min: 0 },
       potassiumPpm: { type: Number, min: 0 },
       testedAt: { type: Date },
+      sourceNote: { type: String, trim: true, maxlength: 200 },
+    },
+    sustainabilityPractices: {
+      type: [String],
+      enum: SUSTAINABILITY_PRACTICES,
+      default: [],
     },
     waterSource: {
       type: String,
