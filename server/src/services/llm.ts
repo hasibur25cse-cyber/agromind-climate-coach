@@ -65,6 +65,23 @@ interface GeminiResponse {
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
 const REQUEST_TIMEOUT_MS = 25_000;
+/**
+ * Overall budget for ONE logical LLM call, including every model in the
+ * fallback chain (and, for vision, the validation retry). Without it the
+ * chain could run 3 x 25s (x2 with a retry) while the client gave up at
+ * 60s, so the farmer saw a timeout instead of the honest fallback the
+ * server eventually produced (audit track E). The client timeout for
+ * these endpoints is 180s, which also covers a second checked-answer
+ * generation on the advisor path.
+ */
+export const LLM_CALL_DEADLINE_MS = 50_000;
+
+/** Per-attempt timeout left before the overall deadline; 0 = stop trying. */
+export function llmAttemptTimeoutMs(deadlineAt: number, now: number = Date.now()): number {
+  const remaining = deadlineAt - now;
+  if (remaining <= 1_000) return 0;
+  return Math.min(REQUEST_TIMEOUT_MS, remaining);
+}
 
 /**
  * Current Gemini flash models, tried in order when the configured model
@@ -219,6 +236,7 @@ async function callTextLlm(options: {
   // tries the next instead of dropping straight to the source-only
   // fallback. Auth failures (401) stop the chain — no model will work.
   const chain = geminiModelChain(options.model ?? env.LLM_MODEL);
+  const deadlineAt = Date.now() + LLM_CALL_DEADLINE_MS;
   let lastFailure: LlmTextResult | null = null;
 
   for (const [attempt, model] of chain.entries()) {
@@ -228,7 +246,7 @@ async function callTextLlm(options: {
     // A cachedContent handle is bound to one model, so only the first
     // attempt may use it; fallback attempts send the full prompt.
     let cachedContent: string | null = null;
-    if (attempt === 0 && options.stableContext && isContextCacheEnabled()) {
+    if (attempt === 0 && options.stableContext && isContextCacheEnabled() && llmAttemptTimeoutMs(deadlineAt) >= REQUEST_TIMEOUT_MS) {
       const cache = await getOrCreateContextCache({
         model,
         stableContext: options.stableContext,
@@ -255,6 +273,11 @@ async function callTextLlm(options: {
     };
     if (cachedContent) body.cachedContent = cachedContent;
 
+    const attemptTimeoutMs = llmAttemptTimeoutMs(deadlineAt);
+    if (attemptTimeoutMs === 0) {
+      lastFailure = { text: null, finishReason: 'unknown', failureReason: 'deadline_exceeded', meta };
+      break;
+    }
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -263,7 +286,7 @@ async function callTextLlm(options: {
           'x-goog-api-key': env.LLM_API_KEY,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(attemptTimeoutMs),
       });
 
       if (!response.ok) {
@@ -712,6 +735,8 @@ async function callGeminiVision(options: {
   imageBase64: string;
   mimeType: string;
   logLabel: string;
+  /** Shared across the validation retry so both attempts fit one budget. */
+  deadlineAt?: number;
 }): Promise<{ text: string; failureReason: null } | { text: null; failureReason: string }> {
   if (!isLlmConfigured()) return { text: null, failureReason: 'not_configured' };
   if (env.LLM_PROVIDER !== 'gemini') {
@@ -722,6 +747,7 @@ async function callGeminiVision(options: {
   // old gemini-1.5-flash default) must not make every photo fail with
   // "ছবি বিশ্লেষণ করা হয়নি". Each model gets one attempt; auth stops it.
   let lastFailureReason = 'request_error';
+  const deadlineAt = options.deadlineAt ?? Date.now() + LLM_CALL_DEADLINE_MS;
   for (const [attempt, model] of geminiModelChain().entries()) {
     const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
@@ -742,6 +768,11 @@ async function callGeminiVision(options: {
       },
     };
 
+    const attemptTimeoutMs = llmAttemptTimeoutMs(deadlineAt);
+    if (attemptTimeoutMs === 0) {
+      lastFailureReason = 'deadline_exceeded';
+      break;
+    }
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -750,7 +781,7 @@ async function callGeminiVision(options: {
           'x-goog-api-key': env.LLM_API_KEY,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        signal: AbortSignal.timeout(attemptTimeoutMs),
       });
 
       if (!response.ok) {
@@ -794,12 +825,14 @@ export async function diagnoseCropPhoto(options: {
 }): Promise<DiagnosisResult> {
   // One retry when the reply is not usable JSON / fails validation —
   // a single malformed generation must not read as "not analysed".
+  const deadlineAt = Date.now() + LLM_CALL_DEADLINE_MS;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await callGeminiVision({
       prompt: buildDiagnosisPrompt(options),
       imageBase64: options.imageBase64,
       mimeType: options.mimeType,
       logLabel: 'Photo diagnosis',
+      deadlineAt,
     });
     if (!result.text) return { draft: null, failureReason: result.failureReason };
     const draft = validateDiagnosisDraft(extractJson(result.text), options.knownPests);
@@ -918,12 +951,14 @@ export async function ocrFertilizerLabel(options: {
   mimeType: string;
   knownFertilizers: KnownFertilizerName[];
 }): Promise<FertilizerOcrResult> {
+  const deadlineAt = Date.now() + LLM_CALL_DEADLINE_MS;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await callGeminiVision({
       prompt: buildFertilizerOcrPrompt(options.knownFertilizers),
       imageBase64: options.imageBase64,
       mimeType: options.mimeType,
       logLabel: 'Fertilizer label OCR',
+      deadlineAt,
     });
     if (!result.text) return { draft: null, failureReason: result.failureReason };
     const draft = validateFertilizerOcrDraft(extractJson(result.text), options.knownFertilizers);

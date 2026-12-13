@@ -63,9 +63,22 @@ export function isSafeWebhookUrl(raw: string): boolean {
   const host = url.hostname.toLowerCase();
   const isLoopback =
     host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
+  if (url.username || url.password) return false;
   if (url.protocol === 'http:') return isLoopback;
   if (url.protocol !== 'https:') return false;
-  if (isLoopback) return true;
+  // HTTPS to loopback is still loopback — the old code allowed it.
+  if (isLoopback) return false;
+  // IPv6 literal: reject loopback / link-local / unique-local.
+  const ipv6 = host.replace(/^\[|\]$/g, '');
+  if (ipv6.includes(':')) {
+    const lower = ipv6.toLowerCase();
+    if (lower === '::1' || lower === '::') return false;
+    if (/^fe[89ab]/.test(lower)) return false; // fe80::/10 link-local
+    if (/^f[cd]/.test(lower)) return false; // fc00::/7 unique-local
+    if (lower.startsWith('::ffff:')) return false; // v4-mapped
+  }
+  // Single-integer / hex IP forms (e.g. 2130706433 = 127.0.0.1).
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return false;
   // Literal IPv4 in private / link-local / reserved ranges.
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {

@@ -104,7 +104,19 @@ function memoryGet(key: string): string | null {
   return entry.value;
 }
 
+const MEMORY_CACHE_MAX_ENTRIES = 1000;
+
 function memorySet(key: string, value: string, ttlSeconds: number): void {
+  // Bound the in-memory layer: arbitrary cache keys (e.g. district query
+  // strings) must not grow the process without limit. Map preserves
+  // insertion order, so evict oldest first.
+  if (!memory.has(key)) {
+    while (memory.size >= MEMORY_CACHE_MAX_ENTRIES) {
+      const oldest = memory.keys().next().value;
+      if (oldest === undefined) break;
+      memory.delete(oldest);
+    }
+  }
   memory.set(key, { value, expiresAt: Date.now() + ttlSeconds * 1000 });
 }
 

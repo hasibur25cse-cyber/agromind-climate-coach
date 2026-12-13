@@ -394,18 +394,22 @@ const TASK_LABEL: Record<string, { bn: string; en: string }> = {
 };
 
 export function careScheduleAnswer(context: FarmContext, language: SupportedLanguage): IAdvisorAskResult {
-  const today = new Date();
-  const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  // Day boundaries on the Asia/Dhaka calendar (server is UTC; early
+  // Dhaka mornings previously counted tasks a day late).
+  const dhakaDayMs = (d: Date): number => {
+    const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka' }).format(d);
+    return Date.parse(`${iso}T00:00:00.000Z`);
+  };
+  const startOfToday = dhakaDayMs(new Date());
   const items = context.crops
     .filter((crop) => crop.nextTask?.date)
     .map((crop) => {
       const date = new Date(crop.nextTask!.date);
-      const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
       return {
         cropName: crop.name,
         type: crop.nextTask!.type,
         note: crop.nextTask!.note,
-        daysUntil: Math.round((day.getTime() - startOfToday.getTime()) / 86_400_000),
+        daysUntil: Math.round((dhakaDayMs(date) - startOfToday) / 86_400_000),
       };
     })
     .filter((item) => !Number.isNaN(item.daysUntil))

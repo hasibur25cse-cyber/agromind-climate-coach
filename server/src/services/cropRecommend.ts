@@ -15,7 +15,11 @@ export const SEASON_KEYS: SeasonKey[] = ['kharif1', 'kharif2', 'rabi'];
  * archive: Mar–Jun = Kharif 1, Jul–Oct = Kharif 2, Nov–Feb = Rabi.
  */
 export function seasonKeyForDate(date: Date): SeasonKey {
-  const month = date.getMonth() + 1; // 1-12
+  // Asia/Dhaka calendar month (server runs in UTC; the first 6 hours of
+  // a Dhaka month were previously classified as the previous month).
+  const month = Number(
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Dhaka', month: 'numeric' }).format(date),
+  );
   if (month >= 3 && month <= 6) return 'kharif1';
   if (month >= 7 && month <= 10) return 'kharif2';
   return 'rabi';
