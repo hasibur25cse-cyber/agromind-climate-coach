@@ -13,6 +13,7 @@ const mockState = vi.hoisted(() => ({
   ndvi: null as unknown,
   officers: null as unknown,
   yieldInfo: null as unknown,
+  credit: null as unknown,
 }));
 
 vi.mock('@/api/hooks', () => ({
@@ -22,6 +23,7 @@ vi.mock('@/api/hooks', () => ({
   useFarmNdvi: () => mockState.ndvi,
   useOfficerContact: () => mockState.officers,
   useCropYield: () => mockState.yieldInfo,
+  useCreditReadiness: () => mockState.credit,
 }));
 
 const q = (data: unknown) => ({ data, isPending: false, error: null, refetch: vi.fn() });
@@ -50,7 +52,7 @@ const farm: Farm = {
     },
   ],
   soilType: 'Loam',
-  soilTest: { ph: 6.5, testedAt: '2026-11-01' },
+  soilTest: { ph: 6.5, testedAt: '2026-11-01', sourceNote: 'Upazila soil lab' },
   waterSource: 'Tube well',
   notes: null,
   assignedOfficer: 'officer-1',
@@ -132,6 +134,17 @@ describe('FarmReportPage', () => {
     mockState.officers = q([
       { id: 'officer-1', name: 'Officer Rahman', phone: '01700000000', assigned: true },
     ]);
+    mockState.credit = q({
+      farmId: 'farm-1',
+      score: 55,
+      maxScore: 100,
+      band: 'developing',
+      components: [
+        { key: 'ledgerRecords', points: 15, maxPoints: 30, detail: { entries: 10, months: 3 } },
+        { key: 'incomeRecords', points: 10, maxPoints: 20, detail: { incomeEntries: 3, net: 20000 } },
+      ],
+      computedAt: '2026-12-11T00:00:00.000Z',
+    });
     mockState.yieldInfo = q({
       cropKey: 'rice',
       available: true,
@@ -158,6 +171,10 @@ describe('FarmReportPage', () => {
     expect(screen.getByText(/Rice — fertilizer application/)).toBeInTheDocument();
     expect(screen.getByText(/MODIS MOD13Q1/)).toBeInTheDocument();
     expect(screen.getByText('Officer Rahman')).toBeInTheDocument();
+    expect(screen.getByText('Upazila soil lab')).toBeInTheDocument();
+    expect(screen.getByText(/Credit-readiness score/)).toBeInTheDocument();
+    expect(screen.getByText(/55 \/ 100/)).toBeInTheDocument();
+    expect(screen.getByText(/not a loan decision/)).toBeInTheDocument();
     expect(screen.getByText(/agromind-climate-coach\.vercel\.app/)).toBeInTheDocument();
   });
 
@@ -176,6 +193,7 @@ describe('FarmReportPage', () => {
     mockState.market = q({ source: '', retrievedAt: '', crops: [] });
     mockState.ndvi = q({ available: false, reason: 'no_coordinates', observations: [], sourceName: 'MODIS' });
     mockState.officers = q([]);
+    mockState.credit = q(undefined);
     renderReport();
     expect(screen.getAllByText('No data').length).toBeGreaterThanOrEqual(5);
   });
