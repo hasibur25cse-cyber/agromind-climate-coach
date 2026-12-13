@@ -19,6 +19,7 @@ import { authRoutes } from './routes/auth.routes.js';
 import { farmRoutes } from './routes/farm.routes.js';
 import { cropCareRoutes } from './routes/cropCare.routes.js';
 import { ledgerRoutes } from './routes/ledger.routes.js';
+import { farmCardsRoutes } from './routes/farmCards.routes.js';
 import { riskRoutes } from './routes/risk.routes.js';
 import { adviceRoutes } from './routes/advice.routes.js';
 import { backtestRoutes } from './routes/backtest.routes.js';
@@ -47,6 +48,7 @@ import { farmReportMarkdownRoutes, formatsRoutes } from './routes/formats.routes
 import { embeddingsRoutes } from './routes/embeddings.routes.js';
 import { webhooksRoutes } from './routes/webhooks.routes.js';
 import { eventsRoutes } from './routes/events.routes.js';
+import { marketplaceRoutes } from './routes/marketplace.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -156,6 +158,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Photo diagnosis likewise carries a base64 image (validated server-side,
   // ~2 MB decoded cap), so it gets the same larger JSON body limit.
   app.use('/api/assistant', express.json({ limit: '4mb' }));
+  // Marketplace listings can carry one base64 photo (same ~2 MB cap).
+  app.use('/api/marketplace', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
@@ -171,6 +175,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.use('/api/farms', farmRoutes);
   app.use('/api/farms', cropCareRoutes);
   app.use('/api/farms', ledgerRoutes);
+  app.use('/api/farms', farmCardsRoutes);
   app.use('/api/farms', riskRoutes);
 app.use('/api/farms', backtestRoutes);
   app.use('/api/farms', rotationRoutes);
@@ -201,6 +206,8 @@ app.use('/api/farms', noteRoutes);
   app.use('/api/embeddings', embeddingsRoutes);
   app.use('/api/webhooks', webhooksRoutes);
   app.use('/api/events', eventsRoutes);
+  // Round 4 track C: dealer / crop-sale / equipment-rental marketplace.
+  app.use('/api/marketplace', marketplaceRoutes);
 
   // MCP server (Streamable HTTP, stateless, read-only public agriculture
   // data — see src/mcp/README.md). Mounted outside /api so MCP clients
@@ -208,7 +215,14 @@ app.use('/api/farms', noteRoutes);
   app.use('/mcp', mcpHttpRoutes);
   // Integration: report the real mounted MCP tools in ai-status.
   registerMcpTools(
-    ['crop_recommendations', 'market_prices', 'weather_forecast', 'pest_risks', 'yield_estimate'],
+    [
+      'crop_recommendations',
+      'market_prices',
+      'weather_forecast',
+      'pest_risks',
+      'yield_estimate',
+      'marketplace_listings',
+    ],
     { enabled: true },
   );
 
