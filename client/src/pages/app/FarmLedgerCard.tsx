@@ -17,26 +17,33 @@ import type {
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 
 export const LEDGER_EXPENSE_CATEGORIES: LedgerExpenseCategory[] = [
+  'land_preparation',
+  'ploughing',
   'seed',
   'fertilizer',
   'pesticide',
-  'labour',
   'irrigation',
+  'labour',
   'transport',
+  'land_rent',
   'other',
 ];
 
-export const LEDGER_INCOME_CATEGORIES: LedgerIncomeCategory[] = ['sale', 'other'];
+export const LEDGER_INCOME_CATEGORIES: LedgerIncomeCategory[] = ['sale', 'straw_sale', 'other'];
 
 /** Earthy accent per category, matching the approved tile language. */
 export const LEDGER_CATEGORY_TONES: Record<LedgerCategory, AccentTone> = {
+  land_preparation: 'brown',
+  ploughing: 'terracotta',
   seed: 'leaf',
   fertilizer: 'mustard',
   pesticide: 'terracotta',
   labour: 'brown',
   irrigation: 'teal',
   transport: 'brown',
+  land_rent: 'mustard',
   sale: 'leaf',
+  straw_sale: 'mustard',
   other: 'mustard',
 };
 
@@ -52,7 +59,16 @@ function todayInputValue(): string {
  * of those entries, never estimated. Officers/admins see it read-only;
  * only the owning farmer (canWrite) gets the form and delete buttons.
  */
-export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite: boolean }) {
+export function FarmLedgerCard({
+  farmId,
+  canWrite,
+  crops = [],
+}: {
+  farmId: string;
+  canWrite: boolean;
+  /** The farm's crop names, offered in the simple crop picker. */
+  crops?: string[];
+}) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   const [open, setOpen] = useState(false);
@@ -65,6 +81,7 @@ export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite:
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayInputValue);
   const [note, setNote] = useState('');
+  const [cropKey, setCropKey] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
   const data = ledgerQuery.data;
@@ -75,6 +92,16 @@ export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite:
     const rows = LEDGER_EXPENSE_CATEGORIES.map((key) => ({
       key,
       amount: data.summary.expenseByCategory[key] ?? 0,
+    })).filter((row) => row.amount > 0);
+    const max = Math.max(...rows.map((row) => row.amount), 0);
+    return rows.map((row) => ({ ...row, percent: max > 0 ? (row.amount / max) * 100 : 0 }));
+  }, [data]);
+
+  const incomeBars = useMemo(() => {
+    if (!data) return [];
+    const rows = LEDGER_INCOME_CATEGORIES.map((key) => ({
+      key,
+      amount: data.summary.incomeByCategory[key] ?? 0,
     })).filter((row) => row.amount > 0);
     const max = Math.max(...rows.map((row) => row.amount), 0);
     return rows.map((row) => ({ ...row, percent: max > 0 ? (row.amount / max) * 100 : 0 }));
@@ -103,6 +130,7 @@ export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite:
         category,
         amountTk,
         date: date || undefined,
+        cropKey: cropKey.trim() || undefined,
         note: note.trim() || undefined,
       });
       setAmount('');
@@ -196,6 +224,55 @@ export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite:
                 </div>
               ) : null}
 
+              {incomeBars.length > 0 ? (
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                    {t('ledger.incomeByCategory')}
+                  </p>
+                  <ul className="space-y-1.5">
+                    {incomeBars.map((row) => (
+                      <li key={row.key} className="flex items-center gap-2 text-xs">
+                        <span className="w-20 shrink-0">{t(`ledger.categories.${row.key}`)}</span>
+                        <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
+                          <span
+                            className={cn('block h-full rounded-full ring-1', accentToneClasses(LEDGER_CATEGORY_TONES[row.key]))}
+                            style={{ width: `${row.percent}%` }}
+                          />
+                        </span>
+                        <span className="w-24 shrink-0 text-end font-medium">{money(row.amount)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {(data.summary.byCrop ?? []).length > 0 ? (
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-muted-foreground">
+                    {t('ledger.byCrop')}
+                  </p>
+                  <ul className="space-y-1.5">
+                    {(data.summary.byCrop ?? []).map((crop) => (
+                      <li
+                        key={crop.cropKey}
+                        className="flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-xl border border-border/70 px-3 py-2 text-xs"
+                      >
+                        <span className="font-semibold">{crop.cropKey}</span>
+                        <span className="text-muted-foreground">
+                          {t('ledger.cropExpense')}: {money(crop.totalExpense)}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {t('ledger.cropIncome')}: {money(crop.totalIncome)}
+                        </span>
+                        <span className={cn('font-bold', crop.net < 0 ? 'text-destructive' : 'text-primary')}>
+                          {t('ledger.cropNet')}: {money(crop.net)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               {canWrite ? (
                 <form onSubmit={onSubmit} className="space-y-3 rounded-xl border border-border/80 bg-card/70 p-3">
                   <p className="text-sm font-semibold">{t('ledger.addEntry')}</p>
@@ -229,6 +306,22 @@ export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite:
                         {categories.map((key) => (
                           <option key={key} value={key}>
                             {t(`ledger.categories.${key}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ledger-crop">{t('ledger.crop')}</Label>
+                      <select
+                        id="ledger-crop"
+                        value={cropKey}
+                        onChange={(event) => setCropKey(event.target.value)}
+                        className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <option value="">{t('ledger.allCrops')}</option>
+                        {crops.map((crop) => (
+                          <option key={crop} value={crop}>
+                            {crop}
                           </option>
                         ))}
                       </select>
@@ -304,6 +397,7 @@ export function FarmLedgerCard({ farmId, canWrite }: { farmId: string; canWrite:
                             month: 'short',
                             year: 'numeric',
                           })}
+                          {entry.cropKey ? ` · ${entry.cropKey}` : ''}
                         </span>
                       </span>
                       <span

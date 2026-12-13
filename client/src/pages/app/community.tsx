@@ -32,6 +32,7 @@ import {
   useUpdateCoopGroupPlan,
   useCommunityPosts,
   useCreateCommunityPost,
+  useDeleteCommunityPost,
   useSetIncentiveStatus,
   useTogglePinPost,
 } from '@/api/hooks';
@@ -210,6 +211,8 @@ function PostCard({ post }: { post: CommunityPost }) {
   const [commentsOpen, setCommentsOpen] = useState(false);
   const incentiveMutation = useSetIncentiveStatus();
   const pinMutation = useTogglePinPost();
+  const deleteMutation = useDeleteCommunityPost();
+  const isOwnPost = Boolean(user?.id && post.author?.id === user.id);
 
   const videoId = post.media?.type === 'video' && post.media.url ? youtubeId(post.media.url) : null;
   const canPin = user?.role === 'admin' || (user?.role === 'officer' && Boolean(user.officerApproved));
@@ -224,6 +227,16 @@ function PostCard({ post }: { post: CommunityPost }) {
       await incentiveMutation.mutateAsync({ postId: post.id, status });
     } catch {
       toast({ description: t('community.incentive.updateError'), variant: 'error' });
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!window.confirm(t('community.post.deleteConfirm'))) return;
+    try {
+      await deleteMutation.mutateAsync(post.id);
+      toast({ description: t('community.post.deleted'), variant: 'success' });
+    } catch {
+      toast({ description: t('community.post.deleteError'), variant: 'error' });
     }
   };
 
@@ -317,6 +330,19 @@ function PostCard({ post }: { post: CommunityPost }) {
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
               {t('community.post.commentCount', { count: post.commentCount })}
             </Button>
+            {isOwnPost ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-destructive"
+                disabled={deleteMutation.isPending}
+                onClick={handleDelete}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {t('community.post.delete')}
+              </Button>
+            ) : null}
             {canPin ? (
               <Button
                 type="button"

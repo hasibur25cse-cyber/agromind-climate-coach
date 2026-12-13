@@ -16,6 +16,7 @@ import type { FarmCropEntry, MarketCropSummary } from '@/api/types';
 import { displayCrops } from '@/lib/crops';
 import { estimateYield, type LandUnit } from '@/lib/yieldEstimate';
 import { formatDate, formatNumber } from '@/lib/utils';
+import { soilTypeLabel, waterSourceLabel } from '@/lib/labels';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
 /**
@@ -173,7 +174,7 @@ export default function FarmReportPage() {
                 : t('report.noData')
             }
           />
-          <Row label={t('report.soil')} value={farm.soilType ?? t('report.noData')} />
+          <Row label={t('report.soil')} value={soilTypeLabel(t, farm.soilType, t('report.noData'))} />
           {farm.soilTest?.ph ? (
             <Row
               label={t('report.soilPh')}
@@ -187,7 +188,7 @@ export default function FarmReportPage() {
           {farm.soilTest?.sourceNote ? (
             <Row label={t('report.soilSource')} value={farm.soilTest.sourceNote} />
           ) : null}
-          <Row label={t('report.water')} value={farm.waterSource ?? t('report.noData')} />
+          <Row label={t('report.water')} value={waterSourceLabel(t, farm.waterSource, t('report.noData'))} />
         </Section>
 
         <Section title={t('report.cropsSection')}>

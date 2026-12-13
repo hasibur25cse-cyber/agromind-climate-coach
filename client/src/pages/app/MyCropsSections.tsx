@@ -4,7 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { ArrowRight, CalendarClock, ClipboardList, Sprout } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { Farm } from '@/api/types';
-import { collectCrops, todayActivities, CROP_CARD_TONES, CROP_TILE_TONES } from '@/lib/crops';
+import {
+  collectCrops,
+  nextUpcomingActivity,
+  todayActivities,
+  type TodayActivity,
+  CROP_CARD_TONES,
+  CROP_TILE_TONES,
+} from '@/lib/crops';
 import { daysUntil, formatDate } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
@@ -24,12 +31,83 @@ function cropHref(farm: Farm, cropId: string | null): string {
 }
 
 /**
- * Package H: "Today's Farming Activities" — tasks due today or overdue,
- * generated automatically from the My Crops schedules.
+ * Package H: "Today's Farming Activities". Tasks are derived from real
+ * stored crop data (saved next task, saved expected-harvest date, or the
+ * recorded crop stage) — see todayActivities in lib/crops. When nothing
+ * is due today the next upcoming dated task is shown with an honest
+ * explanation instead of a bare empty message.
  */
 export function TodayActivitiesSection({ farms }: { farms: Farm[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const activities = todayActivities(farms);
+  const upcoming = activities.some((activity) => activity.kind !== 'stage-check')
+    ? null
+    : nextUpcomingActivity(farms);
+
+  const activityTitle = (activity: TodayActivity): string => {
+    const name = activity.display.entry.name;
+    if (activity.kind === 'planned') {
+      return `${name} · ${t(`cropTask.${activity.display.entry.nextTask!.type}`)}`;
+    }
+    if (activity.kind === 'harvest') return `${name} · ${t('todayActivities.harvestTask')}`;
+    const stage = activity.display.entry.stage;
+    return `${name} · ${t('todayActivities.stageCheck', {
+      stage: stage ? t(`cropStage.${stage}`) : '',
+    })}`;
+  };
+
+  const activityRow = (activity: TodayActivity) => {
+    const { farm, display, days, kind } = activity;
+    const overdue = days < 0;
+    const future = days > 0;
+    return (
+      <li key={`${farm.id}-${display.id ?? display.entry.name}-${kind}`}>
+        <Link
+          to={cropHref(farm, display.id)}
+          className={cn(
+            'flex items-center gap-3 rounded-2xl border p-3.5 shadow-xs transition hover:shadow-md',
+            overdue
+              ? 'border-danger/30 bg-danger-soft/40'
+              : future
+                ? 'border-border bg-card/60'
+                : 'border-warning/30 bg-warning-soft/40',
+          )}
+        >
+          <span
+            className={cn(
+              'icon-tile h-10 w-10 shrink-0',
+              overdue
+                ? 'bg-danger-soft text-danger ring-danger/15'
+                : 'bg-warning-soft text-warning ring-warning/15',
+            )}
+          >
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-bold">{activityTitle(activity)}</span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {farm.name} —{' '}
+              {overdue
+                ? t('myCrops.overdueBy', { count: -days })
+                : future
+                  ? `${t('myCrops.inDays', { count: days })}${activity.date ? ` · ${formatDate(activity.date, i18n.language)}` : ''}`
+                  : kind === 'stage-check'
+                    ? t('todayActivities.stageCheckNote')
+                    : t('myCrops.dueToday')}
+            </span>
+          </span>
+          <Badge variant={overdue ? 'danger' : future ? 'secondary' : 'warning'}>
+            {overdue
+              ? t('todayActivities.overdue')
+              : future
+                ? t('todayActivities.upcoming')
+                : t('todayActivities.today')}
+          </Badge>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        </Link>
+      </li>
+    );
+  };
 
   return (
     <section aria-labelledby="today-activities" className="mt-6">
@@ -44,51 +122,24 @@ export function TodayActivitiesSection({ farms }: { farms: Farm[] }) {
           <p className="text-sm text-muted-foreground">{t('todayActivities.subtitle')}</p>
         </div>
       </div>
-      {activities.length === 0 ? (
+      {activities.length === 0 && !upcoming ? (
         <p className="rounded-2xl border border-dashed border-border bg-card/60 px-4 py-3 text-sm text-muted-foreground">
-          {t('todayActivities.empty')}
+          {t('todayActivities.emptyExplain')}
         </p>
       ) : (
-        <ul className="space-y-2">
-          {activities.map((activity) => {
-            const { farm, display, days } = activity;
-            const task = display.entry.nextTask!;
-            return (
-              <li key={`${farm.id}-${display.id ?? display.entry.name}`}>
-                <Link
-                  to={cropHref(farm, display.id)}
-                  className={cn(
-                    'flex items-center gap-3 rounded-2xl border p-3.5 shadow-xs transition hover:shadow-md',
-                    days < 0
-                      ? 'border-danger/30 bg-danger-soft/40'
-                      : 'border-warning/30 bg-warning-soft/40',
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'icon-tile h-10 w-10 shrink-0',
-                      days < 0 ? 'bg-danger-soft text-danger ring-danger/15' : 'bg-warning-soft text-warning ring-warning/15',
-                    )}
-                  >
-                    <CalendarClock className="h-5 w-5" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold">
-                      {display.entry.name} · {t(`cropTask.${task.type}`)}
-                    </span>
-                    <span className="block truncate text-xs text-muted-foreground">
-                      {farm.name} — {days < 0 ? t('myCrops.overdueBy', { count: -days }) : t('myCrops.dueToday')}
-                    </span>
-                  </span>
-                  <Badge variant={days < 0 ? 'danger' : 'warning'}>
-                    {days < 0 ? t('todayActivities.overdue') : t('todayActivities.today')}
-                  </Badge>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {activities.length > 0 ? (
+            <ul className="space-y-2">{activities.map(activityRow)}</ul>
+          ) : null}
+          {upcoming ? (
+            <div className={activities.length > 0 ? 'mt-3' : undefined}>
+              <p className="mb-2 text-sm text-muted-foreground">
+                {t('todayActivities.noneTodayNext')}
+              </p>
+              <ul className="space-y-2">{activityRow(upcoming)}</ul>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );

@@ -8,6 +8,8 @@ import type { ForecastDay } from '@/api/types';
 import { fetchOpenMeteoForecast } from '@/lib/forecastFallback';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 import { RiskTrajectoryStrip } from '@/components/domain/viz/InsightsCards';
+import { WindImpactCard } from '@/components/domain/WindImpactCard';
+import { Button } from '@/components/ui/button';
 
 /**
  * Dashboard "আগামী ৭ দিনের আবহাওয়া" (next 7 days) forecast card.
@@ -19,8 +21,9 @@ import { RiskTrajectoryStrip } from '@/components/domain/viz/InsightsCards';
  * - a value the source does not provide renders as "—", never filled in;
  * - if the server request fails (Open-Meteo blocks some datacenter IPs),
  *   the same forecast is fetched directly from the browser as a fallback;
- * - if that also fails, the card hides silently so the dashboard never
- *   breaks because the forecast service did.
+ * - if that also fails, an honest unavailable state with a retry button
+ *   is shown (fix 2026-12-13 — silently hiding left farmers thinking
+ *   the weather feature did not exist).
  *
  * The heavy-rain action hint follows the FRG-consistent guidance already
  * used in the fertilizer rules: avoid urea/spraying when more than about
@@ -177,10 +180,36 @@ export function DashboardForecastCard({
     );
   }
 
-  // Silent hide when server AND browser fallback both fail (or no centroid
-  // is known) — the dashboard must never break over this card.
   const days = query.data?.days ?? fallbackDays ?? [];
-  if (days.length === 0) return null;
+  if (days.length === 0) {
+    // Honest unavailable state (never fabricated weather) with retry.
+    return (
+      <Card className={className}>
+        <CardHeader>
+          <CardTitle>{t('forecast.title')}</CardTitle>
+          <CardDescription>{t('forecast.subtitle')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm font-semibold">{t('forecast.unavailableTitle')}</p>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
+            {t('forecast.unavailableBody')}
+          </p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-3"
+            onClick={() => {
+              setFallback(null);
+              void query.refetch();
+            }}
+          >
+            {t('forecast.retry')}
+          </Button>
+          <WindImpactCard days={[]} />
+        </CardContent>
+      </Card>
+    );
+  }
   const maxPrecip = Math.max(10, ...days.map((day) => day.precipMm ?? 0));
   const heavyRainSoon = days
     .slice(0, 2)
@@ -239,7 +268,11 @@ export function DashboardForecastCard({
             {t('forecast.heavyRainHint')}
           </Alert>
         ) : null}
-        <RiskTrajectoryStrip district={district} />
+        <WindImpactCard days={days} />
+        {/* Trajectory is computed server-side from the same forecast;
+            only fetch it when the server path worked, so a blocked
+            server does not trigger a second doomed request chain. */}
+        {query.data ? <RiskTrajectoryStrip district={district} /> : null}
         <p className="mt-3 text-2xs text-muted-foreground">{t('forecast.source')}</p>
       </CardContent>
     </Card>

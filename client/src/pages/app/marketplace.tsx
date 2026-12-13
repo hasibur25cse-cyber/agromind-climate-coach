@@ -35,6 +35,15 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useEventStream } from '@/lib/useEventStream';
+import { useDistricts } from '@/api/hooks';
+import {
+  districtLabel,
+  districtMatches,
+  findDistrict,
+  localizedDistrictName,
+  resolveDistrictLang,
+  sortDistrictsByName,
+} from '@/lib/districts';
 import { formatDate, formatNumber } from '@/lib/utils';
 
 /**
@@ -68,6 +77,116 @@ function personName(person: MarketplaceRequest['fromUser']): string {
 
 function listingTitleOf(request: MarketplaceRequest): string {
   return typeof request.listing === 'string' ? '' : (request.listing.title ?? '');
+}
+
+
+/**
+ * Searchable district dropdown over all 64 districts (fix track D,
+ * issue 18). Type to filter by Bangla or English name; the stored value
+ * is always the canonical English district name, the label shown is in
+ * the UI language only.
+ */
+export function DistrictPicker({
+  id,
+  value,
+  onChange,
+  allowAll = false,
+}: {
+  id: string;
+  value: string;
+  onChange: (district: string) => void;
+  allowAll?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  const lang = resolveDistrictLang(i18n.language);
+  const districtsQuery = useDistricts();
+  const districts = useMemo(
+    () => sortDistrictsByName(districtsQuery.data?.districts ?? [], lang),
+    [districtsQuery.data, lang],
+  );
+  const [query, setQuery] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const selected = findDistrict(districts, value);
+  const displayValue = query ?? (value ? localizedDistrictName(districts, value, lang) : '');
+  const needle = (query ?? '').trim().toLowerCase();
+  const options = needle
+    ? districts.filter(
+        (district) =>
+          district.district.toLowerCase().includes(needle) || district.districtBn.includes(query!.trim()),
+      )
+    : districts;
+
+  const choose = (district: string) => {
+    onChange(district);
+    setQuery(null);
+    setOpen(false);
+  };
+
+  return (
+    <div className="relative">
+      <Input
+        id={id}
+        value={displayValue}
+        placeholder={t('marketplace.filter.districtSearch')}
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={`${id}-options`}
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setOpen(true);
+        }}
+        onBlur={() => {
+          // Keep the chosen district; discard an unfinished search text.
+          window.setTimeout(() => {
+            setOpen(false);
+            setQuery(null);
+          }, 150);
+        }}
+      />
+      {open ? (
+        <ul
+          id={`${id}-options`}
+          role="listbox"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-border bg-card p-1 shadow-lg"
+        >
+          {allowAll ? (
+            <li>
+              <button
+                type="button"
+                role="option"
+                aria-selected={value === ''}
+                className="min-h-11 w-full rounded-lg px-3 text-start text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose('')}
+              >
+                {t('marketplace.filter.allDistricts')}
+              </button>
+            </li>
+          ) : null}
+          {options.map((district) => (
+            <li key={district.district}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={selected?.district === district.district}
+                className="min-h-11 w-full rounded-lg px-3 text-start text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => choose(district.district)}
+              >
+                {districtLabel(district, lang)}
+              </button>
+            </li>
+          ))}
+          {options.length === 0 ? (
+            <li className="px-3 py-2 text-sm text-muted-foreground">{t('common.noResults')}</li>
+          ) : null}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -186,12 +305,7 @@ function ListingForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`mp-district-${type}`}>{t('marketplace.form.district')} *</Label>
-          <Input
-            id={`mp-district-${type}`}
-            value={district}
-            onChange={(e) => setDistrict(e.target.value)}
-            required
-          />
+          <DistrictPicker id={`mp-district-${type}`} value={district} onChange={setDistrict} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor={`mp-phone-${type}`}>
@@ -480,6 +594,7 @@ function ListingCard({
   });
 
   const photoUrl = listing.media?.url ?? listing.media?.dataUrl;
+  const districtsQuery = useDistricts();
 
   return (
     <Card>
@@ -498,7 +613,11 @@ function ListingCard({
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1">
             <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-            {listing.district}
+            {localizedDistrictName(
+              districtsQuery.data?.districts ?? [],
+              listing.district,
+              resolveDistrictLang(language),
+            )}
           </span>
           {ownerName(listing) ? (
             <span>
@@ -719,6 +838,8 @@ export default function MarketplacePage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [districtFilter, setDistrictFilter] = useState('');
+  const [tab, setTab] = useState<string>('dealer');
+  const districtsQuery = useDistricts();
   usePageTitle(t('marketplace.title'));
 
   // Live signal: a request on my listing arrives over the existing SSE
@@ -750,14 +871,14 @@ export default function MarketplacePage() {
     }),
   );
 
+  const allDistricts = districtsQuery.data?.districts ?? [];
   const filterByDistrict = useMemo(
     () => (listings: MarketplaceListing[]) =>
-      districtFilter.trim()
-        ? listings.filter((l) =>
-            l.district.toLowerCase().includes(districtFilter.trim().toLowerCase()),
-          )
+      districtFilter
+        ? listings.filter((l) => districtMatches(allDistricts, l.district, districtFilter))
         : listings,
-    [districtFilter],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- districts list identity
+    [districtFilter, districtsQuery.data],
   );
 
   return (
@@ -769,17 +890,37 @@ export default function MarketplacePage() {
       />
       <Alert>{t('marketplace.honestyNote')}</Alert>
 
-      <div className="max-w-sm space-y-1.5">
-        <Label htmlFor="mp-district-filter">{t('marketplace.form.district')}</Label>
-        <Input
-          id="mp-district-filter"
-          value={districtFilter}
-          onChange={(e) => setDistrictFilter(e.target.value)}
-          placeholder={t('common.searchPlaceholder')}
-        />
+      <div className="grid max-w-2xl gap-3 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="mp-district-filter">{t('marketplace.form.district')}</Label>
+          <DistrictPicker
+            id="mp-district-filter"
+            value={districtFilter}
+            onChange={setDistrictFilter}
+            allowAll
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="mp-type-filter">{t('marketplace.filter.type')}</Label>
+          <select
+            id="mp-type-filter"
+            value={(TYPES as string[]).includes(tab) ? tab : 'all'}
+            onChange={(event) => {
+              if (event.target.value !== 'all') setTab(event.target.value);
+            }}
+            className="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="all">{t('marketplace.filter.allTypes')}</option>
+            {TYPES.map((type) => (
+              <option key={type} value={type}>
+                {t(`marketplace.tabs.${type}`)}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      <Tabs defaultValue="dealer">
+      <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex h-auto flex-wrap">
           <TabsTrigger value="dealer">
             <Store className="me-1 h-4 w-4" aria-hidden="true" />
@@ -807,7 +948,15 @@ export default function MarketplacePage() {
               ) : query.isError ? (
                 <ErrorState error={query.error} onRetry={() => void query.refetch()} compact />
               ) : listings.length === 0 ? (
-                <EmptyState icon={Store} compact title={t(`marketplace.empty.${type}`)} />
+                <EmptyState
+                  icon={Store}
+                  compact
+                  title={
+                    districtFilter && (query.data?.length ?? 0) > 0
+                      ? t('marketplace.filter.noMatch')
+                      : t(`marketplace.empty.${type}`)
+                  }
+                />
               ) : (
                 <div className="grid gap-4 lg:grid-cols-2">
                   {listings.map((listing) => (

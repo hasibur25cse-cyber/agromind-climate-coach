@@ -68,15 +68,32 @@ function MarketRow({ crop, language }: { crop: MarketCropSummary; language: stri
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{name}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {item} · {t(`market.tab.${price.marketLevel}`)} · {t('market.tab.priceAsOf')}:{' '}
-            {formatDate(price.priceDate, language)}
+            {item} · {t('market.tab.priceAsOf')}: {formatDate(price.priceDate, language)}
           </span>
         </span>
-        <span className="shrink-0 text-end font-bold">
-          ৳{formatNumber(price.low, language)}–{formatNumber(price.high, language)}
-          <span className="ms-1 text-xs font-medium text-muted-foreground">
-            / {unitLabel(price.unit, language)}
-          </span>
+        <span className="shrink-0 space-y-0.5 text-end">
+          {(['retail', 'wholesale'] as const).map((level) => {
+            const levelPrice = level === 'retail' ? crop.retailPrice : crop.wholesalePrice;
+            return (
+              <span key={level} className="block text-sm font-bold">
+                <span className="me-1.5 text-xs font-medium text-muted-foreground">
+                  {t(`market.tab.${level}`)}
+                </span>
+                {levelPrice ? (
+                  <>
+                    ৳{formatNumber(levelPrice.low, language)}–{formatNumber(levelPrice.high, language)}
+                    <span className="ms-1 text-xs font-medium text-muted-foreground">
+                      / {unitLabel(levelPrice.unit, language)}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    {t('market.tab.priceUnavailable')}
+                  </span>
+                )}
+              </span>
+            );
+          })}
         </span>
       </Link>
     </li>

@@ -66,7 +66,7 @@ export default function AssistantPage() {
   const [awaitingSymptoms, setAwaitingSymptoms] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const language = i18n.language === 'bn' ? 'bn' : 'en';
+  const language = i18n.language === 'en' ? 'en' : 'bn';
 
   const push = (message: Omit<ChatMessage, 'id'>) => {
     setMessages((previous) => [...previous, { ...message, id: nextMessageId++ }]);

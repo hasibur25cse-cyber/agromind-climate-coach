@@ -41,6 +41,7 @@ import type { SoilTest } from '@/api/types';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDate, formatNumber } from '@/lib/utils';
+import { soilTypeLabel, waterSourceLabel } from '@/lib/labels';
 import { RiskTab } from './tabs/RiskTab';
 import { AdviceTab } from './tabs/AdviceTab';
 import { BacktestTab } from './tabs/BacktestTab';
@@ -380,8 +381,8 @@ export default function FarmDetailPage() {
                 ? `${formatNumber(farm.sizeInDecimal, i18n.language)} ${t('units.decimal')}`
                 : t('common.notAvailable'),
           },
-          { icon: Sprout, label: t('common.soil'), value: farm.soilType ?? t('common.notAvailable'), tileClassName: 'bg-clay-soft text-clay ring-clay/20', cardClassName: 'border-clay/25 bg-gradient-to-br from-clay-soft/60 to-card' },
-          { icon: Droplets, label: t('common.water'), value: farm.waterSource ?? t('common.notAvailable'), tileClassName: 'bg-water-soft text-water ring-water/20', cardClassName: 'border-water/25 bg-gradient-to-br from-water-soft/50 to-card' },
+          { icon: Sprout, label: t('common.soil'), value: soilTypeLabel(t, farm.soilType, t('common.notAvailable')), tileClassName: 'bg-clay-soft text-clay ring-clay/20', cardClassName: 'border-clay/25 bg-gradient-to-br from-clay-soft/60 to-card' },
+          { icon: Droplets, label: t('common.water'), value: waterSourceLabel(t, farm.waterSource, t('common.notAvailable')), tileClassName: 'bg-water-soft text-water ring-water/20', cardClassName: 'border-water/25 bg-gradient-to-br from-water-soft/50 to-card' },
           { icon: CalendarDays, label: t('common.createdAt'), value: formatDate(farm.createdAt, i18n.language), tileClassName: 'bg-warning-soft text-warning ring-warning/20', cardClassName: 'border-warning/25 bg-gradient-to-br from-warning-soft/50 to-card' },
         ].map((item) => {
           const Icon = item.icon;
@@ -438,7 +439,11 @@ export default function FarmDetailPage() {
       <FarmCropsSection farm={farm} />
       <FarmNdviCard farmId={farm.id} />
       <FarmAnomalyCard farmId={farm.id} />
-      <FarmLedgerCard farmId={farm.id} canWrite={Boolean(user && user.id === farm.owner)} />
+      <FarmLedgerCard
+        farmId={farm.id}
+        canWrite={Boolean(user && user.id === farm.owner)}
+        crops={[...new Set([farm.crop.name, ...(farm.crops ?? []).map((crop) => crop.name)].filter(Boolean))]}
+      />
       <FarmCreditCard farmId={farm.id} />
       <FarmSustainabilityCard farmId={farm.id} canWrite={Boolean(user && user.id === farm.owner)} />
 

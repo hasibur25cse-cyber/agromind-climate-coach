@@ -31,6 +31,7 @@ import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { cn } from '@/lib/utils';
 import { resolveDistrictLang, sortDistrictsByName, sortUpazilasByName } from '@/lib/districts';
+import { SOIL_TYPES, WATER_SOURCES, soilTypeLabel, waterSourceLabel } from '@/lib/labels';
 import type { CreateFarmInput, CropAreaUnit, CropStage, CropTaskType, DistrictRef, FarmCropInput } from '@/api/types';
 
 const DEFAULT_CENTER: [number, number] = [23.8103, 90.4125];
@@ -908,12 +909,7 @@ export default function NewFarmPage() {
                         {...form.register('soilType')}
                       />
                       <datalist id="soil-suggestions">
-                        {[
-                          { value: 'loam', label: i18n.language === 'en' ? 'Loam' : 'দোআঁশ' },
-                          { value: 'clay', label: i18n.language === 'en' ? 'Clay' : 'এঁটেল' },
-                          { value: 'sandy', label: i18n.language === 'en' ? 'Sandy' : 'বালু' },
-                          { value: 'silt', label: i18n.language === 'en' ? 'Silt' : 'পলি' },
-                        ].map((soil) => (
+                        {SOIL_TYPES.map((value) => ({ value, label: t(`soilTypes.${value}`) })).map((soil) => (
                           <option key={soil.value} value={soil.value}>
                             {soil.label}
                           </option>
@@ -930,13 +926,7 @@ export default function NewFarmPage() {
                         {...form.register('waterSource')}
                       />
                       <datalist id="water-suggestions">
-                        {[
-                          { value: 'rainfed', label: i18n.language === 'en' ? 'Rainfed' : 'বৃষ্টিনির্ভর' },
-                          { value: 'canal', label: i18n.language === 'en' ? 'Canal' : 'খাল' },
-                          { value: 'tube_well', label: i18n.language === 'en' ? 'Tube well' : 'নলকূপ' },
-                          { value: 'pond', label: i18n.language === 'en' ? 'Pond' : 'পুকুর' },
-                          { value: 'other', label: i18n.language === 'en' ? 'Other' : 'অন্যান্য' },
-                        ].map((source) => (
+                        {WATER_SOURCES.map((value) => ({ value, label: t(`waterSources.${value}`) })).map((source) => (
                           <option key={source.value} value={source.value}>
                             {source.label}
                           </option>
@@ -1037,11 +1027,11 @@ export default function NewFarmPage() {
                       },
                       {
                         label: t('wizard.soilLabel'),
-                        value: form.watch('soilType') || t('common.notAvailable'),
+                        value: soilTypeLabel(t, form.watch('soilType'), t('common.notAvailable')),
                       },
                       {
                         label: t('wizard.waterLabel'),
-                        value: form.watch('waterSource') || t('common.notAvailable'),
+                        value: waterSourceLabel(t, form.watch('waterSource'), t('common.notAvailable')),
                       },
                       {
                         label: t('wizard.notesLabel'),

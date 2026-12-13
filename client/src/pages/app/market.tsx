@@ -36,6 +36,7 @@ import type {
   MarketBilingualText,
   MarketCropDetail,
   MarketCropSummary,
+  MarketLatestPrice,
   MarketPriceEntry,
   MarketPriceHistoryPoint,
 } from '@/api/types';
@@ -101,6 +102,41 @@ function DemandBadge({ level }: { level: MarketCropSummary['demandNow']['level']
     <Badge variant={level === 'high' ? 'default' : 'secondary'}>
       {t('market.tab.demandNow')}: {t(`market.tab.demandLevel.${level}`)}
     </Badge>
+  );
+}
+
+/** One labelled খুচরা/পাইকারি row; missing level = honest unavailable. */
+function LevelPriceRow({
+  level,
+  price,
+  language,
+  large = false,
+}: {
+  level: 'retail' | 'wholesale';
+  price: MarketLatestPrice | null;
+  language: string;
+  large?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <Badge variant={level === 'retail' ? 'default' : 'secondary'}>
+        {t(`market.tab.${level}`)}
+      </Badge>
+      {price ? (
+        <PriceRange
+          low={price.low}
+          high={price.high}
+          unit={price.unit}
+          language={language}
+          className={large ? 'text-2xl' : 'text-lg'}
+        />
+      ) : (
+        <span className="text-sm font-semibold text-muted-foreground">
+          {t('market.tab.priceUnavailable')}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -266,22 +302,18 @@ function CropCard({
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2.5">
-          {crop.latestPrice ? (
-            <>
-              <PriceRange
-                low={crop.latestPrice.low}
-                high={crop.latestPrice.high}
-                unit={crop.latestPrice.unit}
-                language={language}
-                className="text-lg"
-              />
-              <p className="text-xs leading-5 text-muted-foreground">
-                {t(`market.tab.${crop.latestPrice.marketLevel}`)} · {crop.latestPrice.market} ·{' '}
-                {formatDate(crop.latestPrice.priceDate, language)}
-              </p>
-            </>
+          <div className="space-y-1.5">
+            <LevelPriceRow level="retail" price={crop.retailPrice} language={language} />
+            <LevelPriceRow level="wholesale" price={crop.wholesalePrice} language={language} />
+          </div>
+          {crop.retailPrice || crop.wholesalePrice ? (
+            <p className="text-xs leading-5 text-muted-foreground">
+              {(crop.retailPrice ?? crop.wholesalePrice)!.market} ·{' '}
+              {formatDate((crop.retailPrice ?? crop.wholesalePrice)!.priceDate, language)} ·{' '}
+              {(crop.retailPrice ?? crop.wholesalePrice)!.source}
+            </p>
           ) : (
-            <p className="text-sm font-semibold text-muted-foreground">{t('market.tab.noPrice')}</p>
+            <p className="text-xs leading-5 text-muted-foreground">{t('market.tab.noPrice')}</p>
           )}
           <DemandBadge level={crop.demandNow.level} />
         </CardContent>
@@ -293,7 +325,7 @@ function CropCard({
 function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () => void }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const price = detail.latestPrice;
+  const price = detail.retailPrice ?? detail.wholesalePrice;
   const estimate = detail.estimate;
 
   return (
@@ -334,17 +366,24 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
+          <div className="space-y-2">
+            <LevelPriceRow level="retail" price={detail.retailPrice} language={language} large />
+            <LevelPriceRow level="wholesale" price={detail.wholesalePrice} language={language} large />
+          </div>
           {price ? (
-            <>
-              <PriceRange low={price.low} high={price.high} unit={price.unit} language={language} className="text-2xl" />
-              <p className="text-sm leading-6 text-muted-foreground">
-                {language === 'en' ? price.item : price.itemBn} · {t(`market.tab.${price.marketLevel}`)} ·{' '}
-                {price.market} · {t('market.tab.priceAsOf')}: {formatDate(price.priceDate, language)} ·{' '}
-                <a href={price.sourceUrl} target="_blank" rel="noreferrer" className="underline decoration-dotted underline-offset-2">
-                  {price.source}
-                </a>
-              </p>
-            </>
+            <div className="space-y-1">
+              {[detail.retailPrice, detail.wholesalePrice]
+                .filter((entry): entry is MarketLatestPrice => entry !== null)
+                .map((entry) => (
+                  <p key={entry.marketLevel} className="text-sm leading-6 text-muted-foreground">
+                    {t(`market.tab.${entry.marketLevel}`)}: {language === 'en' ? entry.item : entry.itemBn} ·{' '}
+                    {entry.market} · {t('market.tab.priceAsOf')}: {formatDate(entry.priceDate, language)} ·{' '}
+                    <a href={entry.sourceUrl} target="_blank" rel="noreferrer" className="underline decoration-dotted underline-offset-2">
+                      {entry.source}
+                    </a>
+                  </p>
+                ))}
+            </div>
           ) : (
             <p className="text-sm font-semibold">{t('market.tab.noPrice')}</p>
           )}

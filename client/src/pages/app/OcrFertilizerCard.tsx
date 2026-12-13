@@ -8,9 +8,9 @@ import { Badge } from '@/components/ui/badge';
 import { api } from '@/api/endpoints';
 import type { OcrFertilizerResult } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
+import { photoToDataUrl } from '@/lib/photoDataUrl';
+import { getApiErrorMessage } from '@/lib/errors';
 
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
-const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface OcrFertilizerCardProps {
   /** Where the fertilizer-info CTA leads (farm fertilizer tab or help). */
@@ -25,31 +25,27 @@ interface OcrFertilizerCardProps {
 export function OcrFertilizerCard({ fertilizerLink }: OcrFertilizerCardProps) {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
-  const language = i18n.language === 'bn' ? 'bn' : 'en';
+  const language = i18n.language === 'en' ? 'en' : 'bn';
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<OcrFertilizerResult | null>(null);
 
-  const handleFile = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (!ACCEPTED_TYPES.includes(file.type)) {
+    if (!file.type.startsWith('image/')) {
       toast({ description: t('r3d.ocr.invalidType'), variant: 'error' });
       return;
     }
-    if (file.size > MAX_PHOTO_BYTES) {
-      toast({ description: t('r3d.ocr.tooLarge'), variant: 'error' });
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setPhotoDataUrl(typeof reader.result === 'string' ? reader.result : null);
+    try {
+      setPhotoDataUrl(await photoToDataUrl(file));
       setResult(null);
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      toast({ description: t('r3d.ocr.tooLarge'), variant: 'error' });
+    }
   };
 
   const removePhoto = () => {
@@ -63,8 +59,8 @@ export function OcrFertilizerCard({ fertilizerLink }: OcrFertilizerCardProps) {
     setResult(null);
     try {
       setResult(await api.assistant.ocrFertilizer({ imageDataUrl: photoDataUrl, language }));
-    } catch {
-      toast({ description: t('r3d.ocr.failed'), variant: 'error' });
+    } catch (error) {
+      toast({ description: getApiErrorMessage(error, t), variant: 'error' });
     } finally {
       setBusy(false);
     }
