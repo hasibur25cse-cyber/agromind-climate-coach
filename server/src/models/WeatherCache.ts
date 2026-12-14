@@ -10,7 +10,8 @@ const weatherCacheSchema = new Schema<IWeatherCacheDocument>(
     locationKey: {
       type: String,
       required: [true, 'Location key (rounded lat,lng) is required'],
-      index: true,
+      // No single-field index: the unique compound index below has
+      // locationKey as its prefix and covers locationKey-only queries.
       trim: true,
     },
     parameters: [
@@ -36,6 +37,8 @@ const weatherCacheSchema = new Schema<IWeatherCacheDocument>(
     fetchedAt: {
       type: Date,
       default: Date.now,
+      // Stale-cache cleanup queries filter on fetchedAt.
+      index: true,
     },
     source: {
       type: String,

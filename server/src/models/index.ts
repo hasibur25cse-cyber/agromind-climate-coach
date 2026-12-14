@@ -1,3 +1,8 @@
+/**
+ * Barrel for every Mongoose model. Keep this complete: it previously
+ * exported only 14 of the 25 models, so anything importing from here
+ * silently missed community/marketplace/push/webhook/etc. models.
+ */
 export * from './User.js';
 export * from './Farm.js';
 export * from './KnowledgeSource.js';
@@ -12,3 +17,13 @@ export * from './RotationEvaluation.js';
 export * from './AuditLog.js';
 export * from './Webhook.js';
 export * from './Marketplace.js';
+export * from './CommunityPost.js';
+export * from './CommunityComment.js';
+export * from './CoopGroup.js';
+export * from './CropCareLog.js';
+export * from './FarmerNote.js';
+export * from './LedgerEntry.js';
+export * from './OfficerMessage.js';
+export * from './OfficerNote.js';
+export * from './PushSubscription.js';
+export * from './SupportReport.js';
