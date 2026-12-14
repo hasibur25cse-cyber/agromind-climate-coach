@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowRight, Menu, Sprout, X } from 'lucide-react';
 import { Logo } from '@/components/common/Logo';
+import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher, ThemeToggle } from './Controls';
 import { useAuth } from '@/providers/AuthProvider';
@@ -127,6 +128,9 @@ export function PublicLayout() {
           ) : null}
       </header>
       <main id="main-content" className="flex-1" key={location.pathname}>
+        <div className="container pt-4 empty:hidden">
+          <OfflineBanner />
+        </div>
         <Outlet />
       </main>
       <PublicFooter />
@@ -171,7 +175,6 @@ export function PublicFooter() {
             <h3 className="text-sm font-semibold">{t('landing.footer.legal')}</h3>
             <ul className="mt-3 space-y-2 text-sm text-primary-foreground/75">
               <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai#privacy">{t('landing.footer.privacy')}</Link></li>
-              <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai">{t('aboutAi.privacyTitle')}</Link></li>
             </ul>
           </div>
         </div>

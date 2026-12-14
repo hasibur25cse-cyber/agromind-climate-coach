@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useTranslation } from 'react-i18next';
 import {
   BookOpenCheck,
+  Bot,
+  Handshake,
   Inbox,
   LayoutDashboard,
   LifeBuoy,
@@ -126,7 +128,7 @@ const navItems: NavItem[] = [
   {
     to: '/app/assistant',
     labelKey: 'nav.assistant',
-    icon: MessagesSquare,
+    icon: Bot,
     roles: ['farmer', 'officer', 'admin'],
   },
   {
@@ -138,7 +140,7 @@ const navItems: NavItem[] = [
   {
     to: '/app/marketplace',
     labelKey: 'nav.marketplace',
-    icon: Store,
+    icon: Handshake,
     roles: ['farmer', 'officer', 'admin'],
   },
   {
@@ -247,10 +249,20 @@ function Sidebar() {
 
 function MobileTabBar() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const location = useLocation();
-  const items = useVisibleNav()
-    .filter((item) => ['/app', '/app/farms/new', '/officer', '/admin', '/app/assistant', '/app/help', '/app/settings'].includes(item.to))
-    .slice(0, 4);
+  // Explicit per-role tabs: settings must always be reachable on mobile
+  // (previously slice(0, 4) silently dropped it for farmers).
+  const wanted =
+    user?.role === 'admin'
+      ? ['/app', '/admin', '/app/assistant', '/app/settings']
+      : user?.role === 'officer'
+        ? ['/app', '/officer', '/app/assistant', '/app/settings']
+        : ['/app', '/app/farms/new', '/app/assistant', '/app/settings'];
+  const visible = useVisibleNav();
+  const items = wanted
+    .map((to) => visible.find((item) => item.to === to))
+    .filter((item): item is NavItem => Boolean(item));
 
   return (
     <nav
@@ -295,6 +307,20 @@ export function AppShell() {
   const location = useLocation();
   const items = useVisibleNav();
   const active = items.find((item) => isItemActive(item, location.pathname));
+  // Detail routes have no nav item; title them honestly instead of
+  // falling back to "Dashboard".
+  const detailTitleKey = /^\/app\/farms\/[^/]+\/crops\/[^/]+$/.test(location.pathname)
+    ? 'myCrops.title'
+    : /^\/app\/farms\/[^/]+\/report$/.test(location.pathname)
+      ? 'nav.farmReport'
+      : /^\/app\/farms\/[^/]+$/.test(location.pathname)
+        ? 'farm.title'
+        : /^\/admin\/farms\/[^/]+$/.test(location.pathname)
+          ? 'farm.title'
+          : /^\/admin\/users\/[^/]+\/overview$/.test(location.pathname)
+            ? 'nav.users'
+            : null;
+  const headerTitleKey = detailTitleKey ?? active?.labelKey ?? 'nav.dashboard';
 
   return (
     <div className="min-h-screen bg-background">
@@ -315,7 +341,7 @@ export function AppShell() {
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   {t('brand.short')}
                 </p>
-                <h1 className="truncate text-lg leading-tight">{active ? t(active.labelKey) : t('nav.dashboard')}</h1>
+                <h1 className="truncate text-lg leading-tight">{t(headerTitleKey)}</h1>
               </div>
             </div>
             <div className="flex items-center gap-2">
