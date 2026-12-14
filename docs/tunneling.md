@@ -304,3 +304,21 @@ commands, auth/lifecycle guidance); **not yet demonstrated end-to-end**
 (public URL serving traffic) because the sandbox network blocks tunnel
 creation. First run on a developer machine should follow section 1 and
 record the `curl …/api/health` result here.
+
+
+## localtunnel
+
+`scripts/tunnel-demo.sh localtunnel [port]` runs localtunnel via npx (no account) to expose a local dev server for webhook/MCP demo testing. Dev-only, public URL, test data only.
+
+
+## Tailscale Funnel
+
+`scripts/tunnel-demo.sh tailscale [port]` runs `tailscale funnel` (needs Tailscale account/login on the developer machine). Dev-only.
+
+## Pinggy
+
+`scripts/tunnel-demo.sh pinggy [port]` runs an SSH reverse tunnel via a.pinggy.io (no account for basic use). Dev-only, public URL, test data only.
+
+## ngrok
+
+`scripts/tunnel-demo.sh ngrok [port]` runs ngrok with basic-auth (needs the developer's own authtoken). Dev-only.
