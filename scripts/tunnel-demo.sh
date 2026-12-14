@@ -51,6 +51,14 @@ case "$cmd" in
     echo "localtunnel to http://127.0.0.1:${port} — URL is public; test data only."
     exec npx -y localtunnel --port "$port"
     ;;
+  tailscale)
+    command -v tailscale >/dev/null 2>&1 || { echo "tailscale not found. Install from https://tailscale.com/download, then: tailscale up" >&2; exit 1; }
+    exec tailscale funnel "$port"
+    ;;
+  pinggy)
+    echo "Pinggy SSH tunnel to 127.0.0.1:${port} — public URL, test data only."
+    exec ssh -p 443 -o StrictHostKeyChecking=no -R0:127.0.0.1:"$port" a.pinggy.io
+    ;;
   check)
     pgrep -ax 'cloudflared|ngrok' || echo "No tunnel processes running."
     ;;
