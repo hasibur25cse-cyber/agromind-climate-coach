@@ -1,4 +1,4 @@
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { buildAiStatus } from '../services/aiStatus.js';
 import { buildCapabilities, buildOpenApi } from '../services/capabilities.js';
 import { buildDataQuality, buildFeatureFlags, renderPrometheusMetrics } from '../services/observability.js';
@@ -40,9 +40,31 @@ router.get('/data-quality', (_req: Request, res: Response): void => {
   res.status(200).json(buildDataQuality());
 });
 // POST /api/system/graphql — read-only GraphQL gateway (no mutations).
-router.post('/graphql', async (req: Request, res: Response): Promise<void> => {
-  const query = typeof req.body?.query === 'string' ? req.body.query : '';
-  if (!query) { res.status(400).json({ errors: [{ message: 'query required' }] }); return; }
-  const result = await executeGraphql(query, req.body?.variables);
-  res.status(result.errors ? 400 : 200).json(result);
-});
+router.post(
+  '/graphql',
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const query = typeof req.body?.query === 'string' ? req.body.query : '';
+      if (!query) {
+        res.status(400).json({ errors: [{ message: 'query required' }] });
+        return;
+      }
+      const variables = req.body?.variables;
+      if (
+        variables !== undefined &&
+        (typeof variables !== 'object' || variables === null || Array.isArray(variables))
+      ) {
+        res.status(400).json({ errors: [{ message: 'variables must be an object' }] });
+        return;
+      }
+      const operationName =
+        typeof req.body?.operationName === 'string' ? req.body.operationName : undefined;
+      const result = await executeGraphql(query, variables, operationName);
+      res.status(result.errors ? 400 : 200).json(result);
+    } catch (error) {
+      // Express 4 does not catch async rejections; route them to the
+      // central error handler instead of hanging the request.
+      next(error);
+    }
+  },
+);

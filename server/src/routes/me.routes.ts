@@ -225,10 +225,14 @@ router.delete(
         entityId: userId,
       });
 
+      // Match the attributes the cookie was set with (auth.routes.ts):
+      // production uses SameSite=None + Secure for the cross-origin
+      // Vercel<->Render deployment, so clearing with 'lax' may not
+      // remove the cookie the browser actually holds.
       res.clearCookie('token', {
         httpOnly: true,
         secure: env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
       });
 
       res.status(200).json({

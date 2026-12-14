@@ -148,4 +148,90 @@ router.post(
   },
 );
 
+/**
+ * Extra external MCP consumption (env-gated by EXTERNAL_MCP_EXTRA_ENABLED):
+ * fetch (mcp-server-fetch via uvx) + sequential-thinking
+ * (@modelcontextprotocol/server-sequential-thinking via npx), spawned over
+ * stdio by agents/externalMcpExtra.ts. Off by default; 503 when disabled.
+ *   GET  /api/agents/external-mcp/extra/status
+ *   POST /api/agents/external-mcp/extra/fetch { url }          (officer/admin)
+ *   POST /api/agents/external-mcp/extra/think { thought, ... } (officer/admin)
+ */
+router.get(
+  '/external-mcp/extra/status',
+  authenticate,
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { extraExternalMcpStatus } = await import('../agents/externalMcpExtra.js');
+      res.status(200).json({ success: true, data: await extraExternalMcpStatus() });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+const extraFetchSchema = z.object({
+  url: z.string().trim().min(1).max(2000),
+  maxLength: z.number().int().min(100).max(50000).optional(),
+});
+
+const extraThinkSchema = z.object({
+  thought: z.string().trim().min(1).max(4000),
+  thoughtNumber: z.number().int().min(1).max(100).default(1),
+  totalThoughts: z.number().int().min(1).max(100).default(1),
+  nextThoughtNeeded: z.boolean().default(false),
+});
+
+async function requireExtraEnabled(): Promise<typeof import('../agents/externalMcpExtra.js')> {
+  const mod = await import('../agents/externalMcpExtra.js');
+  if (!mod.isExtraExternalMcpEnabled()) {
+    throw new AppError(
+      'Extra external MCP is not enabled on this server (set EXTERNAL_MCP_EXTRA_ENABLED=true).',
+      503,
+      'EXTERNAL_MCP_EXTRA_NOT_ENABLED',
+    );
+  }
+  return mod;
+}
+
+router.post(
+  '/external-mcp/extra/fetch',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  advisorRateLimiter,
+  validate({ body: extraFetchSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { callExtraExternalMcpTool } = await requireExtraEnabled();
+      const body = req.body as z.infer<typeof extraFetchSchema>;
+      const result = await callExtraExternalMcpTool('fetch', 'fetch', { ...body });
+      res.status(200).json({ success: true, data: { server: 'fetch', result } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  '/external-mcp/extra/think',
+  authenticate,
+  roleGuard('officer', 'admin'),
+  advisorRateLimiter,
+  validate({ body: extraThinkSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { callExtraExternalMcpTool } = await requireExtraEnabled();
+      const body = req.body as z.infer<typeof extraThinkSchema>;
+      const result = await callExtraExternalMcpTool(
+        'sequential-thinking',
+        'sequentialthinking',
+        { ...body },
+      );
+      res.status(200).json({ success: true, data: { server: 'sequential-thinking', result } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 export const agentsRoutes = router;
