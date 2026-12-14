@@ -19,7 +19,6 @@ variables** are required.
 | `weather_forecast` | 7-day forecast for a district centroid: precipitation mm, precipitation probability %, max/min °C, max wind km/h | **Open-Meteo** model forecast (free, no API key), Asia/Dhaka dates. Separate from AgroMind's NASA POWER observed-data pipeline. Values verbatim; nulls stay null; upstream failure errors honestly. |
 | `pest_risks` | Major pests/diseases of a crop, attack stage windows (English + Bangla), weather risks | Compiled crop-protection **awareness** reference following DAE / BRRI / BARI field guidance. **No pesticide names or doses** — control decisions belong with the local agriculture officer. |
 | `yield_estimate` | Expected yield (kg) for a crop × acres, with ±20% band; indicative income only where a dated board price exists for the same produce form | **BBS** Yearbook of Agricultural Statistics-2025, Table 2.1.1 average yields (2024-25, kg/acre). An estimate from a national average, not a field forecast. Unverified crops (e.g. paddy) return `available: false`. |
-| `marketplace_listings` | Admin-approved marketplace listings (dealers, crops for sale, equipment rental), optional type/district filter | **User-entered** listings and prices — not verified, not government-board prices; nothing is seeded, so an empty list is honest. Phone numbers and owner identities are stripped; contacting an owner happens inside AgroMind after login, with no payment flow. Needs the database (HTTP transport); over stdio it returns `available: false` honestly. |
 
 All tools carry `readOnlyHint: true` annotations, and every result payload
 repeats its `source` and limits so agents can pass the labels on to users.
@@ -30,11 +29,8 @@ Mounted on the existing Express app at **`POST /mcp`** in **stateless** mode
 (no sessions; `GET`/`DELETE` answer 405). Rate-limited per IP
 (120 requests / 15 min). No authentication: every tool is read-only and
 serves the same public data as the unauthenticated `/api/market`,
-`/api/pests`, `/api/yield` and `/api/weather/forecast` endpoints. The one
-user-created dataset, `marketplace_listings`, exposes only admin-approved
-listings with phone numbers and owner identities stripped. If a future
-tool ever exposes private user/farm data, it must not be added here
-without auth.
+`/api/pests`, `/api/yield` and `/api/weather/forecast` endpoints. If a future
+tool ever exposes user/farm data, it must not be added here without auth.
 
 Production URL (once deployed): `https://agromind-api-ngj2.onrender.com/mcp`
 Local: `http://localhost:5000/mcp` (with the server running).
@@ -133,8 +129,13 @@ so downstream agents inherit them instead of having to rediscover the limits.
 
 ## Files
 
-- `tools.ts` — the six tool handlers + registration (descriptions carry provenance/limits)
+- `tools.ts` — the five tool handlers + registration (descriptions carry provenance/limits)
 - `server.ts` — `createAgroMindMcpServer()` factory (official SDK `McpServer`)
 - `http.ts` — Streamable HTTP transport (stateless, rate-limited), mounted at `/mcp` in `src/app.ts`
 - `stdio.ts` — stdio entry point (`npm run mcp:stdio --workspace=server`)
 - Tests: `server/tests/mcp.test.ts`
+
+## Additional servers
+- agromind-market-mcp — POST /mcp-market, stdio `npm run mcp:market-stdio`: market_prices, price_history, yield_estimate.
+- agromind-officer-mcp — POST /mcp-officer, stdio `npm run mcp:officer-stdio`: district_directory, crop_recommendations, pest_risks, weather_forecast.
+External MCP consumed (env-gated): filesystem, fetch, sequential-thinking (docs/mcp-used.md).

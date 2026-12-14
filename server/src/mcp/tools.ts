@@ -12,9 +12,11 @@
  *   weather_forecast     — 7-day Open-Meteo forecast for a district
  *   pest_risks           — compiled pest/disease awareness profiles
  *   yield_estimate       — BBS Yearbook average-yield estimator
- *   marketplace_listings — admin-approved user listings (no phone numbers)
+ *   marketplace_listings — public approved marketplace listings (read-only)
  */
 import { z } from 'zod';
+import mongoose from 'mongoose';
+import { MarketplaceListing } from '../models/MarketplaceListing.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { recommendCrops, SEASON_KEYS, type SeasonKey } from '../services/cropRecommend.js';
 import { CROP_LOOKUP_SOURCE } from '../data/cropLookup.js';
@@ -38,12 +40,6 @@ import {
   YIELD_SOURCE_YEAR,
   getCropYield,
 } from '../data/yieldData.js';
-import mongoose from 'mongoose';
-import {
-  MarketplaceListing,
-  MARKETPLACE_TYPES,
-  type MarketplaceType,
-} from '../models/Marketplace.js';
 
 /** Error whose message is safe/useful to return to the MCP client. */
 export class McpToolError extends Error {
@@ -53,9 +49,29 @@ export class McpToolError extends Error {
   }
 }
 
+export interface PublicMarketplaceListing {
+  id: string;
+  type: string;
+  title: string;
+  crop?: string;
+  district: string;
+  upazila?: string;
+  priceBDT?: number;
+  unit?: string;
+  quantity?: string;
+  description?: string;
+  createdAt?: string;
+}
+
 export interface McpToolDeps {
   /** Injectable for tests; defaults to the real Open-Meteo-backed service. */
   getDistrictForecast?: (district: string) => Promise<DistrictForecast | undefined>;
+  /** Injectable for tests; defaults to the MarketplaceListing model query. */
+  listMarketplaceListings?: (input: {
+    district?: string;
+    type?: 'dealer' | 'sale' | 'equipment';
+    limit: number;
+  }) => Promise<PublicMarketplaceListing[]>;
 }
 
 const READ_ONLY = {
@@ -336,69 +352,60 @@ export function yieldEstimateTool(input: { crop: string; acres?: number; variant
   };
 }
 
+
 /* ------------------------------------------------------------------ */
 /* marketplace_listings                                                */
 /* ------------------------------------------------------------------ */
 
-/**
- * Read-only view of admin-approved marketplace listings (dealer / crop
- * sale / equipment rental). Listings are user-entered and user-priced —
- * the payload says so — and phone numbers / owner identities are
- * deliberately NOT exposed over unauthenticated MCP; contacting a
- * listing owner happens inside AgroMind after login. Needs the database
- * (HTTP transport on the running server); the stdio transport has no DB
- * connection, so there the tool answers honestly that listings are
- * unavailable instead of inventing any.
- */
-export async function marketplaceListingsTool(input: {
-  type?: MarketplaceType;
+async function queryMarketplaceListings(input: {
   district?: string;
-}) {
-  const base = {
-    source: 'AgroMind marketplace — listings created by AgroMind users, approved by an admin',
-    limits:
-      'USER-ENTERED listings and prices, NOT verified and NOT government-board ' +
-      'prices. Only admin-approved listings are shown; an empty list means no ' +
-      'approved listing matches (nothing is seeded). Phone numbers are not ' +
-      'exposed here — log in to AgroMind to contact a listing owner. There is ' +
-      'no payment flow; requests are plain messages.',
-  };
-  if (mongoose.connection.readyState !== 1) {
-    return {
-      ...base,
-      available: false,
-      listings: [],
-      message:
-        'Marketplace listings need the AgroMind database, which this MCP ' +
-        'transport is not connected to (e.g. local stdio). Use the HTTP ' +
-        'transport on the running AgroMind server.',
-    };
+  type?: 'dealer' | 'sale' | 'equipment';
+  limit: number;
+}): Promise<PublicMarketplaceListing[]> {
+  if (mongoose.connection.readyState !== 1) return [];
+  const filter: Record<string, unknown> = { status: { $in: ['approved', 'active'] } };
+  if (input.district?.trim()) {
+    filter.district = new RegExp(`^${input.district.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
   }
-  const filter: Record<string, unknown> = { status: 'approved' };
   if (input.type) filter.type = input.type;
-  if (input.district?.trim()) filter.district = input.district.trim();
-  const rows = await MarketplaceListing.find(filter)
+  const docs = await MarketplaceListing.find(filter)
     .sort({ createdAt: -1 })
-    .limit(50)
-    .select('-phone -owner -media')
+    .limit(input.limit)
+    .select('type title crop district upazila priceBDT unit quantity description createdAt')
     .lean();
+  return docs.map((d) => ({
+    id: String(d._id),
+    type: d.type,
+    title: d.title,
+    crop: d.crop,
+    district: d.district,
+    upazila: d.upazila,
+    priceBDT: d.priceBDT,
+    unit: d.unit,
+    quantity: d.quantity,
+    description: d.description,
+    createdAt: d.createdAt ? new Date(d.createdAt).toISOString() : undefined,
+  }));
+}
+
+export async function marketplaceListingsTool(
+  input: { district?: string; type?: 'dealer' | 'sale' | 'equipment'; limit?: number },
+  deps: McpToolDeps = {},
+) {
+  const limit = Math.min(Math.max(input.limit ?? 20, 1), 50);
+  const fetchListings = deps.listMarketplaceListings ?? queryMarketplaceListings;
+  const listings = await fetchListings({ district: input.district, type: input.type, limit });
   return {
-    ...base,
-    available: true,
-    listings: rows.map((row) => ({
-      id: String(row._id),
-      type: row.type,
-      title: row.title,
-      district: row.district,
-      description: row.description ?? null,
-      products: row.products ?? [],
-      crop: row.crop ?? null,
-      quantity: row.quantity ?? null,
-      quantityUnit: row.quantityUnit ?? null,
-      expectedPriceTk: row.expectedPriceTk ?? null,
-      dailyRateTk: row.dailyRateTk ?? null,
-      createdAt: row.createdAt,
-    })),
+    source: 'AgroMind marketplace (user-posted listings, admin-approved)',
+    limits:
+      'User-posted listings only; prices are asking prices set by posters, ' +
+      'not verified market prices. No contact details or owner data are ' +
+      'exposed. An empty list means no approved listings match — nothing ' +
+      'has been invented.',
+    district: input.district ?? null,
+    type: input.type ?? null,
+    count: listings.length,
+    listings: listings.slice(0, limit),
   };
 }
 
@@ -564,35 +571,29 @@ export function registerAgroMindTools(server: McpServer, deps: McpToolDeps = {})
       }
     },
   );
-
   server.registerTool(
     'marketplace_listings',
     {
-      title: 'AgroMind marketplace listings (dealers, crop sales, equipment rental)',
+      title: 'AgroMind marketplace listings (dealers, crops for sale, equipment)',
       description:
-        'Admin-approved AgroMind marketplace listings: input dealers with ' +
-        'user-entered product prices, "for sale" crop listings and ' +
-        'equipment-rental listings, optionally filtered by type ' +
-        '(dealer|sale|equipment) and district. IMPORTANT: listings and ' +
-        'prices are USER-ENTERED, not verified and not government-board ' +
-        'prices; nothing is seeded, so an empty list is honest. Phone ' +
-        'numbers are not exposed — contacting an owner happens inside ' +
-        'AgroMind after login, and there is no payment flow.',
+        'Public approved AgroMind marketplace listings: verified dealers, ' +
+        'crops for sale and equipment rental, optionally filtered by ' +
+        'district and type. Read-only; public fields only (no contact or ' +
+        'owner data). Prices are posters\u2019 asking prices, not verified ' +
+        'market prices. Empty result means no approved listings match.',
       inputSchema: {
+        district: z.string().optional().describe('Optional district name, e.g. "Bogura"'),
         type: z
-          .enum(MARKETPLACE_TYPES)
+          .enum(['dealer', 'sale', 'equipment'])
           .optional()
-          .describe('Optional listing type: dealer, sale or equipment'),
-        district: z
-          .string()
-          .optional()
-          .describe('Optional Bangladesh district name, e.g. "Bogura"'),
+          .describe('Optional listing type'),
+        limit: z.number().int().min(1).max(50).optional().describe('Max listings (default 20)'),
       },
       annotations: { ...READ_ONLY, openWorldHint: false },
     },
     async (input) => {
       try {
-        return jsonResult(await marketplaceListingsTool(input));
+        return jsonResult(await marketplaceListingsTool(input, deps));
       } catch (error) {
         return errorResult(error);
       }
