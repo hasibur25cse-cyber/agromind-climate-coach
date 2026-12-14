@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { buildAiStatus } from '../services/aiStatus.js';
+import { buildCapabilities, buildOpenApi } from '../services/capabilities.js';
 
 const router = Router();
 
@@ -14,3 +15,12 @@ router.get('/ai-status', (_req: Request, res: Response): void => {
 });
 
 export const systemRoutes = router;
+
+// GET /api/system/capabilities — honest registry of implemented AI/tech.
+router.get('/capabilities', (_req: Request, res: Response): void => {
+  res.status(200).json(buildCapabilities());
+});
+// GET /api/system/openapi.json — OpenAPI 3.1 description of core endpoints.
+router.get('/openapi.json', (_req: Request, res: Response): void => {
+  res.status(200).json(buildOpenApi());
+});
