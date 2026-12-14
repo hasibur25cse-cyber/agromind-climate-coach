@@ -744,9 +744,29 @@ export interface AiStatus {
   };
   agents: AiAgentStatus[];
   ragMode: 'vector(pgvector)' | 'keyword';
+  /** Mirrors server AiStatus (services/aiStatus.ts) — keep in sync. */
+  tokenOptimization: {
+    geminiContextCache: boolean;
+    cheapModelRouting: boolean;
+    cheapModel: string;
+    historyWindowTurns: number;
+  };
+  ragUpgrades: {
+    hybridSearch: boolean;
+    hyde: boolean;
+    rerank: 'off' | 'lexical-embedding' | 'bge-attempted-lexical-fallback';
+    semanticDedupThreshold: number;
+    semanticChunking: boolean;
+  };
   cacheMode: 'redis' | 'memory';
   objectStorage: 'b2' | 'mongodb-base64';
   localLlm: { ollamaConfigured: boolean; benchmarkDoc: string };
+  integrations: {
+    externalMcp: { enabled: boolean; server: string; transport: 'stdio' };
+    webhooks: { dispatchEnabled: boolean };
+    embeddings: { configured: boolean; endpoint: string };
+    sse: { enabled: boolean; path: string };
+  };
   version: string;
   commit: string | null;
   generatedAt: string;
