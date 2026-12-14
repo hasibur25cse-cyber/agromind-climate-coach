@@ -78,6 +78,7 @@ describe('MCP tool handlers (unit)', () => {
           tempMax: 28.1,
           tempMin: 16.2,
           windMax: 11.2,
+          windGustMax: 21.0,
         },
       ],
       retrievedAt: new Date('2026-12-12T00:00:00.000Z'),
@@ -165,7 +166,7 @@ describe('MCP Streamable HTTP transport at /mcp', () => {
     expect(res.body.result.capabilities.tools).toBeDefined();
   });
 
-  it('lists exactly the five read-only tools with provenance in descriptions', async () => {
+  it('lists exactly the six read-only tools with provenance in descriptions', async () => {
     const res = await request(app).post('/mcp').set(MCP_HEADERS).send(rpc('tools/list', {}));
     expect(res.status).toBe(200);
     const tools = res.body.result.tools as Array<{
