@@ -3,3 +3,5 @@ Allow: /
 Disallow: /app/
 Disallow: /officer/
 Disallow: /admin/
+
+Sitemap: https://agromind-climate-coach.vercel.app/sitemap.xml
