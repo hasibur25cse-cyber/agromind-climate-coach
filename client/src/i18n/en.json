@@ -129,7 +129,8 @@
     "menu": "Main menu",
     "accountMenu": "Account menu",
     "mobileNav": "Mobile navigation",
-    "marketplace": "Marketplace"
+    "marketplace": "Marketplace",
+    "farmReport": "Farm report"
   },
   "landing": {
     "nav": {
@@ -2581,6 +2582,7 @@
       "title": "Live system dashboard",
       "intro": "Read this minute from GET /api/system/ai-status on the production API. If a subsystem is off, it says off and names the setting that would enable it.",
       "chartTitle": "Implemented AI & tech capabilities by category",
+      "chartSeries": "Implemented capabilities",
       "chartIntro": "Chart.js bar chart read live from GET /api/system/capabilities — every bar is a capability actually implemented in this codebase.",
       "note": "Loading and error states here are real too: if the API cannot be reached, this panel says so instead of showing stale numbers."
     },
