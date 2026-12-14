@@ -53,6 +53,36 @@ defaults: **zero new environment variables = previous behaviour**.
     `AGENT_FRAMEWORKS.md`, prints a JSON summary, non-zero exit on
     failure).
 
+### Extra external servers: fetch + sequential-thinking
+
+`server/src/agents/externalMcpExtra.ts` additionally consumes two
+official MCP reference servers, genuinely wired to operator routes
+(not just a status stub):
+
+- **fetch** — `mcp-server-fetch` spawned via `uvx mcp-server-fetch`;
+  allowlisted tool: `fetch` only. URLs are restricted in our client to
+  public `https://` addresses (literal IPs, localhost, `.local` /
+  `.internal` hosts are rejected) to bound SSRF risk.
+- **sequential-thinking** —
+  `@modelcontextprotocol/server-sequential-thinking` spawned via
+  `npx -y …`; allowlisted tool: `sequentialthinking` only.
+
+Env-gated by `EXTERNAL_MCP_EXTRA_ENABLED` (off by default; nothing
+spawns, routes return 503). Because `uvx`/`npx -y` may download the
+server package on first use, this is officer/admin-only and should
+only be enabled where that download is acceptable. Timeout:
+`EXTERNAL_MCP_EXTRA_TIMEOUT_MS` (default 30s, clamped 1–60s).
+
+- `GET /api/agents/external-mcp/extra/status` (authenticated) — honest
+  per-server `enabled` / `available` / allowlisted tools / error;
+  when enabled it really spawns each server and lists its tools.
+- `POST /api/agents/external-mcp/extra/fetch` `{ url, maxLength? }`
+  (officer/admin) — fetch one public HTTPS page through the fetch MCP
+  server.
+- `POST /api/agents/external-mcp/extra/think`
+  `{ thought, thoughtNumber?, totalThoughts?, nextThoughtNeeded? }`
+  (officer/admin) — one sequential-thinking step through that server.
+
 ## 2. Embeddings / model-serving endpoint
 
 - `POST /api/embeddings` (authenticated, rate-limited 30/15min,
@@ -128,6 +158,8 @@ defaults: **zero new environment variables = previous behaviour**.
 | `EXTERNAL_MCP_DOCS_DIR` | repo `docs/` | The one directory the external server may read |
 | `EXTERNAL_MCP_TIMEOUT_MS` | `30000` | Connect/call timeout (clamped 1–60s) |
 | `EXTERNAL_MCP_SERVER_ENTRY` | _(installed bin)_ | Override the server entry file |
+| `EXTERNAL_MCP_EXTRA_ENABLED` | _(off)_ | Consume fetch + sequential-thinking MCP servers |
+| `EXTERNAL_MCP_EXTRA_TIMEOUT_MS` | `30000` | Extra-server connect/call timeout (clamped 1–60s) |
 | `WEBHOOKS_ENABLED` | _(off)_ | Enable outbound webhook dispatch |
 
 ## Tests
