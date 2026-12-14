@@ -17,7 +17,7 @@ export const CAPABILITIES: Capability[] = [
   { id:'ocr-voice', name:'Fertilizer-sack OCR + Bangla voice questions + read-aloud', category:'Multimodal', visibleAt:'/app/assistant', honestNote:'OCR constrained to 16 verified products; no audio stored.' },
   { id:'local-llm', name:'Ollama + llama.cpp local LLMs (Qwen2.5, Gemma2, Llama3.2, Phi-3)', category:'Local LLM', visibleAt:'docs/local-llm-benchmark.md', honestNote:'Benchmarked; production stays Gemini.' },
   { id:'storage', name:'MongoDB Atlas + Neon pgvector + Backblaze B2 + Upstash Redis', category:'Storage', visibleAt:'/api/system/ai-status', honestNote:'Free tiers, live-verified configured.' },
-  { id:'viz', name:'Recharts, ECharts, D3, Vega-Lite, Plotly, Leaflet', category:'Visualization', visibleAt:'dashboard/officer/admin', honestNote:'Lazy-loaded in-app.' },
+  { id:'viz', name:'Recharts, ECharts, D3, Vega-Lite, Plotly, Chart.js, Leaflet', category:'Visualization', visibleAt:'dashboard/officer/admin/docs', honestNote:'Lazy-loaded in-app.' },
   { id:'realtime', name:'SSE notifications, signed webhooks, Web Push, cron scheduler', category:'Pipelines', visibleAt:'settings/officer', honestNote:'Push needs VAPID keys; honest unconfigured state.' },
   { id:'openapi', name:'OpenAPI 3.1 machine-readable API description', category:'API', visibleAt:'/api/system/openapi.json', honestNote:'Core public endpoints described.' },
   { id:'prometheus-metrics', name:'Prometheus metrics endpoint', category:'Observability', visibleAt:'/api/system/metrics', honestNote:'In-process counters, Prometheus text format.' },
