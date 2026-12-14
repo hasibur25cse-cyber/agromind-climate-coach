@@ -30,6 +30,7 @@ import { Card } from '@/components/ui/card';
 import { Alert } from '@/components/ui/alert';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { AiStatusCard } from '@/components/domain/AiStatusCard';
+import { CapabilitiesChartCard } from '@/components/domain/CapabilitiesChartCard';
 import { cn } from '@/lib/utils';
 
 /**
@@ -279,6 +280,7 @@ export default function DocsPage() {
               intro={t('docs.live.intro')}
             >
               <AiStatusCard showHeader={false} className="mt-5" />
+              <CapabilitiesChartCard className="mt-5" />
               <p className="mt-3 text-xs leading-6 text-muted-foreground">{t('docs.live.note')}</p>
             </Section>
 
