@@ -55,6 +55,21 @@ import { eventsRoutes } from './routes/events.routes.js';
 interface CreateAppOptions {
   serveClient?: boolean;
   clientDistPath?: string;
+  /**
+   * Number of trusted reverse-proxy hops (Express `trust proxy`).
+   * Defaults to 1 in production (Render terminates TLS and forwards the
+   * real client in X-Forwarded-For) and off elsewhere, so a directly
+   * exposed dev server cannot have its rate-limit IP spoofed via that
+   * header. Without this, every production user shared the proxy's IP
+   * bucket in all rate limiters (see middleware/rateLimiter.ts).
+   */
+  trustProxy?: boolean | number;
+}
+
+/** CORS origins never carry a trailing slash; a CLIENT_URL pasted with
+ * one (https://app.example.com/) would silently never match. */
+export function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
 }
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
@@ -85,11 +100,13 @@ function setStaticHeaders(res: ServerResponse, filePath: string): void {
 
 export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
+  const trustProxy = options.trustProxy ?? (env.NODE_ENV === 'production' ? 1 : false);
+  if (trustProxy !== false) app.set('trust proxy', trustProxy);
   const serveClient = options.serveClient ?? env.NODE_ENV === 'production';
   const clientDist = serveClient ? (options.clientDistPath ?? resolveClientDist()) : null;
 
   const configuredOrigins = env.CLIENT_URL.split(',')
-    .map((origin) => origin.trim())
+    .map(normalizeOrigin)
     .filter(Boolean);
   const allowedOrigins = new Set(
     env.NODE_ENV === 'production'
@@ -248,7 +265,9 @@ app.use('/api/farms', noteRoutes);
       success: false,
       error: {
         code: 'NOT_FOUND',
-        message: `Endpoint ${req.method} ${req.originalUrl} not found`,
+        // req.path, not originalUrl: never echo the query string back
+        // (it can carry tokens/emails the caller pasted into a URL).
+        message: `Endpoint ${req.method} ${req.path} not found`,
         requestId: req.id,
       },
     });
