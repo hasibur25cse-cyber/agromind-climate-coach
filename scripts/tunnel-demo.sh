@@ -4,6 +4,7 @@
 #   scripts/tunnel-demo.sh serve [port]        throwaway demo HTTP server (NOT AgroMind data)
 #   scripts/tunnel-demo.sh cloudflare [port]   Cloudflare quick tunnel to 127.0.0.1:<port>
 #   scripts/tunnel-demo.sh ngrok [port]        ngrok tunnel with basic-auth (needs authtoken)
+#   scripts/tunnel-demo.sh localtunnel [port]  localtunnel via npx (no account)
 #   scripts/tunnel-demo.sh check               list running tunnel processes
 #
 # A tunnel URL is public: anyone with it can reach the service. Use test data
@@ -45,6 +46,10 @@ case "$cmd" in
     read -r -s -p "Basic-auth password for user 'agromind': " pass; echo
     [ -n "$pass" ] || { echo "Password required — refusing to expose without auth." >&2; exit 1; }
     exec ngrok http "$port" --basic-auth "agromind:${pass}"
+    ;;
+  localtunnel)
+    echo "localtunnel to http://127.0.0.1:${port} — URL is public; test data only."
+    exec npx -y localtunnel --port "$port"
     ;;
   check)
     pgrep -ax 'cloudflared|ngrok' || echo "No tunnel processes running."
