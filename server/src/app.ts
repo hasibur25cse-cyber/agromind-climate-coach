@@ -42,6 +42,7 @@ import { communityRoutes } from './routes/community.routes.js';
 import { weatherRoutes } from './routes/weather.routes.js';
 import { pushRoutes } from './routes/push.routes.js';
 import { mcpHttpRoutes } from './mcp/http.js';
+import { marketMcpHttpRoutes, officerMcpHttpRoutes } from './mcp/extraServers.js';
 import { registerMcpTools } from './services/aiStatus.js';
 import { agentsRoutes } from './routes/agents.routes.js';
 import { farmReportMarkdownRoutes, formatsRoutes } from './routes/formats.routes.js';
@@ -208,6 +209,8 @@ app.use('/api/farms', noteRoutes);
   // data — see src/mcp/README.md). Mounted outside /api so MCP clients
   // connect to a clean /mcp URL; it has its own rate limiter.
   app.use('/mcp', mcpHttpRoutes);
+  app.use('/mcp-market', marketMcpHttpRoutes);
+  app.use('/mcp-officer', officerMcpHttpRoutes);
   // Integration: report the real mounted MCP tools in ai-status.
   registerMcpTools(
     ['crop_recommendations', 'market_prices', 'weather_forecast', 'pest_risks', 'yield_estimate'],
