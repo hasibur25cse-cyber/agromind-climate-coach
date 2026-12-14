@@ -20,6 +20,11 @@ export const CAPABILITIES: Capability[] = [
   { id:'viz', name:'Recharts, ECharts, D3, Vega-Lite, Plotly, Leaflet', category:'Visualization', visibleAt:'dashboard/officer/admin', honestNote:'Lazy-loaded in-app.' },
   { id:'realtime', name:'SSE notifications, signed webhooks, Web Push, cron scheduler', category:'Pipelines', visibleAt:'settings/officer', honestNote:'Push needs VAPID keys; honest unconfigured state.' },
   { id:'openapi', name:'OpenAPI 3.1 machine-readable API description', category:'API', visibleAt:'/api/system/openapi.json', honestNote:'Core public endpoints described.' },
+  { id:'prometheus-metrics', name:'Prometheus metrics endpoint', category:'Observability', visibleAt:'/api/system/metrics', honestNote:'In-process counters, Prometheus text format.' },
+  { id:'opentelemetry', name:'OpenTelemetry tracing API (env-gated)', category:'Observability', visibleAt:'OTEL_TRACING_ENABLED', honestNote:'Spans via @opentelemetry/api; no-op tracer unless enabled with an exporter.' },
+  { id:'graphql-gateway', name:'Read-only GraphQL gateway', category:'API', visibleAt:'POST /api/system/graphql', honestNote:'Queries only over verified public services; no mutations.' },
+  { id:'feature-flags', name:'Feature flags endpoint', category:'Platform', visibleAt:'/api/system/feature-flags', honestNote:'Booleans only, never env values.' },
+  { id:'data-quality', name:'Data-quality checks + RAG eval summary endpoint', category:'Data governance', visibleAt:'/api/system/data-quality', honestNote:'Checks and verbatim eval metrics.' },
   { id:'eval-guardrails', name:'RAG golden-set eval, PII redaction, prompt-injection tests', category:'Evaluation', visibleAt:'docs/eval-results.md', honestNote:'Hit@5 97.6% on 45 questions.' },
 ];
 export function buildCapabilities() {
