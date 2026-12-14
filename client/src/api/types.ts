@@ -53,8 +53,6 @@ export interface User {
   district: string | null;
   consent: UserConsent;
   officerApproved?: boolean;
-  /** True after an admin reset: the user must set a new password before using the app. */
-  mustChangePassword?: boolean;
   createdAt: string;
 }
 
@@ -79,21 +77,6 @@ export interface LoginInput {
   password: string;
 }
 
-export interface ChangePasswordInput {
-  currentPassword: string;
-  newPassword: string;
-}
-
-/** The server may echo the updated user; the flag is cleared either way. */
-export interface ChangePasswordResult {
-  user?: User;
-}
-
-/** Shown to the admin exactly once — never stored or re-fetched. */
-export interface ResetPasswordResult {
-  temporaryPassword: string;
-}
-
 export interface GeoPoint {
   type: 'Point';
   coordinates: [number, number];
@@ -113,18 +96,7 @@ export interface SoilTest {
   phosphorusPpm?: number;
   potassiumPpm?: number;
   testedAt?: string;
-  /** Lab / source note exactly as the farmer recorded it. */
-  sourceNote?: string;
 }
-
-/** Self-reported sustainable practices ticked on the sustainability card. */
-export type SustainabilityPractice =
-  | 'organic_manure'
-  | 'crop_rotation'
-  | 'reduced_tillage'
-  | 'tree_planting'
-  | 'cover_crops'
-  | 'integrated_pest_management';
 
 export interface Farm {
   id: string;
@@ -142,7 +114,6 @@ export interface Farm {
   cropHistory?: ArchivedCrop[];
   soilType: string | null;
   soilTest?: SoilTest | null;
-  sustainabilityPractices?: SustainabilityPractice[];
   waterSource: string | null;
   notes: string | null;
   assignedOfficer: string | null;
@@ -359,20 +330,6 @@ export interface CommunityComment {
   updatedAt: string;
 }
 
-/** Cooperative group (Round 4 Track D) — minimal: name, district, members, shared plan note. */
-export interface CoopGroup {
-  id: string;
-  name: string;
-  district: string;
-  creatorId: string;
-  memberCount: number;
-  isMember: boolean;
-  isCreator: boolean;
-  planNote: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
 export interface CreateCommunityPostInput {
   text?: string;
   section?: CommunitySection;
@@ -390,9 +347,7 @@ export interface BacktestAlert {
 }
 
 export interface BacktestRun {
-  /** 'no_data' = honest empty state: no real weather for the period. */
-  status?: 'ok' | 'no_data';
-  runId: string | null;
+  runId: string;
   farmId: string;
   periodStart: string;
   periodEnd: string;
@@ -414,18 +369,6 @@ export interface ImpactLedger {
   feedbackRecordedCount: number;
   actionsFollowedSummary: { yes: number; partly: number; no: number };
   recentAuditEvents: { action: string; at: string; meta?: Record<string, unknown> | null }[];
-  /** Records behind each stat count, for the clickable list views. */
-  lists?: {
-    alerts: { at: string; meta?: Record<string, unknown> | null }[];
-    advice: {
-      id: string;
-      at: string;
-      confidence: string;
-      actions: string[];
-      whyThisAdvice: string;
-    }[];
-    feedback: { id: string; at: string; followed: 'yes' | 'partly' | 'no'; note?: string | null }[];
-  };
   evaluatedAt?: string;
 }
 
@@ -579,7 +522,6 @@ export interface AdminUser {
   phone: string | null;
   district: string | null;
   officerApproved?: boolean;
-  mustChangePassword?: boolean;
   createdAt: string;
 }
 
@@ -611,23 +553,6 @@ export interface DataExport {
   adviceRecords: unknown[];
   feedback: unknown[];
   backtests: unknown[];
-  ledgerEntries: unknown[];
-  cropCareLogs: unknown[];
-  farmerNotes: unknown[];
-  officerNotes: unknown[];
-  officerMessages: unknown[];
-  communityPosts: unknown[];
-  communityComments: unknown[];
-  marketplaceListings: unknown[];
-  marketplaceRequests: unknown[];
-  coopGroups: unknown[];
-  rotationPlans: unknown[];
-  rotationEvaluations: unknown[];
-  supportReports: unknown[];
-  /** Endpoint only — push keys are never exported. */
-  pushSubscriptions: unknown[];
-  /** Webhook secrets are never exported. */
-  webhooks: unknown[];
 }
 
 export interface DeleteAccountResult {
@@ -640,22 +565,6 @@ export interface DeleteAccountResult {
     advice: number;
     feedback: number;
     backtests: number;
-    ledgerEntries: number;
-    cropCareLogs: number;
-    farmerNotes: number;
-    officerNotes: number;
-    officerMessages: number;
-    communityPosts: number;
-    communityComments: number;
-    marketplaceListings: number;
-    marketplaceRequests: number;
-    pushSubscriptions: number;
-    rotationPlans: number;
-    rotationEvaluations: number;
-    supportReports: number;
-    webhooks: number;
-    webhookDeliveries: number;
-    coopGroups: number;
   };
 }
 
@@ -750,6 +659,22 @@ export interface AiStatus {
   version: string;
   commit: string | null;
   generatedAt: string;
+}
+
+// Live capability registry (GET /api/system/capabilities, public).
+export interface Capability {
+  id: string;
+  name: string;
+  category: string;
+  visibleAt: string;
+  honestNote: string;
+}
+
+export interface CapabilityRegistry {
+  generatedAt: string;
+  count: number;
+  capabilities: Capability[];
+  notClaimed: string[];
 }
 
 export interface AdminSystemHealth {
@@ -1343,13 +1268,6 @@ export interface FertilizerDoseProductEquivalent {
   maxKgPerHa: number;
 }
 
-export interface FertilizerDoseWarning {
-  textEn: string;
-  textBn: string;
-  page: number;
-  sourceId: string;
-}
-
 export interface FertilizerDoseResponse {
   available: boolean;
   reason?: 'CROP_DOSE_NOT_AVAILABLE' | 'SEASON_REQUIRED' | 'SOIL_LEVEL_REQUIRED' | 'CROP_KEY_UNRESOLVED';
@@ -1363,7 +1281,6 @@ export interface FertilizerDoseResponse {
   nutrientTargets?: FertilizerDoseRow;
   productEquivalents?: FertilizerDoseProductEquivalent[];
   stages?: FertilizerDoseStage[];
-  warnings?: FertilizerDoseWarning[];
   source?: FertilizerSource;
   disclaimer: { en: string; bn: string };
   ruleVersion: string;
@@ -1605,18 +1522,14 @@ export interface CropCareLogInput {
 /** Farm expense–income ledger (খরচ-আয় হিসাব) — farmer-entered amounts only. */
 export type LedgerEntryType = 'expense' | 'income';
 export type LedgerExpenseCategory =
-  | 'land_preparation'
-  | 'ploughing'
   | 'seed'
   | 'fertilizer'
   | 'pesticide'
-  | 'irrigation'
   | 'labour'
+  | 'irrigation'
   | 'transport'
-  | 'land_rent'
   | 'other';
-/** 'sale' = crop sale (kept for existing entries); 'straw_sale' = straw sale. */
-export type LedgerIncomeCategory = 'sale' | 'straw_sale' | 'other';
+export type LedgerIncomeCategory = 'sale' | 'other';
 export type LedgerCategory = LedgerExpenseCategory | LedgerIncomeCategory;
 
 export interface LedgerEntry {
@@ -1633,21 +1546,12 @@ export interface LedgerEntry {
   updatedAt?: string;
 }
 
-export interface LedgerCropTotals {
-  cropKey: string;
-  totalExpense: number;
-  totalIncome: number;
-  net: number;
-  entryCount: number;
-}
-
 export interface LedgerSummary {
   totalExpense: number;
   totalIncome: number;
   net: number;
   expenseByCategory: Partial<Record<LedgerExpenseCategory, number>>;
   incomeByCategory: Partial<Record<LedgerIncomeCategory, number>>;
-  byCrop?: LedgerCropTotals[];
   entryCount: number;
 }
 
@@ -1663,51 +1567,6 @@ export interface LedgerEntryInput {
   date?: string;
   cropKey?: string;
   note?: string;
-}
-
-/** One transparent component of an indicative farm-card score. */
-export interface ScoreComponent {
-  key: string;
-  points: number;
-  maxPoints: number;
-  detail: Record<string, number>;
-}
-
-/**
- * Credit-readiness estimate (GET /farms/:id/credit-readiness) — computed
- * only from the farmer's own records; not a loan decision.
- */
-export interface CreditReadiness {
-  farmId: string;
-  score: number;
-  maxScore: number;
-  band: 'building' | 'developing' | 'strong';
-  components: ScoreComponent[];
-  computedAt: string;
-}
-
-/**
- * Indicative sustainability score (GET /farms/:id/sustainability) from
- * self-reported practices + MODIS NDVI. `maxScore` is below 100 when NDVI
- * data is unavailable — missing data is omitted, never scored as zero.
- * Not a carbon measurement and not carbon credits.
- */
-export interface SustainabilityScore {
-  farmId: string;
-  score: number;
-  maxScore: number;
-  band: 'starting' | 'growing' | 'strong';
-  components: ScoreComponent[];
-  practices: SustainabilityPractice[];
-  ndvi: {
-    available: boolean;
-    meanNdvi: number | null;
-    trend: number | null;
-    observations: number;
-    sourceName: string;
-    retrievedAt: string;
-  };
-  computedAt: string;
 }
 
 export type FarmCropInput = FarmCropEntry;
@@ -1755,9 +1614,6 @@ export interface MarketCropSummary {
   imageSlug: string | null;
   catalogKey: string | null;
   latestPrice: MarketLatestPrice | null;
-  /** Same headline item at each level; null = board publishes none. */
-  retailPrice: MarketLatestPrice | null;
-  wholesalePrice: MarketLatestPrice | null;
   priceFormNote: MarketBilingualText | null;
   demandNow: { level: 'high' | 'moderate' | 'low' | 'seasonal'; note: MarketBilingualText };
   hasEstimate: boolean;
@@ -1843,8 +1699,6 @@ export interface MarketCropDetail {
   catalogKey: string | null;
   priceFormNote: MarketBilingualText | null;
   latestPrice: MarketLatestPrice | null;
-  retailPrice: MarketLatestPrice | null;
-  wholesalePrice: MarketLatestPrice | null;
   priceHistory: MarketPriceHistoryPoint[];
   priceEntries: MarketPriceEntry[];
   relatedEntries: MarketPriceEntry[];
@@ -1903,8 +1757,6 @@ export interface ForecastDay {
   tempMax: number | null;
   tempMin: number | null;
   windMax: number | null;
-  /** Maximum wind gust at 10 m, km/h (null/absent when not provided). */
-  windGustMax?: number | null;
 }
 
 export interface DistrictForecast {
@@ -2078,133 +1930,4 @@ export interface RiskTrajectory {
     coldWave: 'low' | 'moderate' | 'high' | 'unknown';
     overall: 'low' | 'moderate' | 'high' | 'unknown';
   }>;
-}
-
-/** Round-4 Track B: officer/admin analytics (GET /api/officer/analytics). */
-export interface OfficerAnalytics {
-  generatedAt: string;
-  cached: boolean;
-  scopeDistrict: string | null;
-  totals: {
-    farms: number;
-    farmers: number;
-    districts: number;
-    crops: number;
-    highRiskFarms: number;
-    farmsWithRiskData: number;
-  };
-  districts: Array<{
-    district: string;
-    farms: number;
-    farmers: number;
-    crops: number;
-    topCrops: Array<{ crop: string; farms: number }>;
-    highRiskFarms: number;
-    farmsWithRiskData: number;
-  }>;
-  program: {
-    adviceGiven: number;
-    adviceEscalated: number;
-    communityPosts: number;
-    officerAdvicePosts: number;
-    communityComments: number;
-    officerReplies: number;
-    farmerMessages: number;
-  };
-  source: string;
-}
-
-/** Round-4 Track B: weather-index illustration (GET /api/officer/weather-index). */
-export interface WeatherIndex {
-  generatedAt: string;
-  cached: boolean;
-  scopeDistrict: string | null;
-  farmCount: number;
-  snapshotCount: number;
-  truncated: boolean;
-  districts: Array<{
-    district: string;
-    farmCount: number;
-    observations: number;
-    periodStart: string | null;
-    periodEnd: string | null;
-    perils: Record<
-      'heat' | 'heavy_rain' | 'drought' | 'cold_wave',
-      { assessed: number; triggers: number; triggerRatePct: number | null }
-    >;
-    indexScore: number | null;
-    avgRainfall7dMm: number | null;
-    maxRainfall7dMm: number | null;
-    avgTmaxC: number | null;
-    maxConsecutiveDryDays: number | null;
-  }>;
-  thresholds: {
-    heavyRainMmPerDay: number;
-    heatC: number;
-    drySpellDays: number;
-    coldWaveC: number;
-  };
-  formula: string;
-  source: string;
-  disclaimer: string;
-}
-
-/* Marketplace (Round 4, track C) — dealer / crop-sale / equipment-rental
- * listings. All listings and prices are user-entered; nothing is seeded. */
-export type MarketplaceType = 'dealer' | 'sale' | 'equipment';
-export type MarketplaceStatus = 'pending' | 'approved' | 'hidden';
-export type MarketplaceRequestKind = 'order' | 'interest' | 'booking';
-
-export interface MarketplaceProduct {
-  name: string;
-  priceTk?: number;
-  unit?: string;
-}
-
-export interface MarketplaceListing {
-  id: string;
-  type: MarketplaceType;
-  owner: string | { id: string; name: string; role: UserRole; district?: string };
-  title: string;
-  district: string;
-  phone?: string;
-  description?: string;
-  products: MarketplaceProduct[];
-  crop?: string;
-  quantity?: number;
-  quantityUnit?: string;
-  expectedPriceTk?: number;
-  dailyRateTk?: number;
-  media?: { type: 'photo'; dataUrl?: string; url?: string } | null;
-  status: MarketplaceStatus;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface MarketplaceListingInput {
-  type: MarketplaceType;
-  title: string;
-  district: string;
-  phone?: string;
-  description?: string;
-  products?: MarketplaceProduct[];
-  crop?: string;
-  quantity?: number;
-  quantityUnit?: string;
-  expectedPriceTk?: number;
-  dailyRateTk?: number;
-  media?: { type: 'photo'; dataUrl: string } | null;
-}
-
-export interface MarketplaceRequest {
-  id: string;
-  listing: string | { id: string; title?: string; type?: MarketplaceType; district?: string };
-  toUser: string | { id: string; name?: string; district?: string };
-  fromUser: string | { id: string; name?: string; district?: string };
-  kind: MarketplaceRequestKind;
-  message: string;
-  contactPhone?: string;
-  status: 'new' | 'done';
-  createdAt: string;
-  updatedAt: string;
 }

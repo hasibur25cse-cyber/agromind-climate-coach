@@ -19,6 +19,7 @@ import type {
   AdminSupportReport,
   AdminSystemHealth,
   AiStatus,
+  CapabilityRegistry,
   AdminUser,
   AdminUserOverview,
   AdviceRecord,
@@ -33,14 +34,12 @@ import type {
   CommunityComment,
   CommunityFeedScope,
   CommunityPost,
-  CoopGroup,
   CreateCommunityPostInput,
   OfficerContact,
   OfficerMessage,
   OfficerMessageThread,
   OfficerNote,
   OfficerFarmSummary,
-  OfficerAnalytics,
   AdvisorAskInput,
   CropCatalogEntry,
   MarketCropDetail,
@@ -48,9 +47,6 @@ import type {
   CropCareLogInput,
   CropMarketInfo,
   FarmLedger,
-  CreditReadiness,
-  SustainabilityPractice,
-  SustainabilityScore,
   LedgerEntryInput,
   CropPestRisks,
   FertilizerCompatibilityInput,
@@ -108,14 +104,13 @@ export const queryKeys = {
   farmRisks: (district?: string, upazila?: string) => ['officer', 'farm-risks', district ?? '', upazila ?? ''] as const,
   careLog: (farmId: string, cropId: string) => ['care-log', farmId, cropId] as const,
   ledger: (farmId: string) => ['ledger', farmId] as const,
-  creditReadiness: (farmId: string) => ['credit-readiness', farmId] as const,
-  sustainability: (farmId: string) => ['sustainability', farmId] as const,
   officerFarmSummary: (farmId: string) => ['officer', 'farm-summary', farmId] as const,
   knowledge: ['admin', 'knowledge'] as const,
   users: (page = 1, role?: string) => ['admin', 'users', page, role ?? 'all'] as const,
   adminStats: ['admin', 'stats'] as const,
   adminHealth: ['admin', 'system-health'] as const,
   aiStatus: ['system', 'ai-status'] as const,
+  capabilities: ['system', 'capabilities'] as const,
   adminAuditLog: (page = 1, action?: string) =>
     ['admin', 'audit-log', page, action ?? 'all'] as const,
   adminFarms: (page = 1, search = '', district = '') =>
@@ -147,44 +142,9 @@ export function useMe(enabled = true) {
     queryFn: api.auth.me,
     enabled,
     retry: false,
-    // Short stale window + focus refetch: role / officerApproved can change
-    // server-side at any moment (admin approval, role change). The old
-    // 5-minute stale time with no focus refetch left a newly approved
-    // officer looking unapproved until a hard reload (issue 27).
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    // While an officer is waiting for approval, poll so the account becomes
-    // active by itself the moment an admin approves — no re-login needed.
-    refetchInterval: (query) =>
-      query.state.data?.role === 'officer' && !query.state.data?.officerApproved
-        ? 15_000
-        : false,
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
   });
-}
-
-/**
- * Reflect an officer approve/revoke in every cached admin user list right
- * away, using the mutation response. Invalidation alone left the old
- * "pending" row on screen whenever the refetch was slow or failed, which
- * read as "approval did not work" (issue 27).
- */
-export function applyOfficerApprovalToCache(
-  queryClient: ReturnType<typeof useQueryClient>,
-  userId: string,
-  officerApproved: boolean,
-): void {
-  queryClient.setQueriesData<Paginated<AdminUser>>(
-    { queryKey: ['admin', 'users'] },
-    (previous) => {
-      if (!previous || !Array.isArray(previous.data)) return previous;
-      return {
-        ...previous,
-        data: previous.data.map((row) =>
-          row.id === userId ? { ...row, officerApproved } : row,
-        ),
-      };
-    },
-  );
 }
 
 export function useFarms(page = 1, limit = 50, district?: string) {
@@ -332,6 +292,15 @@ export function useAiStatus() {
     queryFn: api.system.aiStatus,
     ...queryDefaults,
     staleTime: 30_000,
+  });
+}
+
+export function useCapabilities() {
+  return useQuery<CapabilityRegistry>({
+    queryKey: queryKeys.capabilities,
+    queryFn: api.system.capabilities,
+    ...queryDefaults,
+    staleTime: 60_000,
   });
 }
 
@@ -649,11 +618,7 @@ export function useWeatherForecast(district: string) {
     queryFn: () => api.weather.forecast(district),
     enabled: Boolean(district),
     staleTime: 60 * 60_000,
-    // No query-level retry (fix 2026-12-13): the server already retries
-    // Open-Meteo once, and on failure the dashboard immediately falls
-    // back to fetching Open-Meteo from the browser. Retrying here only
-    // multiplied the wait before that fallback could start.
-    retry: false,
+    retry: shouldRetry,
     refetchOnWindowFocus: false,
   });
 }
@@ -758,14 +723,6 @@ export function useSendFarmMessage(farmId: string) {
       queryClient.invalidateQueries({ queryKey: ['farm-messages', farmId] });
       queryClient.invalidateQueries({ queryKey: ['officer-threads'] });
     },
-  });
-}
-
-export function useOfficerAnalytics() {
-  return useQuery<OfficerAnalytics>({
-    queryKey: ['officer-analytics'],
-    queryFn: () => api.officer.analytics(),
-    ...queryDefaults,
   });
 }
 
@@ -898,8 +855,6 @@ export function useAddLedgerEntry(farmId: string) {
     mutationFn: (input: LedgerEntryInput) => api.farms.addLedgerEntry(farmId, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.ledger(farmId) });
-      // The credit-readiness estimate is computed from ledger records.
-      queryClient.invalidateQueries({ queryKey: queryKeys.creditReadiness(farmId) });
     },
   });
 }
@@ -910,39 +865,6 @@ export function useDeleteLedgerEntry(farmId: string) {
     mutationFn: (entryId: string) => api.farms.deleteLedgerEntry(farmId, entryId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.ledger(farmId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.creditReadiness(farmId) });
-    },
-  });
-}
-
-/** Credit-readiness estimate; fetched only once the card is expanded. */
-export function useCreditReadiness(farmId: string | undefined, enabled = true) {
-  return useQuery<CreditReadiness>({
-    queryKey: queryKeys.creditReadiness(farmId ?? ''),
-    queryFn: () => api.farms.creditReadiness(farmId!),
-    enabled: Boolean(farmId && enabled),
-    ...queryDefaults,
-  });
-}
-
-/** Indicative sustainability score; fetched only once the card is expanded. */
-export function useSustainability(farmId: string | undefined, enabled = true) {
-  return useQuery<SustainabilityScore>({
-    queryKey: queryKeys.sustainability(farmId ?? ''),
-    queryFn: () => api.farms.sustainability(farmId!),
-    enabled: Boolean(farmId && enabled),
-    ...queryDefaults,
-  });
-}
-
-export function useUpdateSustainabilityPractices(farmId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (practices: SustainabilityPractice[]) =>
-      api.farms.updateSustainabilityPractices(farmId, practices),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.sustainability(farmId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.farm(farmId) });
     },
   });
 }
@@ -999,56 +921,6 @@ export function useSetIncentiveStatus() {
   return useMutation({
     mutationFn: ({ postId, status }: { postId: string; status: 'reviewing' | 'arranged' }) =>
       api.community.setIncentiveStatus(postId, status),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
-    },
-  });
-}
-
-export function useCoopGroups() {
-  return useQuery<CoopGroup[]>({
-    queryKey: ['community', 'groups'],
-    queryFn: () => api.community.groups(),
-    ...queryDefaults,
-  });
-}
-
-export function useCreateCoopGroup() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { name: string; district?: string }) => api.community.createGroup(input),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
-    },
-  });
-}
-
-export function useJoinLeaveCoopGroup() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ groupId, join }: { groupId: string; join: boolean }) =>
-      join ? api.community.joinGroup(groupId) : api.community.leaveGroup(groupId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
-    },
-  });
-}
-
-export function useUpdateCoopGroupPlan() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ groupId, planNote }: { groupId: string; planNote: string }) =>
-      api.community.updateGroupPlan(groupId, planNote),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['community', 'groups'] });
-    },
-  });
-}
-
-export function useDeleteCommunityPost() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (postId: string) => api.community.deletePost(postId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
     },
