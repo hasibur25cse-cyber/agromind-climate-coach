@@ -33,6 +33,23 @@ describe('buildAiStatus (zero-env defaults)', () => {
       httpPath: '/mcp',
       transports: ['streamable-http', 'stdio'],
       tools: [...PLANNED_MCP_TOOLS],
+      servers: [
+        {
+          name: 'agromind-climate-coach',
+          httpPath: '/mcp',
+          tools: [...PLANNED_MCP_TOOLS],
+        },
+        {
+          name: 'agromind-market-mcp',
+          httpPath: '/mcp-market',
+          tools: ['market_prices', 'price_history', 'yield_estimate'],
+        },
+        {
+          name: 'agromind-officer-mcp',
+          httpPath: '/mcp-officer',
+          tools: ['district_directory', 'crop_recommendations', 'pest_risks', 'weather_forecast'],
+        },
+      ],
     });
     expect(status.agents.map((a) => a.id)).toEqual(['langgraph', 'mastra', 'google-adk']);
     // LangGraph is the default advisor engine, so it reports active even
@@ -120,6 +137,15 @@ describe('buildAiStatus (env-mode switching)', () => {
     expect(status.agents.find((a) => a.id === 'langgraph')?.available).toBe(true);
   });
 
+  it('never reports Mastra/ADK as the advisor engine (env.ts rejects those values)', () => {
+    for (const engine of ['mastra', 'google-adk']) {
+      const status = buildAiStatus({ ADVISOR_ENGINE: engine }, { packageExists: () => true });
+      expect(status.advisorEngine).toBe('langgraph');
+      expect(status.agents.find((a) => a.id === engine)?.active).toBe(false);
+      expect(status.agents.find((a) => a.id === 'langgraph')?.active).toBe(true);
+    }
+  });
+
   it('detects agents from env flags and installed packages', () => {
     const status = buildAiStatus(
       { MASTRA_ENABLED: '1' },
@@ -188,7 +214,13 @@ describe('GET /api/system/ai-status', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.llmProvider).toBeTruthy();
-    expect(['legacy', 'langgraph', 'mastra', 'google-adk']).toContain(res.body.advisorEngine);
+    // env.ts only allows legacy|langgraph; Mastra/ADK are separate agents.
+    expect(['legacy', 'langgraph']).toContain(res.body.advisorEngine);
+    expect(res.body.mcp.servers.map((s: { httpPath: string }) => s.httpPath)).toEqual([
+      '/mcp',
+      '/mcp-market',
+      '/mcp-officer',
+    ]);
     expect(res.body.mcp.httpPath).toBe('/mcp');
     expect(res.body.mcp.transports).toEqual(['streamable-http', 'stdio']);
     expect(res.body.mcp.tools).toEqual(expect.arrayContaining([...PLANNED_MCP_TOOLS]));

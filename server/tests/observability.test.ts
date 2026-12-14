@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { renderPrometheusMetrics, buildFeatureFlags, buildDataQuality } from '../src/services/observability.js';
+import { renderPrometheusMetrics, buildFeatureFlags, buildDataQuality, metricsRouteLabel } from '../src/services/observability.js';
 import { executeGraphql } from '../src/services/graphqlGateway.js';
 
 describe('observability + graphql gateway', () => {
@@ -9,6 +9,12 @@ describe('observability + graphql gateway', () => {
     const text = renderPrometheusMetrics();
     expect(text).toContain('agromind_http_requests_total');
     expect(text).toContain('agromind_uptime_seconds');
+  });
+  it('metrics route labels keep the full path and mask identifiers', () => {
+    expect(metricsRouteLabel('/api/marketplace/listings')).toBe('/api/marketplace/listings');
+    expect(metricsRouteLabel('/api/health/')).toBe('/api/health');
+    expect(metricsRouteLabel('/api/farms/507f1f77bcf86cd799439011/risk')).toBe('/api/farms/:id/risk');
+    expect(metricsRouteLabel('/')).toBe('/');
   });
   it('feature flags are booleans only', () => {
     for (const v of Object.values(buildFeatureFlags())) expect(typeof v).toBe('boolean');
@@ -35,6 +41,22 @@ describe('observability + graphql gateway', () => {
     const g = await request(app).post('/api/system/graphql').send({ query: '{ health }' });
     expect(g.status).toBe(200);
     expect(g.body.data.health).toBe('ok');
+    // Route label regression: live metrics once recorded this 401 as
+    // route="/listings" (baseUrl lost after router unwind).
+    const unauth = await request(app).get('/api/marketplace/listings');
+    expect(unauth.status).toBe(401);
+    const m2 = await request(app).get('/api/system/metrics');
+    expect(m2.text).toContain('route="/api/marketplace/listings",status="401"');
+    expect(m2.text).not.toContain('route="/listings"');
+    const named = await request(app)
+      .post('/api/system/graphql')
+      .send({ query: 'query A { health } query B { capabilityCount }', operationName: 'B' });
+    expect(named.status).toBe(200);
+    expect(named.body.data.capabilityCount).toBeGreaterThanOrEqual(24);
+    const badVars = await request(app)
+      .post('/api/system/graphql')
+      .send({ query: '{ health }', variables: 'nope' });
+    expect(badVars.status).toBe(400);
     const f = await request(app).get('/api/system/feature-flags');
     expect(f.status).toBe(200);
     const d = await request(app).get('/api/system/data-quality');

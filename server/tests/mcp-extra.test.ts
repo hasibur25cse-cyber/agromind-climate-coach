@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { priceHistoryTool, districtDirectoryTool } from '../src/mcp/extraServers.js';
-import { extraExternalMcpStatus, isExtraExternalMcpEnabled } from '../src/agents/externalMcpExtra.js';
+import {
+  assertPublicHttpsUrl,
+  callExtraExternalMcpTool,
+  extraExternalMcpStatus,
+  isExtraExternalMcpEnabled,
+} from '../src/agents/externalMcpExtra.js';
 
 const H = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
 const rpc = (method: string, params: unknown) => ({ jsonrpc: '2.0', id: 1, method, params });
@@ -48,5 +53,47 @@ describe('extra MCP servers', () => {
     });
     expect(on.servers[0].tools).toEqual(['fetch']);
     expect(on.servers[1].tools).toEqual(['sequentialthinking']);
+  });
+  it('callExtraExternalMcpTool is env-gated, allowlisted and SSRF-guarded', async () => {
+    const calls: Array<{ name: string; arguments?: Record<string, unknown> }> = [];
+    const clientFactory = async () => ({
+      listTools: async () => ({ tools: [{ name: 'fetch' }, { name: 'sequentialthinking' }] }),
+      callTool: async (params: { name: string; arguments?: Record<string, unknown> }) => {
+        calls.push(params);
+        return { content: [{ type: 'text', text: 'ok' }] };
+      },
+      close: async () => {},
+    });
+    // Disabled: never spawns.
+    await expect(
+      callExtraExternalMcpTool('fetch', 'fetch', { url: 'https://example.com/' }, { enabled: false, clientFactory }),
+    ).rejects.toThrow(/not enabled/);
+    // Allowlisted fetch goes through the (fake) real client path.
+    const fetched = await callExtraExternalMcpTool(
+      'fetch', 'fetch', { url: 'https://example.com/page' }, { enabled: true, clientFactory },
+    );
+    expect(JSON.stringify(fetched)).toContain('ok');
+    expect(calls[0]).toEqual({ name: 'fetch', arguments: { url: 'https://example.com/page' } });
+    // Sequential-thinking tool is wired too.
+    await callExtraExternalMcpTool(
+      'sequential-thinking', 'sequentialthinking',
+      { thought: 'plan', thoughtNumber: 1, totalThoughts: 1, nextThoughtNeeded: false },
+      { enabled: true, clientFactory },
+    );
+    expect(calls[1].name).toBe('sequentialthinking');
+    // Non-allowlisted tool and private/http URLs are refused before spawning.
+    await expect(
+      callExtraExternalMcpTool('fetch', 'evil_write', {}, { enabled: true, clientFactory }),
+    ).rejects.toThrow(/allowlist/);
+    expect(() => assertPublicHttpsUrl('http://example.com/')).toThrow(/https/);
+    expect(() => assertPublicHttpsUrl('https://127.0.0.1/admin')).toThrow(/local\/private/);
+    expect(() => assertPublicHttpsUrl('https://localhost/')).toThrow(/local\/private/);
+    expect(assertPublicHttpsUrl('https://www.bmd.gov.bd/')).toBe('https://www.bmd.gov.bd/');
+  });
+  it('extra status route reports disabled honestly (no spawn)', async () => {
+    const res = await request(app).get('/api/agents/external-mcp/extra/status');
+    // Unauthenticated in this harness: auth runs before any spawn either way.
+    expect([200, 401]).toContain(res.status);
+    if (res.status === 200) expect(res.body.data.enabled).toBe(false);
   });
 });
