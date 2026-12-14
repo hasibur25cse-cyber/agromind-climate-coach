@@ -18,7 +18,9 @@
     "storage:ingest-vectors": "tsx src/scripts/initVectorStore.ts --ingest",
     "demo:adk": "tsx src/scripts/adkDemo.ts",
     "eval:rag": "tsx src/scripts/evalRag.ts",
-    "eval:judge": "EVAL_JUDGE=1 tsx src/scripts/evalRag.ts"
+    "eval:judge": "EVAL_JUDGE=1 tsx src/scripts/evalRag.ts",
+    "mcp:market-stdio": "tsx src/mcp/marketStdio.ts",
+    "mcp:officer-stdio": "tsx src/mcp/officerStdio.ts"
   },
   "dependencies": {
     "@agromind/shared": "*",
