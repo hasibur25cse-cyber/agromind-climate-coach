@@ -17,8 +17,19 @@ dotenv.config({ path: serverEnvPath });
 
 const isTest = process.env.NODE_ENV === 'test';
 
-const envSchema = z.object({
-  PORT: z.coerce.number().default(5000),
+/**
+ * Optional values copied from .env.example (or left blank on Render) arrive
+ * as empty strings, not undefined. An empty optional email/URL must mean
+ * "not configured", never a boot crash.
+ */
+const emptyToUndefined = (value: unknown): unknown =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+const optionalEmail = z.preprocess(emptyToUndefined, z.string().trim().email().optional());
+const urlWithDefault = (fallback: string) =>
+  z.preprocess(emptyToUndefined, z.string().trim().url().default(fallback));
+
+export const envSchema = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   MONGODB_URI: z.string().min(1, {
     message:
@@ -36,15 +47,15 @@ const envSchema = z.object({
   LLM_API_KEY: z.string().optional().default(''),
   LLM_MODEL: z.string().default('gemini-2.5-flash'),
   // Local LLM (only used when LLM_PROVIDER=ollama). No API key needed.
-  OLLAMA_BASE_URL: z.string().url().default('http://127.0.0.1:11434'),
+  OLLAMA_BASE_URL: urlWithDefault('http://127.0.0.1:11434'),
   OLLAMA_MODEL: z.string().default('qwen2.5:3b'),
-  NASA_POWER_BASE_URL: z.string().url().default('https://power.larc.nasa.gov/api'),
-  ADMIN_EMAIL: z.string().email().optional(),
+  NASA_POWER_BASE_URL: urlWithDefault('https://power.larc.nasa.gov/api'),
+  ADMIN_EMAIL: optionalEmail,
   ADMIN_PASSWORD: z.string().min(8).optional(),
   // The one account that is always super admin: registering or logging in
   // with this email grants the admin role. Set on the server (e.g. Render
   // environment), never in code.
-  SUPER_ADMIN_EMAIL: z.string().email().optional(),
+  SUPER_ADMIN_EMAIL: optionalEmail,
   // Web Push (VAPID) keys — optional. Until both keys are set on the server
   // (e.g. Render environment), push notifications stay honestly disabled:
   // subscriptions are stored but nothing is sent. Generate a key pair with:
@@ -120,6 +131,11 @@ const envSchema = z.object({
   EXTERNAL_MCP_DOCS_DIR: z.string().optional(),
   EXTERNAL_MCP_TIMEOUT_MS: z.string().optional(),
   EXTERNAL_MCP_SERVER_ENTRY: z.string().optional(),
+  // Extra external MCP servers (fetch via uvx + sequential-thinking via
+  // npx; agents/externalMcpExtra.ts, docs/mcp-used.md). Off unless
+  // EXTERNAL_MCP_EXTRA_ENABLED is truthy; spawn may download packages.
+  EXTERNAL_MCP_EXTRA_ENABLED: z.string().optional(),
+  EXTERNAL_MCP_EXTRA_TIMEOUT_MS: z.string().optional(),
   // Outbound webhooks: dispatch stays off until WEBHOOKS_ENABLED is
   // truthy (registrations + explicit owner test deliveries still work).
   WEBHOOKS_ENABLED: z.string().optional(),
@@ -152,6 +168,12 @@ const envSchema = z.object({
   RAG_DEDUP_THRESHOLD: z.string().optional(),
   // Ingest-time semantic chunking of long knowledge texts ('1' enables).
   RAG_SEMANTIC_CHUNKING: z.string().optional(),
+  // Read directly via process.env (logger/observability/ADK alias keys);
+  // declared here so the schema is the complete env inventory.
+  LOG_LEVEL: z.string().optional(),
+  OTEL_TRACING_ENABLED: z.string().optional(),
+  GOOGLE_API_KEY: z.string().optional(),
+  GOOGLE_GENAI_API_KEY: z.string().optional(),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
