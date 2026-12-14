@@ -28,7 +28,12 @@ import { getStorageModes } from './storageModes.js';
  *    env.ts ('langgraph', Track 3).
  */
 
-export type AdvisorEngine = 'legacy' | 'langgraph' | 'mastra' | 'google-adk';
+// Only these two engines can actually run the advisor pipeline: env.ts
+// validates ADVISOR_ENGINE as exactly this enum (anything else fails
+// boot), and advisorQa dispatches legacy vs LangGraph. Mastra / Google
+// ADK are separate additive agents (/api/agents/*), never the advisor
+// engine, so they must not be reportable as the active engine here.
+export type AdvisorEngine = 'legacy' | 'langgraph';
 export type AgentId = 'langgraph' | 'mastra' | 'google-adk';
 export type AgentAvailabilitySource = 'env' | 'dependency' | 'advisor-engine' | 'registered' | 'none';
 
@@ -58,6 +63,8 @@ export interface AiStatus {
      *  (or sets MCP_ENABLED), these are the planned tool names and
      *  `enabled` stays false — the client must label them as planned. */
     tools: string[];
+    /** Every mounted MCP server (main + market + officer). */
+    servers: Array<{ name: string; httpPath: string; tools: string[] }>;
   };
   agents: AgentStatus[];
   ragMode: 'vector(pgvector)' | 'keyword';
@@ -131,7 +138,33 @@ const AGENT_DEFINITIONS: Array<{
   },
 ];
 
-const ADVISOR_ENGINES: AdvisorEngine[] = ['legacy', 'langgraph', 'mastra', 'google-adk'];
+const ADVISOR_ENGINES: AdvisorEngine[] = ['legacy', 'langgraph'];
+
+/** All three mounted MCP servers (app.ts), read-only, stdio + HTTP each. */
+export const MCP_SERVERS = [
+  {
+    name: 'agromind-climate-coach',
+    httpPath: '/mcp',
+    tools: [
+      'crop_recommendations',
+      'market_prices',
+      'weather_forecast',
+      'pest_risks',
+      'yield_estimate',
+      'marketplace_listings',
+    ],
+  },
+  {
+    name: 'agromind-market-mcp',
+    httpPath: '/mcp-market',
+    tools: ['market_prices', 'price_history', 'yield_estimate'],
+  },
+  {
+    name: 'agromind-officer-mcp',
+    httpPath: '/mcp-officer',
+    tools: ['district_directory', 'crop_recommendations', 'pest_risks', 'weather_forecast'],
+  },
+] as const;
 
 // --- Integration registry -------------------------------------------------
 
@@ -268,6 +301,7 @@ export function buildAiStatus(
       httpPath: envLike.MCP_HTTP_PATH?.trim() || '/mcp',
       transports: ['streamable-http', 'stdio'],
       tools: [...registeredMcpTools],
+      servers: MCP_SERVERS.map((s) => ({ name: s.name, httpPath: s.httpPath, tools: [...s.tools] })),
     },
     agents,
     ragMode: storage.vector.configured ? 'vector(pgvector)' : 'keyword',

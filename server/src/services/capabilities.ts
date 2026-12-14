@@ -9,6 +9,7 @@ export const CAPABILITIES: Capability[] = [
   { id:'google-adk', name:'Google ADK advisor agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive, env-gated.' },
   { id:'vercel-ai-sdk', name:'Vercel AI SDK (@ai-sdk/google)', category:'LLM SDK', visibleAt:'server/package.json', honestNote:'Provider abstraction for Gemini.' },
   { id:'mcp-server', name:'MCP server, 6 read-only tools (stdio + Streamable HTTP)', category:'MCP built', visibleAt:'/mcp', honestNote:'crop_recommendations, market_prices, weather_forecast, pest_risks, yield_estimate, marketplace_listings.' },
+  { id:'mcp-extra-servers', name:'Audience MCP servers: market (3 tools) + officer (4 tools), stdio + Streamable HTTP', category:'MCP built', visibleAt:'/mcp-market, /mcp-officer', honestNote:'Read-only, same verified data: market_prices/price_history/yield_estimate and district_directory/crop_recommendations/pest_risks/weather_forecast.' },
   { id:'mcp-filesystem-used', name:'External filesystem MCP server consumed', category:'MCP used', visibleAt:'docs/mcp-used.md', honestNote:'Env-gated, off by default.' },
   { id:'hybrid-rag', name:'Hybrid RAG: pgvector semantic + keyword, RRF fusion, reranker', category:'RAG', visibleAt:'/api/system/ai-status', honestNote:'Contextual + corrective + self-check. Not Graph RAG.' },
   { id:'embeddings-api', name:'Embeddings endpoint', category:'API', visibleAt:'POST /api/embeddings', honestNote:'Gemini embeddings.' },
@@ -25,6 +26,7 @@ export const CAPABILITIES: Capability[] = [
   { id:'graphql-gateway', name:'Read-only GraphQL gateway', category:'API', visibleAt:'POST /api/system/graphql', honestNote:'Queries only over verified public services; no mutations.' },
   { id:'feature-flags', name:'Feature flags endpoint', category:'Platform', visibleAt:'/api/system/feature-flags', honestNote:'Booleans only, never env values.' },
   { id:'data-quality', name:'Data-quality checks + RAG eval summary endpoint', category:'Data governance', visibleAt:'/api/system/data-quality', honestNote:'Checks and verbatim eval metrics.' },
+  { id:'prefect-workflow', name:'Prefect weekly market-refresh check flow', category:'Pipelines', visibleAt:'workflows/prefect_market_refresh.py', honestNote:'Checks DAM/TCB board reachability and writes a diff report behind a human-approval gate; never publishes prices. Also runs as plain Python without Prefect.' },
   { id:'eval-guardrails', name:'RAG golden-set eval, PII redaction, prompt-injection tests', category:'Evaluation', visibleAt:'docs/eval-results.md', honestNote:'Hit@5 97.6% on 45 questions.' },
 ];
 export function buildCapabilities() {
@@ -32,13 +34,28 @@ export function buildCapabilities() {
     notClaimed: ['Graph RAG','LLM fine-tuning','n8n/Zapier/Make workflow automation','live market prices','ngrok tunneling','BGE reranker'] };
 }
 export function buildOpenApi() {
-  const paths: Record<string, unknown> = {};
-  for (const [p, summary] of [
-    ['/api/health','Health check'],['/api/system/ai-status','AI system status'],
-    ['/api/system/capabilities','Capability registry'],['/api/geo/crop-recommendations','ML crop recommendations by district+season'],
-    ['/api/market','Dated DAM/TCB market snapshot (not live)'],['/api/embeddings','Text embeddings'],
-    ['/mcp','MCP Streamable HTTP endpoint (6 tools)'],
-  ] as const) paths[p] = { get: { summary, responses: { '200': { description: 'OK' } } } };
+  const paths: Record<string, Record<string, unknown>> = {};
+  // Method + path must match the real mounted routes (app.ts): e.g. the
+  // market snapshot lives at /api/market/crops (GET /api/market is 404),
+  // embeddings are POST-only, and the MCP endpoints are POST-only (GET 405).
+  for (const [method, p, summary] of [
+    ['get','/api/health','Health check'],['get','/api/system/ai-status','AI system status'],
+    ['get','/api/system/capabilities','Capability registry'],['get','/api/system/openapi.json','OpenAPI 3.1 description'],
+    ['get','/api/system/metrics','Prometheus metrics (text format)'],
+    ['get','/api/system/feature-flags','Boolean feature flags (never env values)'],
+    ['get','/api/system/data-quality','Data-quality checks + RAG eval summary'],
+    ['post','/api/system/graphql','Read-only GraphQL gateway (queries only, no mutations)'],
+    ['get','/api/geo/crop-recommendations','ML crop recommendations by district+season'],
+    ['get','/api/market/crops','Dated DAM/TCB market snapshot (not live)'],
+    ['get','/api/embeddings/status','Embeddings configuration status'],
+    ['post','/api/embeddings','Text embeddings'],
+    ['get','/api/marketplace/listings','Marketplace listings (authentication required; 401 when logged out)'],
+    ['post','/mcp','MCP Streamable HTTP endpoint (6 tools, POST only)'],
+    ['post','/mcp-market','Market MCP Streamable HTTP endpoint (3 tools, POST only)'],
+    ['post','/mcp-officer','Officer MCP Streamable HTTP endpoint (4 tools, POST only)'],
+  ] as const) {
+    paths[p] = { ...(paths[p] ?? {}), [method]: { summary, responses: { '200': { description: 'OK' } } } };
+  }
   return { openapi: '3.1.0', info: { title: 'AgroMind Climate Coach API', version: '1.0.0',
     description: 'Bangla-first climate-smart farming API. Market prices are a dated government-board snapshot, not live.' }, paths };
 }

@@ -12,15 +12,39 @@ let totalRequests = 0;
 let totalErrors = 0;
 const startedAt = Date.now();
 
+/**
+ * Bounded-cardinality route label for metrics. Captured at middleware entry
+ * (full path): by response-finish time Express has unwound the router, so
+ * req.baseUrl/req.route are unreliable then — live metrics recorded
+ * GET /api/marketplace/listings as route="/listings" and GET /api/health
+ * as route="/api/health/". Identifier-looking segments (ObjectId, UUID,
+ * long numbers) are masked so per-user/per-farm ids never become labels.
+ */
+export function metricsRouteLabel(path: string): string {
+  const masked = path
+    .split('/')
+    .map((segment) =>
+      /^[0-9a-f]{24}$/i.test(segment) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
+      /^\d{6,}$/.test(segment)
+        ? ':id'
+        : segment,
+    )
+    .join('/');
+  return masked.length > 1 ? masked.replace(/\/+$/, '') : masked || '/';
+}
+
+function escapeLabelValue(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
+}
+
 export function metricsMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const start = process.hrtime.bigint();
+  const routeLabel = metricsRouteLabel(req.path);
   const finish = (): void => {
     totalRequests += 1;
     if (res.statusCode >= 500) totalErrors += 1;
-    const route = (req.baseUrl || '') + (req.route?.path ?? req.path);
-    const key = `${req.method} ${route} ${res.statusCode}`;
+    const key = JSON.stringify([req.method, routeLabel, res.statusCode]);
     counters.set(key, (counters.get(key) ?? 0) + 1);
-    void start;
   };
   res.on('finish', finish);
   if (!tracingEnabled()) { next(); return; }
@@ -42,8 +66,10 @@ export function renderPrometheusMetrics(): string {
     '# TYPE agromind_http_requests_total counter',
   ];
   for (const [key, value] of [...counters.entries()].sort()) {
-    const [method, route, status] = key.split(' ');
-    lines.push(`agromind_http_requests_total{method="${method}",route="${route}",status="${status}"} ${value}`);
+    const [method, route, status] = JSON.parse(key) as [string, string, number];
+    lines.push(
+      `agromind_http_requests_total{method="${escapeLabelValue(method)}",route="${escapeLabelValue(route)}",status="${status}"} ${value}`,
+    );
   }
   lines.push(
     '# HELP agromind_http_errors_total Total 5xx responses.',

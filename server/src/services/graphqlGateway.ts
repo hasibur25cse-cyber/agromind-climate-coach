@@ -28,6 +28,16 @@ const root = {
   dataQualityJson: () => JSON.stringify(buildDataQuality()),
 };
 
-export async function executeGraphql(query: string, variables?: Record<string, unknown>) {
-  return graphql({ schema, source: query, rootValue: root, variableValues: variables });
+export async function executeGraphql(
+  query: string,
+  variables?: Record<string, unknown>,
+  operationName?: string,
+) {
+  return graphql({
+    schema,
+    source: query,
+    rootValue: root,
+    variableValues: variables,
+    operationName,
+  });
 }
