@@ -1,0 +1,2 @@
+# Optional: the flow also runs as plain Python without Prefect.
+prefect>=3.0
