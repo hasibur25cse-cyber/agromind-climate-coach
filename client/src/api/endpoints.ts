@@ -22,6 +22,8 @@ import type {
   AreaRiskOverview,
   AuthPayload,
   BacktestRun,
+  ChangePasswordInput,
+  ChangePasswordResult,
   CreateFarmInput,
   CreateRotationPlanInput,
   DataExport,
@@ -51,11 +53,20 @@ import type {
   CropPestRisks,
   DistrictForecast,
   FarmLedger,
+  CreditReadiness,
+  SustainabilityPractice,
+  SustainabilityScore,
   LedgerEntry,
   LedgerEntryInput,
+  MarketplaceListing,
+  MarketplaceListingInput,
+  MarketplaceRequest,
+  MarketplaceStatus,
+  MarketplaceType,
   CommunityComment,
   CommunityFeedScope,
   CommunityPost,
+  CoopGroup,
   CreateCommunityPostInput,
   LccReadingInput,
   LccReadingResult,
@@ -72,6 +83,7 @@ import type {
   OfficerFarmSummary,
   Paginated,
   RegisterInput,
+  ResetPasswordResult,
   RiskSnapshot,
   RotationEvaluation,
   RotationPlan,
@@ -87,6 +99,8 @@ import type {
   FarmAnomalies,
   MarketPriceForecast,
   OfficerSegments,
+  OfficerAnalytics,
+  WeatherIndex,
   RiskTrajectory,
   YieldList,
   PushPublicKey,
@@ -100,6 +114,8 @@ export const api = {
     register: (input: RegisterInput) =>
       apiRequest<AuthPayload>('/auth/register', { method: 'POST', body: input }),
     logout: () => apiRequest<undefined>('/auth/logout', { method: 'POST' }),
+    changePassword: (input: ChangePasswordInput) =>
+      apiRequest<ChangePasswordResult>('/auth/change-password', { method: 'POST', body: input }),
   },
   farms: {
     list: (params: { page?: number; limit?: number; district?: string } = {}) => {
@@ -116,8 +132,9 @@ export const api = {
       apiRequest<Farm>(`/farms/${id}`, { method: 'PATCH', body: input }),
     remove: (id: string) => apiRequest<undefined>(`/farms/${id}`, { method: 'DELETE' }),
     risk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk`),
-    ndvi: (id: string) => apiRequest<FarmNdvi>(`/farms/${id}/ndvi`),
-    anomalies: (id: string) => apiRequest<FarmAnomalies>(`/farms/${id}/anomalies`),
+    ndvi: (id: string) => apiRequest<FarmNdvi>(`/farms/${id}/ndvi`, { timeoutMs: 60_000 }),
+    anomalies: (id: string) =>
+      apiRequest<FarmAnomalies>(`/farms/${id}/anomalies`, { timeoutMs: 120_000 }),
     weather: (id: string, params: { start?: string; end?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.start) search.set('start', params.start);
@@ -125,16 +142,29 @@ export const api = {
       const qs = search.toString();
       return apiRequest<FarmWeather>(`/farms/${id}/weather${qs ? `?${qs}` : ''}`);
     },
-    refreshRisk: (id: string) => apiRequest<RiskSnapshot>(`/farms/${id}/risk/refresh`, { method: 'POST' }),
+    refreshRisk: (id: string) =>
+      apiRequest<RiskSnapshot>(`/farms/${id}/risk/refresh`, { method: 'POST', timeoutMs: 90_000 }),
     advice: (id: string) => apiRequest<AdviceRecord[]>(`/farms/${id}/advice`),
     generateAdvice: (id: string, language: SupportedLanguage) =>
-      apiRequest<AdviceRecord>(`/farms/${id}/advice`, { method: 'POST', body: { language } }),
+      apiRequest<AdviceRecord>(`/farms/${id}/advice`, {
+        method: 'POST',
+        body: { language },
+        // Weather fetch (45s upstream) + one deadline-bounded LLM call (50s).
+        timeoutMs: 120_000,
+      }),
     feedback: (adviceId: string, input: { followed: 'yes' | 'no' | 'partly'; note?: string }) =>
       apiRequest<AdviceFeedback>(`/advice/${adviceId}/feedback`, { method: 'POST', body: input }),
     backtest: (
       id: string,
       input: { periodStart: string; periodEnd: string },
-    ) => apiRequest<BacktestRun>(`/farms/${id}/backtest`, { method: 'POST', body: input }),
+    ) =>
+      apiRequest<BacktestRun>(`/farms/${id}/backtest`, {
+        method: 'POST',
+        body: input,
+        // Up to ~5 sequential NASA POWER chunks (45s upstream timeout each);
+        // the 30s default aborted healthy backtests (audit track E).
+        timeoutMs: 180_000,
+      }),
     getBacktest: (id: string, runId: string) =>
       apiRequest<BacktestRun>(`/farms/${id}/backtest/${runId}`),
     impact: (id: string) => apiRequest<ImpactLedger>(`/farms/${id}/impact`),
@@ -221,10 +251,56 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<LedgerEntry>(`/farms/${farmId}/ledger`, { method: 'POST', body: input }),
     deleteLedgerEntry: (farmId: string, entryId: string) =>
       apiRequest<undefined>(`/farms/${farmId}/ledger/${entryId}`, { method: 'DELETE' }),
+    creditReadiness: (farmId: string) =>
+      apiRequest<CreditReadiness>(`/farms/${farmId}/credit-readiness`),
+    sustainability: (farmId: string) =>
+      apiRequest<SustainabilityScore>(`/farms/${farmId}/sustainability`, { timeoutMs: 60_000 }),
+    updateSustainabilityPractices: (farmId: string, practices: SustainabilityPractice[]) =>
+      apiRequest<{ farmId: string; practices: SustainabilityPractice[] }>(
+        `/farms/${farmId}/sustainability/practices`,
+        { method: 'PUT', body: { practices } },
+      ),
   },
     support: {
     report: (input: SupportReportInput) =>
       apiRequest<SupportReport>('/support/reports', { method: 'POST', body: input }),
+  },
+  marketplace: {
+    listings: (params: { type?: MarketplaceType; district?: string; mine?: boolean; all?: boolean } = {}) => {
+      const qs = new URLSearchParams();
+      if (params.type) qs.set('type', params.type);
+      if (params.district) qs.set('district', params.district);
+      if (params.mine) qs.set('mine', '1');
+      if (params.all) qs.set('all', '1');
+      const suffix = qs.toString();
+      return apiRequest<MarketplaceListing[]>(`/marketplace/listings${suffix ? `?${suffix}` : ''}`);
+    },
+    createListing: (input: MarketplaceListingInput) =>
+      apiRequest<MarketplaceListing>('/marketplace/listings', { method: 'POST', body: input }),
+    updateListing: (id: string, input: Partial<Omit<MarketplaceListingInput, 'type'>>) =>
+      apiRequest<MarketplaceListing>(`/marketplace/listings/${id}`, {
+        method: 'PATCH',
+        body: input,
+      }),
+    deleteListing: (id: string) =>
+      apiRequest<undefined>(`/marketplace/listings/${id}`, { method: 'DELETE' }),
+    moderateListing: (id: string, status: Extract<MarketplaceStatus, 'approved' | 'hidden'>) =>
+      apiRequest<MarketplaceListing>(`/marketplace/listings/${id}/moderation`, {
+        method: 'PATCH',
+        body: { status },
+      }),
+    createRequest: (listingId: string, input: { message: string; contactPhone?: string }) =>
+      apiRequest<MarketplaceRequest>(`/marketplace/listings/${listingId}/requests`, {
+        method: 'POST',
+        body: input,
+      }),
+    requests: (box: 'inbox' | 'sent') =>
+      apiRequest<MarketplaceRequest[]>(`/marketplace/requests?box=${box}`),
+    updateRequest: (id: string, status: 'new' | 'done') =>
+      apiRequest<MarketplaceRequest>(`/marketplace/requests/${id}`, {
+        method: 'PATCH',
+        body: { status },
+      }),
   },
   community: {
     posts: (scope: CommunityFeedScope, q = '') => {
@@ -248,13 +324,32 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       }),
     togglePin: (postId: string) =>
       apiRequest<CommunityPost>(`/community/posts/${postId}/pin`, { method: 'PATCH' }),
+    deletePost: (postId: string) =>
+      apiRequest<{ id: string; deletedComments: number }>(`/community/posts/${postId}`, {
+        method: 'DELETE',
+      }),
+    groups: () => apiRequest<CoopGroup[]>('/community/groups'),
+    createGroup: (input: { name: string; district?: string }) =>
+      apiRequest<CoopGroup>('/community/groups', { method: 'POST', body: input }),
+    joinGroup: (groupId: string) =>
+      apiRequest<CoopGroup>(`/community/groups/${groupId}/join`, { method: 'POST' }),
+    leaveGroup: (groupId: string) =>
+      apiRequest<CoopGroup>(`/community/groups/${groupId}/leave`, { method: 'POST' }),
+    updateGroupPlan: (groupId: string, planNote: string) =>
+      apiRequest<CoopGroup>(`/community/groups/${groupId}/plan`, {
+        method: 'PATCH',
+        body: { planNote },
+      }),
   },
   advisor: {
     ask: (input: AdvisorAskInput) =>
       apiRequest<AdvisorAskResult>('/advisor/ask', {
         method: 'POST',
         body: input,
-        timeoutMs: 60_000,
+        // Server LLM calls are deadline-bounded (50s each) but the advisor
+        // may generate twice (grounding self-check retry); 60s aborted
+        // answers the server was about to return (audit track E).
+        timeoutMs: 180_000,
       }),
   },
   assistant: {
@@ -262,18 +357,20 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       apiRequest<DiagnoseResult>('/assistant/diagnose', {
         method: 'POST',
         body: input,
-        timeoutMs: 60_000,
+        timeoutMs: 180_000,
       }),
     ocrFertilizer: (input: OcrFertilizerInput) =>
       apiRequest<OcrFertilizerResult>('/assistant/ocr-fertilizer', {
         method: 'POST',
         body: input,
-        timeoutMs: 60_000,
+        timeoutMs: 180_000,
       }),
   },
   officer: {
     messageThreads: () => apiRequest<OfficerMessageThread[]>('/officer/message-threads'),
     segments: () => apiRequest<OfficerSegments>('/officer/segments'),
+    analytics: () => apiRequest<OfficerAnalytics>('/officer/analytics'),
+    weatherIndex: () => apiRequest<WeatherIndex>('/officer/weather-index'),
     farmers: (params: { page?: number; limit?: number; district?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.page) search.set('page', String(params.page));
@@ -338,6 +435,8 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         method: 'PATCH',
         body: { role },
       }),
+    resetUserPassword: (id: string) =>
+      apiRequest<ResetPasswordResult>(`/admin/users/${id}/reset-password`, { method: 'PATCH' }),
     userOverview: (id: string) => apiRequest<AdminUserOverview>(`/admin/users/${id}/overview`),
     farms: (params: { page?: number; limit?: number; search?: string; district?: string } = {}) => {
       const search = new URLSearchParams();
