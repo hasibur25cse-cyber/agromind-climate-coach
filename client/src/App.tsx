@@ -1,7 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { WifiOff } from 'lucide-react';
 import { PublicLayout } from '@/components/layout/PublicLayout';
 import { AppShell } from '@/components/layout/AppShell';
 import { RequireAuth, AuthLoading } from '@/guards/RequireAuth';
@@ -62,34 +60,6 @@ function ScrollToTop() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [pathname, hash]);
   return null;
-}
-
-function OfflineBanner() {
-  const { t } = useTranslation();
-  const [online, setOnline] = useState(() => navigator.onLine);
-
-  useEffect(() => {
-    const handleOnline = () => setOnline(true);
-    const handleOffline = () => setOnline(false);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
-
-  if (online) return null;
-
-  return (
-    <div
-      className="fixed inset-x-0 bottom-0 z-50 flex items-center justify-center gap-2 bg-warning px-4 py-2.5 text-center text-xs font-semibold text-warning-foreground shadow-lg lg:bottom-0"
-      role="status"
-    >
-      <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
-      {t('errors.offlineTitle')} — {t('errors.offlineBody')}
-    </div>
-  );
 }
 
 function AppRoutes() {
@@ -156,7 +126,6 @@ export default function App() {
     <>
       <ScrollToTop />
       <AppRoutes />
-      <OfflineBanner />
     </>
   );
 }
