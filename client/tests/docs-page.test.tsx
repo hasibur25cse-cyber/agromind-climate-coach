@@ -7,9 +7,11 @@ import { changeAppLanguage } from '@/i18n';
 import type { AiStatus } from '@/api/types';
 
 const mockUseAiStatus = vi.fn();
+const mockUseCapabilities = vi.fn();
 
 vi.mock('@/api/hooks', () => ({
   useAiStatus: (...args: unknown[]) => mockUseAiStatus(...args),
+  useCapabilities: (...args: unknown[]) => mockUseCapabilities(...args),
 }));
 
 const liveStatus: AiStatus = {
@@ -85,6 +87,19 @@ function renderDocs() {
 
 describe('DocsPage (/docs)', () => {
   beforeEach(async () => {
+    mockUseCapabilities.mockReturnValue(
+      queryState({
+        data: {
+          generatedAt: '2026-12-14T00:00:00.000Z',
+          count: 2,
+          capabilities: [
+            { id: 'a', name: 'A', category: 'API', visibleAt: '/docs', honestNote: '' },
+            { id: 'b', name: 'B', category: 'RAG', visibleAt: '/docs', honestNote: '' },
+          ],
+          notClaimed: ['Graph RAG'],
+        },
+      }),
+    );
     await act(async () => {
       await changeAppLanguage('bn');
     });
