@@ -178,6 +178,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // Photo diagnosis likewise carries a base64 image (validated server-side,
   // ~2 MB decoded cap), so it gets the same larger JSON body limit.
   app.use('/api/assistant', express.json({ limit: '4mb' }));
+  // Marketplace listings likewise carry an optional base64 photo (same
+  // ~2 MB decoded cap in marketplace.routes.ts); without this the global
+  // 1 MB parser 413-rejected any photo over ~750 KB despite the 2 MB cap.
+  app.use('/api/marketplace', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
