@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   MessageSquareText,
   MessagesSquare,
+  MoreHorizontal,
   LogOut,
   MapPinned,
   PlusCircle,
@@ -263,12 +264,42 @@ function MobileTabBar() {
   const items = wanted
     .map((to) => visible.find((item) => item.to === to))
     .filter((item): item is NavItem => Boolean(item));
+  // Everything else (market, marketplace, community, help, admin pages…)
+  // must still be reachable on mobile — previously there was no path at
+  // all from the tab bar. A "More" tab opens the remaining destinations.
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreItems = visible.filter((item) => !wanted.includes(item.to));
+  const moreActive = moreItems.some((item) => isItemActive(item, location.pathname));
 
   return (
     <nav
       className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       aria-label={t('nav.mobileNav')}
     >
+      {moreOpen && moreItems.length > 0 ? (
+        <ul className="mx-auto grid max-h-[55dvh] max-w-lg grid-cols-2 gap-1 overflow-y-auto border-b border-border p-2">
+          {moreItems.map((item) => {
+            const Icon = item.icon;
+            const active = isItemActive(item, location.pathname);
+            return (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
+                  onClick={() => setMoreOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-11 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium',
+                    active ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted/80',
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t(item.labelKey)}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       <ul className="mx-auto flex max-w-lg items-stretch justify-around">
         {items.map((item) => {
           const active = isItemActive(item, location.pathname);
@@ -296,6 +327,29 @@ function MobileTabBar() {
             </li>
           );
         })}
+        {moreItems.length > 0 ? (
+          <li className="flex-1">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-expanded={moreOpen}
+              className={cn(
+                'flex min-h-[4.25rem] w-full flex-col items-center justify-center gap-1 px-2 pb-1 pt-2.5 text-[0.68rem] font-semibold transition',
+                moreActive || moreOpen ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              <span
+                className={cn(
+                  'grid h-8 w-12 place-items-center rounded-full transition-all',
+                  (moreActive || moreOpen) && 'bg-primary-soft shadow-xs ring-1 ring-primary/10',
+                )}
+              >
+                <MoreHorizontal className="h-[1.2rem] w-[1.2rem]" aria-hidden="true" />
+              </span>
+              <span className="max-w-full truncate">{t('nav.more')}</span>
+            </button>
+          </li>
+        ) : null}
       </ul>
     </nav>
   );
@@ -360,7 +414,7 @@ export function AppShell() {
             </div>
           </div>
         </header>
-        <main id="main-content" className="px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
+        <main id="main-content" tabIndex={-1} className="px-4 pb-28 pt-6 sm:px-6 lg:px-8 lg:pb-10 lg:pt-8">
           <div key={location.pathname} className="mx-auto w-full max-w-[84rem]">
             <OfflineBanner />
             <Outlet />
