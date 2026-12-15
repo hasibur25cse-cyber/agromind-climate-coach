@@ -48,27 +48,44 @@ export function signWebhookPayload(secret: string, timestamp: string, body: stri
 
 /**
  * SSRF guard for registered URLs: HTTPS only, except plain HTTP to a
- * loopback host (for local test receivers). Literal private/link-local
- * IPs are rejected. Note this cannot fully prevent DNS-rebinding to a
- * private address; receivers are registered by officers/admins only and
- * payloads contain no secrets, which bounds the risk — see docs.
+ * loopback host for local test receivers OUTSIDE production (in
+ * production an officer-registered http://localhost:<port> receiver
+ * would be a direct SSRF probe of services on the API host, and the
+ * test-delivery endpoint runs even when dispatch is env-gated off).
+ * Literal private/link-local/reserved IPs, single-label intranet
+ * names and trailing-dot loopback spellings are rejected. Delivery
+ * additionally refuses redirects (see deliverToWebhook), so a public
+ * receiver cannot bounce the POST to an internal address. DNS
+ * rebinding to a private address remains theoretically possible;
+ * receivers are registered by officers/admins only and payloads
+ * contain no secrets, which bounds the risk — see docs.
  */
-export function isSafeWebhookUrl(raw: string): boolean {
+export function isSafeWebhookUrl(
+  raw: string,
+  source: Record<string, string | undefined> = process.env,
+): boolean {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     return false;
   }
-  const host = url.hostname.toLowerCase();
+  // Strip a trailing dot: "localhost." resolves exactly like "localhost"
+  // but sailed past the old exact-match loopback check.
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
   const isLoopback =
     host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '[::1]';
   if (url.username || url.password) return false;
-  if (url.protocol === 'http:') return isLoopback;
+  if (url.protocol === 'http:') {
+    return isLoopback && source.NODE_ENV !== 'production';
+  }
   if (url.protocol !== 'https:') return false;
   // HTTPS to loopback is still loopback — the old code allowed it.
   if (isLoopback) return false;
-  // IPv6 literal: reject loopback / link-local / unique-local.
+  // Single-label names (https://metadata/, https://intranet/) only ever
+  // resolve inside a private network.
+  if (!host.includes('.') && !host.includes(':')) return false;
+  // IPv6 literal: reject loopback / link-local / unique-local / mapped.
   const ipv6 = host.replace(/^\[|\]$/g, '');
   if (ipv6.includes(':')) {
     const lower = ipv6.toLowerCase();
@@ -76,6 +93,7 @@ export function isSafeWebhookUrl(raw: string): boolean {
     if (/^fe[89ab]/.test(lower)) return false; // fe80::/10 link-local
     if (/^f[cd]/.test(lower)) return false; // fc00::/7 unique-local
     if (lower.startsWith('::ffff:')) return false; // v4-mapped
+    if (lower.startsWith('2001:db8')) return false; // documentation range
   }
   // Single-integer / hex IP forms (e.g. 2130706433 = 127.0.0.1).
   if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return false;
@@ -86,7 +104,13 @@ export function isSafeWebhookUrl(raw: string): boolean {
     if (a === 10 || a === 127 || a === 0) return false;
     if (a === 172 && b >= 16 && b <= 31) return false;
     if (a === 192 && b === 168) return false;
-    if (a === 169 && b === 254) return false;
+    if (a === 169 && b === 254) return false; // link-local / cloud metadata
+    if (a === 100 && b >= 64 && b <= 127) return false; // CGNAT 100.64/10
+    if (a === 192 && b === 0) return false; // 192.0.0/24 + TEST-NET-1
+    if (a === 198 && (b === 18 || b === 19)) return false; // benchmarking
+    if (a === 198 && b === 51) return false; // TEST-NET-2
+    if (a === 203 && b === 0) return false; // TEST-NET-3
+    if (a >= 224) return false; // multicast + reserved + broadcast
   }
   if (host.endsWith('.local') || host.endsWith('.internal')) return false;
   return true;
@@ -140,7 +164,14 @@ export async function deliverToWebhook(
   let error: string | null = null;
   let status: 'success' | 'failed' = 'failed';
 
-  while (attempts < MAX_ATTEMPTS) {
+  // Re-validate at delivery time: a URL stored before a guard fix (or
+  // written straight to the DB) must not become an SSRF primitive.
+  const blocked = !isSafeWebhookUrl(webhook.url);
+  if (blocked) {
+    error = 'Webhook URL is not a safe public HTTPS address; delivery refused';
+  }
+
+  while (!blocked && attempts < MAX_ATTEMPTS) {
     attempts += 1;
     const timestamp = String(Math.floor(now().getTime() / 1000));
     try {
@@ -155,6 +186,11 @@ export async function deliverToWebhook(
           'X-AgroMind-Signature': signWebhookPayload(webhook.secret, timestamp, body),
         },
         body,
+        // Never follow redirects: a public receiver answering 302 to
+        // http://169.254.169.254/ or an internal host would otherwise
+        // turn this signed POST into an SSRF request. A 3xx is logged
+        // as a failed delivery below.
+        redirect: 'manual',
         signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
       });
       statusCode = response.status;
