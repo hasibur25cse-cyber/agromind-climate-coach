@@ -43,6 +43,18 @@ export interface LlmGenerationResult {
   meta?: LlmCallMeta;
 }
 
+
+export interface AiFailureDiagnostic { at:string; label:string; model:string; status:number|null; apiStatus:string|null; message:string|null; failureReason:string }
+const aiFailures: AiFailureDiagnostic[] = [];
+export function recordAiFailure(d: Omit<AiFailureDiagnostic,'at'>): void {
+  const message = d.message ? d.message.replace(/AIza[0-9A-Za-z_-]+/g,'[redacted]').slice(0,200) : null;
+  aiFailures.unshift({ ...d, message, at: new Date().toISOString() });
+  if (aiFailures.length > 20) aiFailures.length = 20;
+}
+export function getAiDiagnostics(): { failures: AiFailureDiagnostic[]; models: string[]; alternateKeyConfigured: boolean } {
+  return { failures: [...aiFailures], models: geminiModelChain(), alternateKeyConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== env.LLM_API_KEY) };
+}
+
 interface LlmContext {
   riskType: string;
   level: string;
@@ -785,7 +797,8 @@ async function callGeminiVision(options: {
   let lastFailureReason = 'request_error';
   let salvageText: string | null = null;
   const deadlineAt = options.deadlineAt ?? Date.now() + LLM_CALL_DEADLINE_MS;
-  for (const [attempt, model] of geminiModelChain().entries()) {
+  const apiKeys = [env.LLM_API_KEY, ...(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== env.LLM_API_KEY ? [env.GEMINI_API_KEY] : [])];
+  for (const apiKey of apiKeys) for (const [attempt, model] of geminiModelChain().entries()) {
     const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
       contents: [
@@ -820,7 +833,7 @@ async function callGeminiVision(options: {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-goog-api-key': env.LLM_API_KEY,
+          'x-goog-api-key': apiKey,
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(attemptTimeoutMs),
@@ -833,6 +846,7 @@ async function callGeminiVision(options: {
           `${options.logLabel} LLM request failed on this model; trying fallback if any`,
         );
         lastFailureReason = `http_${response.status}`;
+        recordAiFailure({ label: options.logLabel, model, status: response.status, apiStatus: errBody?.error?.status ?? null, message: errBody?.error?.message ?? null, failureReason: lastFailureReason });
         if (response.status === 401) break;
         continue;
       }
@@ -850,6 +864,7 @@ async function callGeminiVision(options: {
         lastFailureReason = payload.promptFeedback?.blockReason
           ? `blocked_${payload.promptFeedback.blockReason}`
           : finishReason === 'MAX_TOKENS' ? 'truncated_response' : 'empty_response';
+        recordAiFailure({ label: options.logLabel, model, status: 200, apiStatus: finishReason ?? null, message: payload.promptFeedback?.blockReason ?? null, failureReason: lastFailureReason });
         continue;
       }
       return { text, failureReason: null };
