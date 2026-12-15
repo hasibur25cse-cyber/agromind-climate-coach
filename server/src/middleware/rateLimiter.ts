@@ -187,6 +187,22 @@ export const apiRateLimiter = makeLimiter({
   handler: tooManyHandler('Rate limit exceeded. Please slow down your requests.', 15 * 60 * 1000),
 });
 
+/** Community/support writes: generous per-user cap against spam floods,
+ * far above normal posting (30 writes / 15 min per IP+token). */
+export const communityWriteRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many community posts. Please try again after 15 minutes.', 15 * 60 * 1000),
+});
+
+export const supportWriteRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many support reports. Please try again after 15 minutes.', 15 * 60 * 1000),
+});
+
 export const marketplaceWriteRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
   max: 30,
