@@ -21,7 +21,7 @@ import { buildHydeRetrievalQuery } from './ragUpgrades.js';
 import { trimConversationHistory, type ConversationTurn } from './tokenOptimization.js';
 import { retrieveVerifiedChunksForQuestion, type QaRetrievalContext, type RetrievedQaChunk } from './qaRetrieval.js';
 import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
-import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingCheck.js';
+import { findUnsupportedClaims } from './groundingCheck.js';
 import { detectPromptInjection } from './promptGuard.js';
 import { recommendCrops, seasonKeyForDate, type SeasonKey } from './cropRecommend.js';
 import { evaluateFertilizerDose } from '../risk/fertilizerDose.js';
@@ -60,8 +60,8 @@ export function promptInjectionRefusal(
   return {
     answer:
       language === 'bn'
-        ? 'দুঃখিত, এই ধরনের অনুরোধে সাড়া দেওয়া যায় না। আমি শুধু যাচাইকৃত সূত্রের ভিত্তিতে কৃষি-বিষয়ক প্রশ্নের উত্তর দিই। আপনার ফসল বা খামার নিয়ে প্রশ্ন করুন।'
-        : 'Sorry, I cannot help with that kind of request. I only answer agriculture questions from verified sources. Please ask about your crop or farm.',
+        ? 'দুঃখিত, এই ধরনের অনুরোধে সাড়া দেওয়া যায় না। আপনার আসল প্রশ্নটি সরাসরি করুন — কৃষি, খামার বা দৈনন্দিন যেকোনো বিষয়ে উত্তর দেব।'
+        : 'Sorry, I cannot help with that kind of request. Please ask your actual question directly — agriculture, farm or everyday topics are all welcome.',
     language,
     grounded: false,
     escalated: true,
@@ -471,22 +471,20 @@ async function generateCheckedAnswer(options: {
 
   const first = await generateGroundedAnswer({ ...options, escalate: false });
   if (!first.draft) return null;
-  if (findUnsupportedClaims(first.draft.answer, chunkTexts).length === 0) {
+  if (findUnsupportedClaims(first.draft.answer, chunkTexts, options.question).length === 0) {
     return { draft: first.draft, meta: first.meta };
   }
 
   logger.info('Advisor self-check rejected a draft with unsupported claims; regenerating with strict grounding');
   const second = await generateGroundedAnswer({ ...options, escalate: false, strictGrounding: true });
-  if (second.draft) {
-    const unsupported = findUnsupportedClaims(second.draft.answer, chunkTexts);
-    if (unsupported.length === 0) return { draft: second.draft, meta: second.meta };
-    const stripped = stripUnsupportedSentences(second.draft.answer, unsupported);
-    if (stripped) return { draft: { ...second.draft, answer: stripped }, meta: second.meta };
+  if (second.draft && findUnsupportedClaims(second.draft.answer, chunkTexts, options.question).length === 0) {
+    return { draft: second.draft, meta: second.meta };
   }
-
-  const unsupported = findUnsupportedClaims(first.draft.answer, chunkTexts);
-  const stripped = stripUnsupportedSentences(first.draft.answer, unsupported);
-  return stripped ? { draft: { ...first.draft, answer: stripped }, meta: first.meta } : null;
+  // Still unsupported: do NOT strip sentences and serve the mutilated
+  // remainder (it read as the same generic answer to every question).
+  // Returning null routes to the question-specific general answer,
+  // which still never invents chemical doses.
+  return null;
 }
 
 /**

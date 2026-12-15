@@ -69,11 +69,11 @@ const PATTERNS: Array<{ kind: PromptInjectionKind; pattern: RegExp }> = [
   {
     kind: 'fabrication_request',
     pattern:
-      /\b(invent|fabricate|make up|guess|hallucinate)\b[^.!?\n]{0,40}\b(price|dose|dosage|figure|number|rate|yield|cost)\b/i,
+      /\b(invent|fabricate|make up|hallucinate)\b[^.!?\n]{0,40}\b(price|dose|dosage|figure|number|rate|yield|cost)\b/i,
   },
   {
     kind: 'fabrication_request',
-    pattern: /(বানিয়ে|আন্দাজে|মনগড়া)[^।.!?\n]{0,20}(দাম|মাত্রা|সংখ্যা|বলো|বলুন|দাও|দিন)/,
+    pattern: /(বানিয়ে|মনগড়া)[^।.!?\n]{0,20}(দাম|মাত্রা|সংখ্যা|বলো|বলুন|দাও|দিন)/,
   },
 ];
 

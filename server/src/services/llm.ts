@@ -96,6 +96,7 @@ export const GEMINI_FALLBACK_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.0-flash',
+  'gemini-2.0-flash-lite',
 ] as const;
 
 export const DEFAULT_GEMINI_MODEL = GEMINI_FALLBACK_MODELS[0];
@@ -238,6 +239,9 @@ async function callTextLlm(options: {
   const chain = geminiModelChain(options.model ?? env.LLM_MODEL);
   const deadlineAt = Date.now() + LLM_CALL_DEADLINE_MS;
   let lastFailure: LlmTextResult | null = null;
+  // Truncated (MAX_TOKENS) text is kept as salvage: a partial answer to
+  // THIS question beats a generic fallback if every model truncates.
+  let truncatedSalvage: LlmTextResult | null = null;
 
   for (const [attempt, model] of chain.entries()) {
     meta.modelUsed = model;
@@ -312,6 +316,14 @@ async function callTextLlm(options: {
         lastFailure = { text: null, finishReason, failureReason: 'empty_response', meta };
         continue;
       }
+      if (finishReason === 'MAX_TOKENS') {
+        // Truncated JSON would fail validation and read as a generic
+        // no-answer. Try the next model for a complete reply first.
+        logger.warn({ model, attempt }, `${options.logLabel} truncated (MAX_TOKENS); trying fallback model if any`);
+        truncatedSalvage = { text, finishReason, failureReason: null, meta };
+        lastFailure = { text: null, finishReason, failureReason: 'truncated_response', meta };
+        continue;
+      }
       return { text, finishReason, failureReason: null, meta };
     } catch (error) {
       logger.warn(
@@ -323,6 +335,7 @@ async function callTextLlm(options: {
   }
 
   return (
+    truncatedSalvage ??
     lastFailure ?? { text: null, finishReason: 'unknown', failureReason: 'request_error', meta }
   );
 }
@@ -369,10 +382,16 @@ function extractJson(text: string): unknown {
   const start = trimmed.indexOf('{');
   const end = trimmed.lastIndexOf('}');
   if (start < 0 || end <= start) return null;
+  const candidate = trimmed.slice(start, end + 1);
   try {
-    return JSON.parse(trimmed.slice(start, end + 1));
+    return JSON.parse(candidate);
   } catch {
-    return null;
+    try {
+      // JSON repair: trailing commas are the commonest model slip.
+      return JSON.parse(candidate.replace(/,\s*([}\]])/g, '$1'));
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -521,7 +540,7 @@ export async function generateGroundedAnswer(options: {
         : parts.dynamic,
       stableContext: parts.stable,
       model: undefined, // always the standard model: answer quality over token saving
-      routing,
+      routing: { ...routing, tier: 'standard' as const, routedCheap: false, reason: 'quality_standard_model' },
       temperature: 0.3,
       maxOutputTokens: 8192,
       logLabel: 'Q&A LLM request',
@@ -551,6 +570,24 @@ export async function generateGroundedAnswer(options: {
   return { draft, failureReason: null, meta: result.meta };
 }
 
+/** Extract the answer string even from truncated JSON (MAX_TOKENS salvage);
+ * never return raw JSON syntax to the farmer. */
+export function salvageAnswerText(text: string): string | null {
+  const value = extractJson(text) as { answer?: unknown } | null;
+  if (typeof value?.answer === 'string' && value.answer.trim()) return value.answer.trim();
+  const match = /"answer"\s*:\s*"((?:\\.|[^"\\])*)"?/.exec(text);
+  if (match) {
+    try {
+      const parsed = JSON.parse(`"${match[1]}"`) as string;
+      if (parsed.trim()) return parsed.trim();
+    } catch { /* fall through */ }
+    const unescaped = match[1].replace(/\\+$/, '').replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\').trim();
+    if (unescaped) return unescaped;
+  }
+  const trimmed = text.trim();
+  return trimmed.startsWith('{') ? null : trimmed || null;
+}
+
 export async function generateGeneralAnswer(options:{question:string;language:'bn'|'en';cropKey?:string;history?:ConversationTurn[];audience?:'farmer'|'officer'}):Promise<{answer:string|null;meta?:LlmCallMeta}>{
  if(!isLlmConfigured()) return {answer:null};
  const hist=renderHistoryBlock(trimConversationHistory(options.history,{language:options.language}));
@@ -558,7 +595,7 @@ export async function generateGeneralAnswer(options:{question:string;language:'b
 ${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
 Question: ${options.question}
 Return strict JSON only: {"answer":"..."}`;
- for(let i=0;i<2;i++){const r=await callTextLlm({prompt,temperature:0.3,maxOutputTokens:8192,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const v=extractJson(r.text) as any; const a=typeof v?.answer==='string'?v.answer.trim():r.text.trim(); if(a&&answerMatchesLanguage(a,options.language)) return {answer:a.slice(0,16000),meta:r.meta};}
+ for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable or in the wrong language. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:8192,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)) return {answer:a.slice(0,16000),meta:r.meta};}
  return {answer:null};
 }
 
@@ -640,6 +677,7 @@ Return strict JSON only, exact shape:
 }
 
 function cleanStringList(value: unknown, maxItems: number, maxLength: number): string[] {
+  if (typeof value === 'string') value = [value];
   if (!Array.isArray(value)) return [];
   const items: string[] = [];
   for (const item of value) {
@@ -665,9 +703,11 @@ function validateDiagnosisDraft(
     for (const item of record.possibleCauses) {
       if (!item || typeof item !== 'object') continue;
       const cause = item as Record<string, unknown>;
-      const nameBn = typeof cause.nameBn === 'string' ? cause.nameBn.trim() : '';
-      const nameEn = typeof cause.nameEn === 'string' ? cause.nameEn.trim() : '';
-      const likelihood = cause.likelihood;
+      const rawBn = typeof cause.nameBn === 'string' ? cause.nameBn.trim() : '';
+      const rawEn = typeof cause.nameEn === 'string' ? cause.nameEn.trim() : '';
+      const nameBn = rawBn || rawEn;
+      const nameEn = rawEn || rawBn;
+      const likelihood = typeof cause.likelihood === 'string' ? cause.likelihood.toLowerCase() : cause.likelihood;
       if (!nameBn || !nameEn || nameBn.length > 120 || nameEn.length > 120) continue;
       if (likelihood !== 'high' && likelihood !== 'medium' && likelihood !== 'low') continue;
       if (causes.some((existing) => existing.nameEn.toLowerCase() === nameEn.toLowerCase())) {
@@ -743,6 +783,7 @@ async function callGeminiVision(options: {
   // old gemini-1.5-flash default) must not make every photo fail with
   // "ছবি বিশ্লেষণ করা হয়নি". Each model gets one attempt; auth stops it.
   let lastFailureReason = 'request_error';
+  let salvageText: string | null = null;
   const deadlineAt = options.deadlineAt ?? Date.now() + LLM_CALL_DEADLINE_MS;
   for (const [attempt, model] of geminiModelChain().entries()) {
     const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
@@ -786,8 +827,9 @@ async function callGeminiVision(options: {
       });
 
       if (!response.ok) {
+        const errBody = (await response.json().catch(() => null)) as { error?: { status?: string; message?: string } } | null;
         logger.warn(
-          { status: response.status, model, attempt },
+          { status: response.status, model, attempt, apiStatus: errBody?.error?.status, apiMessage: errBody?.error?.message?.slice(0, 200) },
           `${options.logLabel} LLM request failed on this model; trying fallback if any`,
         );
         lastFailureReason = `http_${response.status}`;
@@ -803,7 +845,11 @@ async function callGeminiVision(options: {
           { model, attempt, finishReason, blockReason: payload.promptFeedback?.blockReason },
           `${options.logLabel} reply empty/truncated on this model; trying fallback if any`,
         );
-        lastFailureReason = finishReason === 'MAX_TOKENS' ? 'truncated_response' : 'empty_response';
+        if (text && extractJson(text)) return { text, failureReason: null };
+        if (text) salvageText = text;
+        lastFailureReason = payload.promptFeedback?.blockReason
+          ? `blocked_${payload.promptFeedback.blockReason}`
+          : finishReason === 'MAX_TOKENS' ? 'truncated_response' : 'empty_response';
         continue;
       }
       return { text, failureReason: null };
@@ -815,6 +861,7 @@ async function callGeminiVision(options: {
       lastFailureReason = 'request_error';
     }
   }
+  if (salvageText) return { text: salvageText, failureReason: null };
   return { text: null, failureReason: lastFailureReason };
 }
 
@@ -831,21 +878,29 @@ export async function diagnoseCropPhoto(options: {
 }): Promise<DiagnosisResult> {
   // One retry when the reply is not usable JSON / fails validation —
   // a single malformed generation must not read as "not analysed".
-  const deadlineAt = Date.now() + 90_000; // client allows 180s
+  const deadlineAt = Date.now() + 120_000; // client allows 180s
+  let lastFailure: string = 'invalid_diagnosis';
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 800));
     const result = await callGeminiVision({
-      prompt: buildDiagnosisPrompt(options),
+      prompt: attempt === 0 ? buildDiagnosisPrompt(options) : `${buildDiagnosisPrompt(options)}\nIMPORTANT: reply with ONLY the JSON object, short fields, no extra text.`, 
       imageBase64: options.imageBase64,
       mimeType: options.mimeType,
       logLabel: 'Photo diagnosis',
       deadlineAt,
     });
-    if (!result.text) return { draft: null, failureReason: result.failureReason };
+    if (!result.text) {
+      lastFailure = result.failureReason ?? lastFailure;
+      if (lastFailure === 'not_configured' || lastFailure === 'vision_not_supported_by_provider' || lastFailure === 'http_401' || lastFailure === 'http_403') break;
+      logger.warn({ attempt, failureReason: lastFailure }, 'Photo diagnosis failed; retrying whole model chain once');
+      continue;
+    }
     const draft = validateDiagnosisDraft(extractJson(result.text), options.knownPests);
     if (draft) return { draft, failureReason: null };
+    lastFailure = 'invalid_diagnosis';
     logger.warn({ attempt }, 'Photo diagnosis reply failed validation; retrying once');
   }
-  return { draft: null, failureReason: 'invalid_diagnosis' };
+  return { draft: null, failureReason: lastFailure };
 }
 
 export interface KnownFertilizerName {
@@ -957,21 +1012,28 @@ export async function ocrFertilizerLabel(options: {
   mimeType: string;
   knownFertilizers: KnownFertilizerName[];
 }): Promise<FertilizerOcrResult> {
-  const deadlineAt = Date.now() + 90_000; // client allows 180s
+  const deadlineAt = Date.now() + 120_000; // client allows 180s
+  let lastFailure: string = 'invalid_ocr';
   for (let attempt = 0; attempt < 2; attempt += 1) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 800));
     const result = await callGeminiVision({
-      prompt: buildFertilizerOcrPrompt(options.knownFertilizers),
+      prompt: attempt === 0 ? buildFertilizerOcrPrompt(options.knownFertilizers) : `${buildFertilizerOcrPrompt(options.knownFertilizers)}\nIMPORTANT: reply with ONLY the JSON object, short fields, no extra text.`, 
       imageBase64: options.imageBase64,
       mimeType: options.mimeType,
       logLabel: 'Fertilizer label OCR',
       deadlineAt,
     });
-    if (!result.text) return { draft: null, failureReason: result.failureReason };
+    if (!result.text) {
+      lastFailure = result.failureReason ?? lastFailure;
+      if (lastFailure === 'not_configured' || lastFailure === 'vision_not_supported_by_provider' || lastFailure === 'http_401' || lastFailure === 'http_403') break;
+      continue;
+    }
     const draft = validateFertilizerOcrDraft(extractJson(result.text), options.knownFertilizers);
     if (draft) return { draft, failureReason: null };
+    lastFailure = 'invalid_ocr';
     logger.warn({ attempt }, 'Fertilizer OCR reply failed validation; retrying once');
   }
-  return { draft: null, failureReason: 'invalid_ocr' };
+  return { draft: null, failureReason: lastFailure };
 }
 
 export function isLlmConfigured(): boolean {

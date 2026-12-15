@@ -122,7 +122,7 @@ export function loadSchedulerConfig(env: NodeJS.ProcessEnv = process.env): Sched
   if (env.SCHEDULER_TIMEZONE?.trim()) config.timezone = env.SCHEDULER_TIMEZONE.trim();
   if (env.SCHEDULER_RISK_CRON?.trim()) config.riskCron = env.SCHEDULER_RISK_CRON.trim();
   if (env.SCHEDULER_MARKET_CRON?.trim()) config.marketCron = env.SCHEDULER_MARKET_CRON.trim();
-  const cooldown = Number(env.SCHEDULER_RISK_COOLDOWN_HOURS);
+  const cooldown = env.SCHEDULER_RISK_COOLDOWN_HOURS?.trim() ? Number(env.SCHEDULER_RISK_COOLDOWN_HOURS) : NaN;
   if (Number.isFinite(cooldown) && cooldown >= 0) config.riskCooldownHours = cooldown;
   return config;
 }
@@ -580,8 +580,20 @@ export function startScheduler(
     logger.info('Scheduler disabled (set SCHEDULER_ENABLED=true to enable automated flows)');
     return null;
   }
-  const riskSchedule = parseCron(config.riskCron);
-  const marketSchedule = parseCron(config.marketCron);
+  let riskSchedule: CronSchedule;
+  let marketSchedule: CronSchedule;
+  try {
+    riskSchedule = parseCron(config.riskCron);
+    marketSchedule = parseCron(config.marketCron);
+    // Validate the timezone now: an invalid IANA name otherwise throws
+    // inside every tick (unhandled rejection) instead of at startup.
+    new Intl.DateTimeFormat('en-US', { timeZone: config.timezone });
+  } catch (error) {
+    // A malformed optional scheduler value degrades the scheduler only —
+    // it must never take the whole API down at boot.
+    logger.warn({ err: error }, 'Scheduler config invalid; scheduler disabled');
+    return null;
+  }
   const riskDeps = deps.riskDeps ?? defaultRiskAlertDeps();
   const marketDeps = deps.marketDeps ?? { audit: auditToDb };
   const hasRiskRunOn = deps.hasRiskRunOn ?? (deps.riskDeps ? undefined : hasRiskRunOnFromDb);
@@ -679,7 +691,7 @@ export function startScheduler(
   const clearIntervalFn =
     deps.clearIntervalFn ?? ((handle) => clearInterval(handle as ReturnType<typeof setInterval>));
   const timer = setIntervalFn(() => {
-    void tick();
+    void tick().catch((error) => logger.warn({ err: error }, 'Scheduler tick failed'));
   }, 30_000);
   // Never keep the process alive just for the scheduler.
   (timer as { unref?: () => void })?.unref?.();

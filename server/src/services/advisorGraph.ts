@@ -13,7 +13,7 @@ import {
   type RetrievedQaChunk,
 } from './qaRetrieval.js';
 import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
-import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingCheck.js';
+import { findUnsupportedClaims } from './groundingCheck.js';
 import { seasonKeyForDate } from './cropRecommend.js';
 import { inferCropKeyFromText } from '../data/crops.js';
 import { logger } from '../config/logger.js';
@@ -288,7 +288,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     const { draft, firstDraft, generationAttempt } = state;
 
     if (generationAttempt === 0) {
-      const unsupported = draft ? findUnsupportedClaims(draft.answer, chunkTexts) : [];
+      const unsupported = draft ? findUnsupportedClaims(draft.answer, chunkTexts, state.options.question) : [];
       return {
         unsupportedClaims: unsupported,
         finalDraft: draft && unsupported.length === 0 ? draft : null,
@@ -297,27 +297,14 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     }
 
     if (draft) {
-      const unsupported = findUnsupportedClaims(draft.answer, chunkTexts);
+      const unsupported = findUnsupportedClaims(draft.answer, chunkTexts, state.options.question);
       if (unsupported.length === 0) {
         return { unsupportedClaims: [], finalDraft: draft, visited: ['grounding_check'] };
       }
-      const stripped = stripUnsupportedSentences(draft.answer, unsupported);
-      if (stripped) {
-        return {
-          unsupportedClaims: unsupported,
-          finalDraft: { ...draft, answer: stripped },
-          visited: ['grounding_check'],
-        };
-      }
-    }
-    if (firstDraft) {
-      const unsupported = findUnsupportedClaims(firstDraft.answer, chunkTexts);
-      const stripped = stripUnsupportedSentences(firstDraft.answer, unsupported);
-      return {
-        unsupportedClaims: unsupported,
-        finalDraft: stripped ? { ...firstDraft, answer: stripped } : null,
-        visited: ['grounding_check'],
-      };
+      // Still unsupported: never serve sentence-stripped mutilated text
+      // (the same generic remainder for every question). finalDraft stays
+      // null so the graph routes to the question-specific general answer.
+      return { unsupportedClaims: unsupported, finalDraft: null, visited: ['grounding_check'] };
     }
     return { finalDraft: null, visited: ['grounding_check'] };
   };

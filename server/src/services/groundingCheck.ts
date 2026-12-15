@@ -64,8 +64,11 @@ export function extractConcreteClaims(text: string): string[] {
  * Claims made in `answer` that appear in NONE of the source chunk texts.
  * An empty result means every concrete claim is traceable to a source.
  */
-export function findUnsupportedClaims(answer: string, chunkTexts: string[]): string[] {
-  const corpus = normalize(chunkTexts.join('\n')).replace(/,/g, '');
+export function findUnsupportedClaims(answer: string, chunkTexts: string[], question = ''): string[] {
+  // Numbers the farmer supplied in the question (their land size, money,
+  // counts) are supported by definition — stripping every sentence that
+  // repeats them mutilated calculation answers into generic text.
+  const corpus = normalize([...chunkTexts, question].join('\n')).replace(/,/g, '');
   return extractConcreteClaims(answer).filter((claim) => !corpus.includes(claim.replace(/,/g, '')));
 }
 
