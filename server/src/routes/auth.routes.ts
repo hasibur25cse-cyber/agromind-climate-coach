@@ -153,7 +153,7 @@ router.post(
         email,
         passwordHash,
         // The configured super-admin email always registers as admin.
-        role: isSuperAdminEmail(email) ? 'admin' : role,
+        role: isSuperAdminEmail(email) && !(await User.exists({ role: 'admin' }).catch(() => null)) ? 'admin' : role,
         language,
         phone,
         district: canonicalDistrict,
@@ -359,7 +359,9 @@ router.post(
 );
 
 // POST /api/auth/logout
-router.post('/logout', authenticate, (_req: Request, res: Response): void => {
+router.post('/logout', authenticate, async (req: Request, res: Response): Promise<void> => {
+  // Revoke issued tokens so a copied bearer token cannot be reused after logout.
+  await User.findByIdAndUpdate(req.user!.id, { $inc: { tokenVersion: 1 } }).catch(() => undefined);
   res.clearCookie('token', {
     httpOnly: true,
     secure: isProduction,

@@ -21,6 +21,7 @@ import { RotationEvaluation } from '../models/RotationEvaluation.js';
 import { SupportReport } from '../models/SupportReport.js';
 import { Webhook, WebhookDelivery } from '../models/Webhook.js';
 import { authenticate } from '../middleware/auth.js';
+import { AppError } from '../middleware/AppError.js';
 import { env } from '../config/env.js';
 
 const router = Router();
@@ -156,6 +157,10 @@ router.delete(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const userId = req.user!.id;
+      const password = (req.body as { password?: unknown } | undefined)?.password;
+      if (typeof password !== 'string' || !password) throw new AppError('Password confirmation is required to delete your account',400,'PASSWORD_REQUIRED');
+      const account = await User.findById(userId).select('+passwordHash');
+      if (!account || !(await account.comparePassword(password))) throw new AppError('Password is incorrect',400,'WRONG_PASSWORD');
 
       const [farms, communityPosts, marketplaceListings, webhooks] = await Promise.all([
         Farm.find({ owner: userId }),
