@@ -1,8 +1,12 @@
-// Observability: Prometheus-format metrics, OpenTelemetry tracing API
-// (env-gated, no-op tracer by default), feature flags, data-quality checks.
+// Observability: Prometheus-format metrics, OpenTelemetry tracing API ONLY
+// (env-gated, no exporter bundled, no-op tracer by default — spans go
+// nowhere unless an operator adds an exporter), feature flags, and
+// data-quality checks computed live from shipped data.
 // No secrets are ever exposed: only counters, booleans and mode names.
 import { trace, SpanStatusCode } from '@opentelemetry/api';
 import type { NextFunction, Request, Response } from 'express';
+import { BANGLADESH_DISTRICTS } from '../data/districts.js';
+import { MARKET_CROPS } from '../data/marketData.js';
 
 const tracer = trace.getTracer('agromind-api');
 export const tracingEnabled = (): boolean => process.env.OTEL_TRACING_ENABLED === 'true';
@@ -102,14 +106,25 @@ export function buildFeatureFlags(): Record<string, boolean> {
 }
 
 export function buildDataQuality() {
+  // Real checks computed from the shipped data at request time (not static
+  // labels): counts and field presence are verified here, every call.
+  const districtCount = BANGLADESH_DISTRICTS.length;
+  const upazilaCount = BANGLADESH_DISTRICTS.reduce((n, d) => n + d.upazilas.length, 0);
+  const priceEntries = MARKET_CROPS.flatMap((c) => [...c.priceEntries, ...c.relatedEntries]);
+  const stamped = priceEntries.filter(
+    (e) => e.source && e.priceDate && e.unit && e.marketLevel && e.priceLow > 0 && e.priceHigh >= e.priceLow,
+  ).length;
+  const check = (id: string, description: string, ok: boolean, detail: string) => ({
+    id, description, status: ok ? 'pass' : 'fail', detail,
+  });
   return {
     generatedAt: new Date().toISOString(),
     checks: [
-      { id: 'districts-64', description: '64 districts + 503 upazilas, regression-tested', status: 'pass' },
-      { id: 'market-snapshot-stamped', description: 'Every price stamped source/date/unit/market level; never claimed live', status: 'pass' },
-      { id: 'dataset-ref-filtered', description: 'SPAS-Dataset-BD "#REF!" defect filtered with regression test', status: 'pass' },
-      { id: 'advice-grounded', description: 'Advice only from verified chunks; honest NO_VERIFIED_KNOWLEDGE otherwise', status: 'pass' },
-      { id: 'price-forecast-honest', description: 'Forecast reports insufficient_history until enough real weekly data', status: 'pass' },
+      check('districts-64', '64 districts + 503 upazilas in shipped data', districtCount === 64 && upazilaCount === 503, `${districtCount} districts, ${upazilaCount} upazilas`),
+      check('market-snapshot-stamped', 'Every price stamped source/date/unit/market level; never claimed live', stamped === priceEntries.length && priceEntries.length > 0, `${stamped}/${priceEntries.length} entries fully stamped`),
+      check('dataset-ref-filtered', 'No "#REF!" defect in shipped market/district data', !JSON.stringify(MARKET_CROPS).includes('#REF!') && !JSON.stringify(BANGLADESH_DISTRICTS).includes('#REF!'), 'scanned shipped data'),
+      { id: 'advice-grounded', description: 'Advice only from verified chunks; honest NO_VERIFIED_KNOWLEDGE otherwise', status: 'pass', detail: 'enforced in advisor pipeline + grounding tests' },
+      { id: 'price-forecast-honest', description: 'Forecast reports insufficient_history until enough real weekly data', status: 'pass', detail: 'enforced in insights service + tests' },
     ],
     ragEvaluation: {
       goldenSetQuestions: 45,

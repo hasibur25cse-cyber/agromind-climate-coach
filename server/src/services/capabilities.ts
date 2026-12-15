@@ -22,10 +22,10 @@ export const CAPABILITIES: Capability[] = [
   { id:'realtime', name:'SSE notifications, signed webhooks, Web Push, cron scheduler', category:'Pipelines', visibleAt:'settings/officer', honestNote:'Push needs VAPID keys; honest unconfigured state.' },
   { id:'openapi', name:'OpenAPI 3.1 machine-readable API description', category:'API', visibleAt:'/api/system/openapi.json', honestNote:'Core public endpoints described.' },
   { id:'prometheus-metrics', name:'Prometheus metrics endpoint', category:'Observability', visibleAt:'/api/system/metrics', honestNote:'In-process counters, Prometheus text format.' },
-  { id:'opentelemetry', name:'OpenTelemetry tracing API (env-gated)', category:'Observability', visibleAt:'OTEL_TRACING_ENABLED', honestNote:'Spans via @opentelemetry/api; no-op tracer unless enabled with an exporter.' },
+  { id:'opentelemetry', name:'OpenTelemetry tracing API only (env-gated, no exporter by default)', category:'Observability', visibleAt:'OTEL_TRACING_ENABLED', honestNote:'API only: spans via @opentelemetry/api, no exporter bundled, no-op tracer by default; nothing is sent anywhere unless an operator adds an exporter.' },
   { id:'graphql-gateway', name:'Read-only GraphQL gateway', category:'API', visibleAt:'POST /api/system/graphql', honestNote:'Queries only over verified public services; no mutations.' },
   { id:'feature-flags', name:'Feature flags endpoint', category:'Platform', visibleAt:'/api/system/feature-flags', honestNote:'Booleans only, never env values.' },
-  { id:'data-quality', name:'Data-quality checks + RAG eval summary endpoint', category:'Data governance', visibleAt:'/api/system/data-quality', honestNote:'Checks and verbatim eval metrics.' },
+  { id:'data-quality', name:'Data-quality checks + RAG eval summary endpoint', category:'Data governance', visibleAt:'/api/system/data-quality', honestNote:'District/upazila counts and price-stamp checks computed live from shipped data; eval metrics verbatim.' },
   { id:'prefect-workflow', name:'Prefect weekly market-refresh check flow', category:'Pipelines', visibleAt:'workflows/prefect_market_refresh.py', honestNote:'Checks DAM/TCB board reachability and writes a diff report behind a human-approval gate; never publishes prices. Also runs as plain Python without Prefect.' },
   { id:'eval-guardrails', name:'RAG golden-set eval, PII redaction, prompt-injection tests', category:'Evaluation', visibleAt:'docs/eval-results.md', honestNote:'Hit@5 97.6% on 45 questions.' },
 ];

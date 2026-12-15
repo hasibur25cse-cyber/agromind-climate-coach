@@ -151,6 +151,30 @@ export interface RerankResult<T extends RerankableChunk> {
   mode: RerankMode;
 }
 
+/** Bounded LRU cache for chunk embeddings used by the reranker, so the
+ * same verified chunk text is not re-embedded on every question.
+ * Key = chunk id + text hash supplied by caller; evicts oldest. */
+export class ChunkEmbeddingCache {
+  private map = new Map<string, number[]>();
+  constructor(private maxEntries = 500) {}
+  get size(): number { return this.map.size; }
+  async getOrEmbed(key: string, embed: () => Promise<number[] | null>): Promise<number[] | null> {
+    const hit = this.map.get(key);
+    if (hit) { this.map.delete(key); this.map.set(key, hit); return hit; }
+    const value = await embed();
+    if (value && value.length > 0) {
+      this.map.set(key, value);
+      while (this.map.size > this.maxEntries) {
+        const oldest = this.map.keys().next().value as string;
+        this.map.delete(oldest);
+      }
+    }
+    return value;
+  }
+  clear(): void { this.map.clear(); }
+}
+export const rerankerChunkEmbeddingCache = new ChunkEmbeddingCache(500);
+
 export function isRerankEnabled(envLike: NodeJS.ProcessEnv = process.env): boolean {
   return (envLike.RAG_RERANK ?? env.RAG_RERANK) === '1';
 }

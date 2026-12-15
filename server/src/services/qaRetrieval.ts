@@ -9,7 +9,9 @@ import {
   rerankChunks,
   type RerankMode,
 } from './ragUpgrades.js';
+import { createHash } from 'node:crypto';
 import { logger } from '../config/logger.js';
+import { rerankerChunkEmbeddingCache } from './ragUpgrades.js';
 
 export interface RetrievedQaChunk {
   id: string;
@@ -210,7 +212,10 @@ async function maybeRerank(
       if (queryEmbedding) {
         const byChunkId = new Map<string, number[]>();
         for (const chunk of chunks) {
-          const chunkEmbedding = await embedText(chunk.text, 'RETRIEVAL_DOCUMENT');
+          const cacheKey = chunk.id + ':' + createHash('sha256').update(chunk.text).digest('hex').slice(0, 16);
+          const chunkEmbedding = await rerankerChunkEmbeddingCache.getOrEmbed(cacheKey, () =>
+            embedText(chunk.text, 'RETRIEVAL_DOCUMENT'),
+          );
           if (chunkEmbedding) byChunkId.set(chunk.id, chunkEmbedding);
         }
         if (byChunkId.size > 0) embeddings = { query: queryEmbedding, byChunkId };
