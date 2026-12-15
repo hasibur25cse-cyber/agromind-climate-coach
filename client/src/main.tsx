@@ -42,6 +42,18 @@ createRoot(document.getElementById('root')!).render(
 );
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  // A new service worker activates immediately (skipWaiting + claim), but
+  // the open page keeps running the old JS until reload — farmers then
+  // keep seeing the previous version's behaviour. Reload once when an
+  // update takes control (not on first install, when there was no
+  // previous controller).
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       /* PWA shell is optional; the app keeps working without it. */
