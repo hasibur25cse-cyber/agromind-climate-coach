@@ -55,4 +55,4 @@ invented number is worse than no number.
 10. **Count the data, not the label.** Before claiming a dataset is
     complete, count entries and check for duplicates, misgrouping, and
     language purity in the actual data (precedent: districts rebuild to
-    64 districts + 495 upazilas with a regression test).
+    64 districts + 503 upazilas with a regression test).
