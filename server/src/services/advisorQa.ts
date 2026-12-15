@@ -10,6 +10,7 @@ import type {
 } from '@agromind/shared';
 import mongoose from 'mongoose';
 import {
+  generateGeneralAnswer,
   generateGroundedAnswer,
   generateHypotheticalDocument,
   isLlmConfigured,
@@ -504,6 +505,11 @@ export async function resolveRetrievalQuery(
   return { retrievalQuery: result.retrievalQuery, hydeUsed: result.hydeUsed };
 }
 
+export async function generalAnswerResult(options:{question:string;language:SupportedLanguage;cropKey?:string;intent:AdvisorIntent;chunks:RetrievedQaChunk[];history?:ConversationTurn[];audience?:'farmer'|'officer';chemical?:boolean}):Promise<IAdvisorAskResult|null>{
+ const g=await generateGeneralAnswer(options); if(!g.answer) return null;
+ return {answer:g.answer,language:options.language,grounded:options.chunks.length>0,escalated:Boolean(options.chemical),escalationReason:options.chemical?'CHEMICAL_DOSE_ESCALATED':undefined,intent:options.intent,sources:options.chunks.map(toSource),dataGaps:options.chemical?['CHEMICAL_DOSE_NOT_PROVIDED']:['GENERAL_AGRICULTURE_KNOWLEDGE'],disclaimer:ADVISOR_QA_DISCLAIMER,meta:g.meta};
+}
+
 /* ------------------------------------------------------------------ */
 /* Main entry                                                          */
 /* ------------------------------------------------------------------ */
@@ -564,6 +570,8 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
 
   const escalated = isChemicalDoseQuestion(options.question);
   if (escalated) {
+    const general = await generalAnswerResult({question:options.question,language,cropKey,intent,chunks,history:options.history,audience:options.audience,chemical:true});
+    if (general) return general;
     return {
       answer:
         language === 'bn'
@@ -657,6 +665,8 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
     }
   }
 
+  const general = await generalAnswerResult({question:options.question,language,cropKey,intent,chunks,history:options.history,audience:options.audience});
+  if (general) return general;
   return {
     answer: fallbackAnswer(language, chunks),
     language,

@@ -25,6 +25,7 @@ import {
   cropAdviceAnswer,
   fallbackAnswer,
   fertilizerAnswer,
+  generalAnswerResult,
   isChemicalDoseQuestion,
   promptInjectionRefusal,
   resolveFarmContext,
@@ -165,7 +166,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     return { chunks, visited: ['retrieval'] };
   };
 
-  const safetyGateNode = (state: State): Partial<State> => {
+  const safetyGateNode = async (state: State): Promise<Partial<State>> => {
     // Prompt-injection guard first (identical to legacy): instruction-
     // override attempts are refused before any routed/generated answer.
     const injectionRefusal = promptInjectionRefusal(state.options.question, state.language, state.intent);
@@ -176,6 +177,8 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
       return { visited: ['safety_gate'] };
     }
     const { language, intent, chunks } = state;
+    const general = await generalAnswerResult({question:state.options.question,language,cropKey:state.cropKey,intent,chunks,history:state.options.history,audience:state.options.audience,chemical:true});
+    if (general) return { visited: ['safety_gate'], result: general };
     return {
       visited: ['safety_gate'],
       result: {
@@ -351,7 +354,10 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     };
   };
 
-  const fallbackNode = (state: State): Partial<State> => ({
+  const fallbackNode = async (state: State): Promise<Partial<State>> => {
+    const general = await generalAnswerResult({question:state.options.question,language:state.language,cropKey:state.cropKey,intent:state.intent,chunks:state.chunks,history:state.options.history,audience:state.options.audience});
+    if (general) return { visited: ['fallback'], result: general };
+    return {
     visited: ['fallback'],
     result: {
       answer: fallbackAnswer(state.language, state.chunks),
@@ -363,7 +369,8 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
       dataGaps: state.chunks.length === 0 ? ['NO_VERIFIED_SOURCES'] : ['LLM_ANSWER_NOT_GENERATED'],
       disclaimer: ADVISOR_QA_DISCLAIMER,
     },
-  });
+    };
+  };
 
   return new StateGraph(AdvisorState)
     .addNode('classify_intent', intentNode)

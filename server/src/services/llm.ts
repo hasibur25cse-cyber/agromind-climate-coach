@@ -268,7 +268,7 @@ async function callTextLlm(options: {
         maxOutputTokens: options.maxOutputTokens,
         ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
         // thinkingConfig is a Gemini 2.5+ field; older models reject it.
-        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 1024 } } : {}),
       },
     };
     if (cachedContent) body.cachedContent = cachedContent;
@@ -442,8 +442,7 @@ function buildAnswerPromptParts(options: {
       : 'You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.';
   const stable = `${audienceLine}
 Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}. The whole answer must be in that language${options.language === 'bn' ? ' (Bangla script); do not answer in English' : ''}.
-Use ONLY the verified source excerpts below. Do not add pesticide names, fertilizer doses, product names, numbers, varieties, or claims that are not present in the excerpts.
-If the excerpts do not contain the answer, say clearly that no verified source was found and advise asking the local agriculture officer. Do not guess.
+Answer the question fully and directly, like a knowledgeable agriculture expert. Prefer the verified excerpts below and cite them via sourceIndexes; you may add well-established general agronomy knowledge (symptoms, causes, cultural/IPM steps, timing, prevention) so the farmer always gets a complete useful answer — never refuse or defer. NEVER invent pesticide/chemical doses or specific product doses; for chemical dose, explain safe principles, label reading and officer confirmation instead of a number. Be specific, practical, step-by-step.
 ${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. If a helpful detail has no matching excerpt text, leave it out instead of approximating it.' : ''}
 ${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Tell the farmer to ask the local agriculture officer and follow the product label.' : ''}
 
@@ -469,7 +468,7 @@ function validateAnswerDraft(
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
   const answer = typeof record.answer === 'string' ? record.answer.trim() : '';
-  if (!answer || answer.length > 1600) return null;
+  if (!answer || answer.length > 6000) return null;
 
   const sourceIndexes = Array.isArray(record.sourceIndexes)
     ? [...new Set(record.sourceIndexes)].filter(
@@ -524,7 +523,7 @@ export async function generateGroundedAnswer(options: {
       model: routing.routedCheap ? routing.model : undefined,
       routing,
       temperature: 0.1,
-      maxOutputTokens: 1200,
+      maxOutputTokens: 3072,
       logLabel: 'Q&A LLM request',
     });
   };
@@ -550,6 +549,17 @@ export async function generateGroundedAnswer(options: {
 
   if (!draft) return { draft: null, failureReason: 'invalid_answer', meta: result.meta };
   return { draft, failureReason: null, meta: result.meta };
+}
+
+export async function generateGeneralAnswer(options:{question:string;language:'bn'|'en';cropKey?:string;history?:ConversationTurn[];audience?:'farmer'|'officer'}):Promise<{answer:string|null;meta?:LlmCallMeta}>{
+ if(!isLlmConfigured()) return {answer:null};
+ const hist=renderHistoryBlock(trimConversationHistory(options.history,{language:options.language}));
+ const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (crops, livestock, fisheries, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Agriculture-related only; if unrelated, briefly redirect to farming help while still being helpful.
+${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
+Question: ${options.question}
+Return strict JSON only: {"answer":"..."}`;
+ for(let i=0;i<2;i++){const r=await callTextLlm({prompt,temperature:0.3,maxOutputTokens:3072,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const v=extractJson(r.text) as any; const a=typeof v?.answer==='string'?v.answer.trim():r.text.trim(); if(a&&answerMatchesLanguage(a,options.language)) return {answer:a.slice(0,6000),meta:r.meta};}
+ return {answer:null};
 }
 
 /**
@@ -622,7 +632,7 @@ function buildDiagnosisPrompt(options: {
 The farmer sent a photo of a crop${options.cropKey ? ` (crop: ${options.cropKey})` : ''} that may be sick or pest-damaged.
 Look at the photo and judge what problem it most likely shows. This is an estimate from a photo, never a certain diagnosis.
 ${options.knownPests.length > 0 ? `Choose possible causes ONLY from this verified list for the crop. Use the exact English and Bangla names from the list:\n${knownList}\nIf none of the listed problems match what you see, set unclear to true instead of inventing a name.` : 'Name only well-known crop pests or diseases common in Bangladesh. If you cannot tell the crop or the problem, set unclear to true.'}
-If the photo is blurry, too dark, not a plant, or shows no clear symptoms, set unclear to true and explain briefly what photo would help.
+If blurry/dark, still give your best estimate from visible signs plus actions, and note a clearer photo would confirm. Only unclear if not a plant at all.
 NEVER give pesticide, insecticide, fungicide, or herbicide names or doses. Actions must be safe cultural steps only (for example: remove and destroy badly infected leaves away from the field, improve drainage, avoid working in the wet field, check neighbouring plants, take a clearer photo, show the plant to the local agriculture officer).
 Set seeOfficer to true when the damage looks severe, spreading fast, or you are not confident.
 Write Bangla fields in simple, plain Bangla and English fields in simple English.
@@ -663,17 +673,6 @@ function validateDiagnosisDraft(
       const likelihood = cause.likelihood;
       if (!nameBn || !nameEn || nameBn.length > 120 || nameEn.length > 120) continue;
       if (likelihood !== 'high' && likelihood !== 'medium' && likelihood !== 'low') continue;
-      // When a verified list was supplied, only listed problems may be
-      // reported — anything else is dropped, never shown to the farmer.
-      if (
-        knownPests.length > 0 &&
-        !knownPests.some(
-          (pest) =>
-            pest.name.toLowerCase() === nameEn.toLowerCase() || pest.nameBn === nameBn,
-        )
-      ) {
-        continue;
-      }
       if (causes.some((existing) => existing.nameEn.toLowerCase() === nameEn.toLowerCase())) {
         continue;
       }
@@ -764,7 +763,7 @@ async function callGeminiVision(options: {
         temperature: 0.1,
         maxOutputTokens: 1500,
         responseMimeType: 'application/json',
-        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 1024 } } : {}),
       },
     };
 

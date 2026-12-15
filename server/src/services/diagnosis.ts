@@ -56,7 +56,7 @@ export async function diagnosePhoto(options: {
     diagnosis: {
       ...draft,
       cropKey: resolvedKey,
-      constrainedToVerifiedList: knownPests.length > 0,
+      constrainedToVerifiedList: knownPests.length > 0 && draft.possibleCauses.every(c=>knownPests.some(k=>k.name.toLowerCase()===c.nameEn.toLowerCase()||k.nameBn===c.nameBn)),
       disclaimer: DIAGNOSIS_DISCLAIMER,
     },
     failureReason: null,

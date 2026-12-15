@@ -58,13 +58,21 @@ export async function readFertilizerLabel(options: {
   });
   if (!draft) return { result: null, failureReason };
 
-  const matched = draft.matchedProductId
+  let matched = draft.matchedProductId
     ? FERTILIZER_PRODUCTS.find((product) => product.id === draft.matchedProductId)
     : undefined;
+  if (!matched) {
+    const text = `${draft.extracted.name ?? ''} ${draft.extracted.nameBn ?? ''}`.toLowerCase();
+    matched = FERTILIZER_PRODUCTS.find((pr) => text.includes(pr.name.toLowerCase()) || text.includes(pr.nameBn) || text.includes(pr.id.replace(/_/g,' ')));
+    if (!matched && /urea|ইউরিয়া/.test(text)) matched = FERTILIZER_PRODUCTS.find((pr)=>pr.id==='urea');
+    if (!matched && /dap|ডিএপি|diammonium/.test(text)) matched = FERTILIZER_PRODUCTS.find((pr)=>/dap/i.test(pr.id+pr.name));
+    if (!matched && /tsp|টিএসপি|triple super/.test(text)) matched = FERTILIZER_PRODUCTS.find((pr)=>/tsp/i.test(pr.id+pr.name));
+    if (!matched && /mop|এমওপি|potash|পটাশ/.test(text)) matched = FERTILIZER_PRODUCTS.find((pr)=>/mop|potash/i.test(pr.id+pr.name));
+  }
 
   return {
     result: {
-      unclear: draft.unclear || !matched,
+      unclear: !matched && draft.unclear,
       unclearReasonBn: draft.unclearReasonBn,
       unclearReasonEn: draft.unclearReasonEn,
       product: matched

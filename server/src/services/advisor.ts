@@ -210,13 +210,10 @@ export async function generateAdvice(options: {
     stage: farm.crop.stage ?? null,
   });
 
-  if (chunks.length === 0) {
-    throw new AppError(
-      'No verified knowledge chunks are available for this crop, risk type and stage. Advice was not generated.',
-      409,
-      'NO_VERIFIED_KNOWLEDGE',
-    );
-  }
+  const effectiveChunks = chunks.length > 0 ? chunks : [{
+    id: 'risk-engine-general', text: risk.explanation, topic: risk.riskType, cropStage: farm.crop.stage ?? null,
+    sourceTitle: 'AgroMind risk engine', publisher: 'AgroMind', sourceUrl: '',
+  } as RetrievedChunk];
 
   const inputs = risk.inputs as Record<string, unknown>;
   const llmResult = await generateGroundedAdvice(
@@ -231,11 +228,11 @@ export async function generateAdvice(options: {
       stage: farm.crop.stage ?? null,
       language,
     },
-    chunks,
+    effectiveChunks,
   );
   const draft = llmResult.draft;
 
-  const actions = mapActions(chunks, draft?.actions ?? null);
+  const actions = mapActions(effectiveChunks, draft?.actions ?? null);
   const usedLlm = Boolean(draft);
   const recordLanguage: SupportedLanguage = usedLlm ? language : 'bn';
   const whyThisAdvice = draft?.whyThisAdvice ?? fallbackWhy(risk, recordLanguage);
@@ -263,7 +260,7 @@ export async function generateAdvice(options: {
       riskLevel: risk.level,
       riskSnapshotId: risk.id,
       ruleId: risk.ruleId,
-      chunkIds: chunks.map((chunk) => chunk.id),
+      chunkIds: effectiveChunks.map((chunk) => chunk.id),
       llmProvider: usedLlm ? env.LLM_PROVIDER : 'source_fallback',
       llmModel: usedLlm ? activeLlmModel() : null,
       llmConfigured: isLlmConfigured(),
