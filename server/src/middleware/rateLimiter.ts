@@ -166,23 +166,45 @@ export const authRateLimiter = createLoginRateLimiter();
 
 export const advisorRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 20,
+  // Generous per-user cap (IP+token): normal questioning is effectively
+  // unlimited; this only stops automated abuse floods.
+  max: 1000,
   keyGenerator: ipTokenKey,
-  handler: tooManyHandler('Too many question requests. Please try again after 15 minutes.', 15 * 60 * 1000),
+  handler: tooManyHandler('Too many question requests. Please wait a moment and try again.', 15 * 60 * 1000),
 });
 
 export const embeddingsRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: 300,
   keyGenerator: ipTokenKey,
   handler: tooManyHandler('Too many embedding requests. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
 
+/**
+ * Paths exempt from the GLOBAL api limiter: AI question routes carry their
+ * own per-user limiter (advisorRateLimiter) — double-counting them here
+ * made the global 600/15min cap the real ceiling on legitimate unlimited
+ * questioning once dashboard traffic was added. Health probes likewise
+ * must never consume a user bucket.
+ */
+export function isApiRateLimitExemptPath(path: string): boolean {
+  return (
+    path === '/health' ||
+    path.startsWith('/health/') ||
+    path === '/advisor' || path.startsWith('/advisor/') ||
+    path === '/assistant' || path.startsWith('/assistant/') ||
+    path === '/agents' || path.startsWith('/agents/') ||
+    path === '/embeddings' || path.startsWith('/embeddings/')
+  );
+}
+
 export const apiRateLimiter = makeLimiter({
   windowMs: 15 * 60 * 1000,
+  // req.path here is relative to the /api mount point.
+  skip: (req) => isTest || isApiRateLimitExemptPath(req.path),
   // Per user (IP + token), not per shared IP: a busy dashboard session is
   // fine and NAT neighbours never share this budget.
-  max: 600,
+  max: 5000, // global API bucket must never throttle normal AI questioning
   keyGenerator: ipTokenKey,
   handler: tooManyHandler('Rate limit exceeded. Please slow down your requests.', 15 * 60 * 1000),
 });
