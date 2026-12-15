@@ -1934,9 +1934,9 @@
     "overdueDays": "{{count}} days overdue",
     "diagnose": {
       "title": "Disease identification from a photo",
-      "subtitle": "Send a clear photo of the affected leaf or plant — we will suggest the likely disease or pest and what to do.",
+      "subtitle": "Any crop, tree, rooftop garden, livestock, poultry or fish photo — no crop selection needed",
       "choosePhoto": "Choose a photo",
-      "photoHint": "Take or pick a photo (maximum 2 MB).",
+      "photoHint": "Estimate from the photo",
       "removePhoto": "Remove photo",
       "cropLabel": "Crop (if known)",
       "cropUnknown": "Not sure / other crop",
