@@ -35,11 +35,13 @@ const stringWithDefault = (fallback: string) =>
 export const envSchema = z.object({
   PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(5000)),
   NODE_ENV: z.preprocess(emptyToUndefined, z.enum(['development', 'production', 'test']).default('development')),
-  MONGODB_URI: z.string().min(1, {
+  // Trimmed: a whitespace-only value is not a URI/secret, and stray
+  // spaces pasted around a real value on Render must not change it.
+  MONGODB_URI: z.string().trim().min(1, {
     message:
       'MONGODB_URI is required. How to get it: Set up a free cloud cluster at https://www.mongodb.com/cloud/atlas or run local MongoDB (e.g. mongodb://127.0.0.1:27017/agromind).',
   }),
-  JWT_SECRET: z.string().min(16, {
+  JWT_SECRET: z.string().trim().min(16, {
     message:
       'JWT_SECRET must be at least 16 characters. How to get it: Generate one using `node -e "console.log(require(\x27crypto\x27).randomBytes(32).toString(\x27hex\x27))"` or `openssl rand -base64 32`.',
   }),
@@ -55,7 +57,9 @@ export const envSchema = z.object({
   OLLAMA_MODEL: stringWithDefault('qwen2.5:3b'),
   NASA_POWER_BASE_URL: urlWithDefault('https://power.larc.nasa.gov/api'),
   ADMIN_EMAIL: optionalEmail,
-  ADMIN_PASSWORD: z.string().min(8).optional(),
+  // Blank (left empty on Render / copied from .env.example) means "not
+  // configured", never a boot crash — same rule as optionalEmail above.
+  ADMIN_PASSWORD: z.preprocess(emptyToUndefined, z.string().min(8).optional()),
   // The one account that is always super admin: registering or logging in
   // with this email grants the admin role. Set on the server (e.g. Render
   // environment), never in code.
