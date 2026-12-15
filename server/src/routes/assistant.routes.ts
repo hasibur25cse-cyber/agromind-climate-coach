@@ -26,7 +26,7 @@ const ocrFertilizerSchema = z.object({
   language: z.enum(['bn', 'en']).default('bn'),
 });
 
-const IMAGE_DATA_URL = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+const IMAGE_DATA_URL = /^data:image\/(jpeg|jpg|png|webp|heic|heif);base64,([A-Za-z0-9+/=\s]+)$/;
 
 /** Validate a jpeg/png/webp data URL and enforce the decoded-size cap. */
 function parseAssistantImage(imageDataUrl: string): { mimeType: string; imageBase64: string } {
@@ -38,7 +38,7 @@ function parseAssistantImage(imageDataUrl: string): { mimeType: string; imageBas
       'INVALID_IMAGE',
     );
   }
-  const imageBase64 = match[2];
+  const imageBase64 = match[2].replace(/\s+/g, '');
   const bytes = Buffer.from(imageBase64, 'base64').length;
   if (bytes === 0) {
     throw new AppError('Photo appears to be empty', 400, 'INVALID_IMAGE');
@@ -46,7 +46,7 @@ function parseAssistantImage(imageDataUrl: string): { mimeType: string; imageBas
   if (bytes > MAX_DIAGNOSIS_PHOTO_BYTES) {
     throw new AppError('Photo is too large. Maximum size is 2 MB.', 400, 'IMAGE_TOO_LARGE');
   }
-  return { mimeType: `image/${match[1]}`, imageBase64 };
+  return { mimeType: `image/${match[1] === 'jpg' ? 'jpeg' : match[1]}`, imageBase64 };
 }
 
 // POST /api/assistant/diagnose
@@ -74,14 +74,19 @@ router.post(
         const notConfigured =
           failureReason === 'not_configured' ||
           failureReason === 'vision_not_supported_by_provider';
+        const quota = failureReason === 'http_429';
         throw new AppError(
           notConfigured
             ? body.language === 'en'
               ? 'Photo analysis is not configured on this server yet. Please show the plant to your local agriculture officer.'
               : 'এই সার্ভারে ছবি বিশ্লেষণ এখনো চালু করা হয়নি। অনুগ্রহ করে স্থানীয় কৃষি অফিসারকে গাছটি দেখান।'
-            : body.language === 'en'
-              ? 'The photo could not be analysed just now. Please try again in a moment with a clear, close-up photo of the affected leaf, or show the plant to your local agriculture officer.'
-              : 'ছবিটি এখন বিশ্লেষণ করা যায়নি। আক্রান্ত পাতার কাছ থেকে তোলা পরিষ্কার ছবি দিয়ে একটু পরে আবার চেষ্টা করুন, অথবা স্থানীয় কৃষি অফিসারকে গাছটি দেখান।',
+            : quota
+              ? body.language === 'en'
+                ? 'The AI service limit is reached right now. Please try again after a few minutes.'
+                : 'এই মুহূর্তে AI সেবার সীমা শেষ হয়েছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।'
+              : body.language === 'en'
+                ? 'The photo could not be analysed just now. Please try again in a moment with a clear, close-up photo of the affected leaf, or show the plant to your local agriculture officer.'
+                : 'ছবিটি এখন বিশ্লেষণ করা যায়নি। আক্রান্ত পাতার কাছ থেকে তোলা পরিষ্কার ছবি দিয়ে একটু পরে আবার চেষ্টা করুন, অথবা স্থানীয় কৃষি অফিসারকে গাছটি দেখান।',
           notConfigured ? 503 : 502,
           notConfigured ? 'DIAGNOSIS_NOT_CONFIGURED' : 'DIAGNOSIS_UNAVAILABLE',
         );
