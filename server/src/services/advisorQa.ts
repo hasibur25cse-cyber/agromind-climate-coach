@@ -20,7 +20,7 @@ import {
 import { buildHydeRetrievalQuery } from './ragUpgrades.js';
 import { trimConversationHistory, type ConversationTurn } from './tokenOptimization.js';
 import { retrieveVerifiedChunksForQuestion, type QaRetrievalContext, type RetrievedQaChunk } from './qaRetrieval.js';
-import { buildExpansionTerms, classifyAdvisorIntent } from './advisorIntent.js';
+import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
 import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingCheck.js';
 import { detectPromptInjection } from './promptGuard.js';
 import { recommendCrops, seasonKeyForDate, type SeasonKey } from './cropRecommend.js';
@@ -590,7 +590,7 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
 
   // Agentic routing: farm-data intents are answered directly from their own
   // data source when the selected farm is known.
-  if (farmContext) {
+  if (farmContext && isDirectFarmDataRequest(options.question, intent)) {
     if (intent === 'crop_advice') return cropAdviceAnswer(farmContext, language);
     if (intent === 'fertilizer') return fertilizerAnswer(farmContext, language);
     if (intent === 'weather_risk') return weatherRiskAnswer(farmContext, language);
@@ -626,7 +626,10 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
   }));
 
   const trimmedHistory = trimConversationHistory(options.history, { language });
-  if (isLlmConfigured() && contextChunks.length > 0) {
+  // Weak retrieval (below WEAK_MATCH_SCORE) must not anchor the answer:
+  // the question-specific general answer is more correct than a generic
+  // excerpt-based one.
+  if (isLlmConfigured() && contextChunks.length > 0 && chunks[0].score >= WEAK_MATCH_SCORE) {
     const checked = await generateCheckedAnswer({
       question: options.question,
       language,
@@ -665,7 +668,7 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
     }
   }
 
-  const general = await generalAnswerResult({question:options.question,language,cropKey,intent,chunks,history:options.history,audience:options.audience});
+  const general = await generalAnswerResult({question:options.question,language,cropKey,intent,chunks:chunks[0] && chunks[0].score >= WEAK_MATCH_SCORE ? chunks : [],history:options.history,audience:options.audience});
   if (general) return general;
   return {
     answer: fallbackAnswer(language, chunks),

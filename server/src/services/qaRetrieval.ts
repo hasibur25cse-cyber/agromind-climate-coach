@@ -25,6 +25,8 @@ export interface RetrievedQaChunk {
   score: number;
   /** Round 3 Track A audit labels: how this chunk was retrieved/reranked. */
   retrievalMode?: 'keyword' | 'vector' | 'hybrid-rrf';
+  /** Distinct question terms found in this chunk (keyword path). */
+  termHits?: number;
   rerankMode?: RerankMode;
 }
 
@@ -128,6 +130,11 @@ export function scoreQaChunk(chunk: {
 
 async function keywordRetrieveChunks(options: {
   terms: string[];
+  /** Original question terms (excludes corrective-expansion terms). A chunk
+   *  must match at least one of these: crop/district/season/stage boosts
+   *  alone previously returned the SAME top chunks for every question,
+   *  producing the same generic answer regardless of what was asked. */
+  questionTerms?: string[];
   cropKey?: string;
   limit: number;
   context?: QaRetrievalContext;
@@ -170,6 +177,11 @@ async function keywordRetrieveChunks(options: {
       options.context,
     );
     if (score <= 0) continue;
+    const haystack = `${text} ${record.topic ?? ''} ${(record.tags ?? []).join(' ')} ${record.crop ?? ''}`.toLowerCase();
+    const termHits = (options.questionTerms ?? options.terms).filter((term) =>
+      haystack.includes(term),
+    ).length;
+    if (termHits === 0) continue;
 
     scored.push({
       id: record._id.toString(),
@@ -186,6 +198,7 @@ async function keywordRetrieveChunks(options: {
             ? source.retrievedAt
             : new Date().toISOString(),
       score,
+      termHits,
       retrievalMode: 'keyword',
     });
   }
@@ -276,6 +289,7 @@ export async function retrieveVerifiedChunksForQuestion(options: {
       // (top of both lists = 10, top of one list only = 5).
       const keywordChunks = await keywordRetrieveChunks({
         terms,
+        questionTerms: tokenizeQaQuestion(options.question),
         cropKey: options.cropKey,
         limit: candidateLimit,
         context: options.context,
@@ -311,6 +325,7 @@ export async function retrieveVerifiedChunksForQuestion(options: {
   // Keyword-only path: unchanged scoring, unchanged order.
   const keywordChunks = await keywordRetrieveChunks({
     terms,
+    questionTerms: tokenizeQaQuestion(options.question),
     cropKey: options.cropKey,
     limit,
     context: options.context,

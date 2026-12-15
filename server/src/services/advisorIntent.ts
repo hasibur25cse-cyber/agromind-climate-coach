@@ -43,7 +43,7 @@ const INTENT_KEYWORDS: Array<{ intent: AdvisorIntent; keywords: string[] }> = [
     keywords: [
       'fertilizer', 'fertiliser', 'urea', 'tsp', 'mop', 'dap', 'irrigation', 'irrigate',
       'watering', 'nutrient', 'manure', 'compost',
-      'সার', 'ইউরিয়া', 'টিএসপি', 'এমওপি', 'সেচ', 'পুষ্টি', 'গোবর', 'কম্পোস্ট',
+      'ইউরিয়া', 'টিএসপি', 'এমওপি', 'সেচ', 'পুষ্টি', 'গোবর', 'কম্পোস্ট',
     ],
   },
   {
@@ -111,4 +111,33 @@ export function buildExpansionTerms(question: string, cropKey?: string): string[
   }
 
   return [...terms];
+}
+
+/**
+ * Direct farm-data request gate (2026-12-15 same-answer fix): the
+ * deterministic farm answers (crop list / fertilizer table / risk
+ * snapshot / care tasks) may ONLY answer when the user is specifically
+ * asking for that saved farm data. Broad keyword intent alone previously
+ * returned the identical canned answer to many different questions
+ * whenever a farm was selected. Everything else goes to the LLM, which
+ * answers the actual question (any topic, incl. personal/everyday).
+ */
+const DIRECT_PATTERNS: Partial<Record<AdvisorIntent, RegExp>> = {
+  crop_advice:
+    /(কোন ফসল|কী ফসল|কি ফসল|কোন জাত|নতুন ফসল|which crop|what crop|which variety|what to (grow|plant)|should i (grow|plant))/i,
+  fertilizer:
+    /((কতটুকু|কত কেজি|কত পরিমাণ|মাত্রা|পরিমাণ|how much|dose|dosage|amount).{0,40}(সার|ইউরিয়া|টিএসপি|এমওপি|ডিএপি|fertili[sz]er|urea|tsp|mop|dap)|(সার|ইউরিয়া|fertili[sz]er|urea).{0,40}(কতটুকু|কত কেজি|কত পরিমাণ|মাত্রা|পরিমাণ|how much|dose|dosage|amount))/i,
+  weather_risk:
+    /(আমার (খামার|জমি|ফসল).{0,30}(ঝুঁকি|আবহাওয়া)|খামারের (ঝুঁকি|আবহাওয়া)|আজকের আবহাওয়া|আবহাওয়া কেমন|my farm.{0,30}(risk|weather)|weather (today|forecast)|farm risk)/i,
+  care_schedule:
+    /(সময়সূচি|পরবর্তী কাজ|পরিচর্যার (কাজ|সময়সূচি)|care (schedule|plan|calendar)|next task|schedule|timetable)/i,
+};
+
+export function isDirectFarmDataRequest(question: string, intent: AdvisorIntent): boolean {
+  const pattern = DIRECT_PATTERNS[intent];
+  if (!pattern) return false;
+  // A long, detailed question is asking for advice about its specifics,
+  // not for the saved-data card — let the LLM answer it specifically.
+  if (question.trim().length > 140) return false;
+  return pattern.test(question);
 }

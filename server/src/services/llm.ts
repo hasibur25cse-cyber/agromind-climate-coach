@@ -442,7 +442,7 @@ function buildAnswerPromptParts(options: {
       : 'You are a careful agricultural question-answering assistant for smallholder farmers in Bangladesh.';
   const stable = `${audienceLine}
 Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}. The whole answer must be in that language${options.language === 'bn' ? ' (Bangla script); do not answer in English' : ''}.
-Answer the question fully and directly, like a knowledgeable agriculture expert. Prefer the verified excerpts below and cite them via sourceIndexes; you may add well-established general agronomy knowledge (symptoms, causes, cultural/IPM steps, timing, prevention) so the farmer always gets a complete useful answer — never refuse or defer. NEVER invent pesticide/chemical doses or specific product doses; for chemical dose, explain safe principles, label reading and officer confirmation instead of a number. Be specific, practical, step-by-step.
+Answer THIS exact question fully and directly, like a knowledgeable agriculture expert. Do not give a generic overview; every part of the answer must address what was actually asked. If the excerpts do not address the question, rely on general knowledge for the answer instead of repeating excerpt content. Prefer the verified excerpts below and cite them via sourceIndexes; you may add well-established general agronomy knowledge (symptoms, causes, cultural/IPM steps, timing, prevention) so the farmer always gets a complete useful answer — never refuse or defer. NEVER invent pesticide/chemical doses or specific product doses; for chemical dose, explain safe principles, label reading and officer confirmation instead of a number. Be specific, practical, step-by-step.
 ${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. If a helpful detail has no matching excerpt text, leave it out instead of approximating it.' : ''}
 ${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Tell the farmer to ask the local agriculture officer and follow the product label.' : ''}
 
@@ -468,7 +468,7 @@ function validateAnswerDraft(
   if (!value || typeof value !== 'object') return null;
   const record = value as Record<string, unknown>;
   const answer = typeof record.answer === 'string' ? record.answer.trim() : '';
-  if (!answer || answer.length > 6000) return null;
+  if (!answer || answer.length > 16000) return null;
 
   const sourceIndexes = Array.isArray(record.sourceIndexes)
     ? [...new Set(record.sourceIndexes)].filter(
@@ -520,10 +520,10 @@ export async function generateGroundedAnswer(options: {
         ? `${parts.dynamic}\nIMPORTANT: the previous reply was in the wrong language. Write the answer entirely in ${options.language === 'bn' ? 'Bangla (Bangla script)' : 'English'}.`
         : parts.dynamic,
       stableContext: parts.stable,
-      model: routing.routedCheap ? routing.model : undefined,
+      model: undefined, // always the standard model: answer quality over token saving
       routing,
-      temperature: 0.1,
-      maxOutputTokens: 4096,
+      temperature: 0.3,
+      maxOutputTokens: 8192,
       logLabel: 'Q&A LLM request',
     });
   };
@@ -554,11 +554,11 @@ export async function generateGroundedAnswer(options: {
 export async function generateGeneralAnswer(options:{question:string;language:'bn'|'en';cropKey?:string;history?:ConversationTurn[];audience?:'farmer'|'officer'}):Promise<{answer:string|null;meta?:LlmCallMeta}>{
  if(!isLlmConfigured()) return {answer:null};
  const hist=renderHistoryBlock(trimConversationHistory(options.history,{language:options.language}));
- const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (all agriculture sectors: crops, livestock, poultry, fisheries, rooftop and home gardening, trees, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Also answer everyday general questions and daily calculations (arithmetic, unit/land/money conversion, dates, general knowledge) fully and directly like a complete AI assistant - never defer, never say no data; show calculation steps briefly.
+ const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (all agriculture sectors: crops, livestock, poultry, fisheries, rooftop and home gardening, trees, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Also answer ANY other question the person asks - personal, family, health-general, education, money, everyday life, general knowledge, daily calculations (arithmetic, unit/land/money conversion, dates) - fully and directly like a complete AI assistant; never refuse because it is outside agriculture, never defer, never say no data; show calculation steps briefly. CRITICAL: answer THIS exact question specifically. Do not give generic agriculture advice when the question is about something else, do not repeat a previous answer, and use conversation history only when it is relevant to this question. If the question has numbers, compute with those exact numbers.
 ${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
 Question: ${options.question}
 Return strict JSON only: {"answer":"..."}`;
- for(let i=0;i<2;i++){const r=await callTextLlm({prompt,temperature:0.3,maxOutputTokens:3072,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const v=extractJson(r.text) as any; const a=typeof v?.answer==='string'?v.answer.trim():r.text.trim(); if(a&&answerMatchesLanguage(a,options.language)) return {answer:a.slice(0,6000),meta:r.meta};}
+ for(let i=0;i<2;i++){const r=await callTextLlm({prompt,temperature:0.3,maxOutputTokens:8192,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const v=extractJson(r.text) as any; const a=typeof v?.answer==='string'?v.answer.trim():r.text.trim(); if(a&&answerMatchesLanguage(a,options.language)) return {answer:a.slice(0,16000),meta:r.meta};}
  return {answer:null};
 }
 

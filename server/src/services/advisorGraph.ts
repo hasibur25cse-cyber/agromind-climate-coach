@@ -12,7 +12,7 @@ import {
   type QaRetrievalContext,
   type RetrievedQaChunk,
 } from './qaRetrieval.js';
-import { buildExpansionTerms, classifyAdvisorIntent } from './advisorIntent.js';
+import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
 import { findUnsupportedClaims, stripUnsupportedSentences } from './groundingCheck.js';
 import { seasonKeyForDate } from './cropRecommend.js';
 import { inferCropKeyFromText } from '../data/crops.js';
@@ -200,7 +200,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
 
   const farmRouteNode = async (state: State): Promise<Partial<State>> => {
     const { farmContext, intent, language } = state;
-    if (farmContext) {
+    if (farmContext && isDirectFarmDataRequest(state.options.question, intent)) {
       if (intent === 'crop_advice') return { result: deps.cropAdvice(farmContext, language), visited: ['farm_route'] };
       if (intent === 'fertilizer') return { result: deps.fertilizer(farmContext, language), visited: ['farm_route'] };
       if (intent === 'weather_risk') return { result: await deps.weatherRisk(farmContext, language), visited: ['farm_route'] };
@@ -239,7 +239,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
   };
 
   const generateNode = async (state: State): Promise<Partial<State>> => {
-    if (!deps.llmConfigured() || state.contextChunks.length === 0) {
+    if (!deps.llmConfigured() || state.contextChunks.length === 0 || (state.chunks[0]?.score ?? 0) < WEAK_MATCH_SCORE) {
       return { draft: null, firstDraft: null, generationAttempt: 0, visited: ['generate'] };
     }
     const { draft, meta } = await deps.generate({
@@ -355,7 +355,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
   };
 
   const fallbackNode = async (state: State): Promise<Partial<State>> => {
-    const general = await generalAnswerResult({question:state.options.question,language:state.language,cropKey:state.cropKey,intent:state.intent,chunks:state.chunks,history:state.options.history,audience:state.options.audience});
+    const general = await generalAnswerResult({question:state.options.question,language:state.language,cropKey:state.cropKey,intent:state.intent,chunks:state.chunks[0] && state.chunks[0].score >= WEAK_MATCH_SCORE ? state.chunks : [],history:state.options.history,audience:state.options.audience});
     if (general) return { visited: ['fallback'], result: general };
     return {
     visited: ['fallback'],
