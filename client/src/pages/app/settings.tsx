@@ -73,6 +73,7 @@ export default function SettingsPage() {
   const [prefs, setPrefs] = useState<NotificationPrefs>(loadPrefs);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   usePageTitle(t('settings.title'));
@@ -95,7 +96,7 @@ export default function SettingsPage() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: api.me.deleteAccount,
+    mutationFn: () => api.me.deleteAccount(deletePassword),
     onSuccess: async () => {
       toast({ description: t('settings.deleteSuccess'), variant: 'success' });
       await logout();
@@ -306,7 +307,7 @@ export default function SettingsPage() {
             onOpenChange={(open) => {
               setDeleteOpen(open);
               if (!open) {
-                setConfirmText('');
+                setConfirmText(''); setDeletePassword('');
                 setConfirmError(null);
               }
             }}
@@ -334,6 +335,8 @@ export default function SettingsPage() {
                   onChange={(event) => setConfirmText(event.target.value)}
                   aria-invalid={Boolean(confirmError)}
                 />
+                <Label htmlFor="delete-password" className="mt-3 block">{t('settings.deletePassword')}</Label>
+                <Input id="delete-password" type="password" className="mt-1.5" autoComplete="current-password" value={deletePassword} onChange={(e)=>setDeletePassword(e.target.value)} />
                 {confirmError ? <FieldError>{confirmError}</FieldError> : null}
               </div>
               <DialogFooter>
