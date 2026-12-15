@@ -268,7 +268,7 @@ async function callTextLlm(options: {
         maxOutputTokens: options.maxOutputTokens,
         ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
         // thinkingConfig is a Gemini 2.5+ field; older models reject it.
-        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 1024 } } : {}),
+        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
     if (cachedContent) body.cachedContent = cachedContent;
@@ -523,7 +523,7 @@ export async function generateGroundedAnswer(options: {
       model: routing.routedCheap ? routing.model : undefined,
       routing,
       temperature: 0.1,
-      maxOutputTokens: 3072,
+      maxOutputTokens: 4096,
       logLabel: 'Q&A LLM request',
     });
   };
@@ -582,7 +582,7 @@ Question: ${question}`,
       env.LLM_PROVIDER === 'gemini' && isModelRoutingEnabled() ? cheapModelName() : undefined,
     jsonMode: false,
     temperature: 0.3,
-    maxOutputTokens: 256,
+    maxOutputTokens: 1024,
     logLabel: 'HyDE generation request',
   });
   if (!result.text) return null;
@@ -758,9 +758,14 @@ async function callGeminiVision(options: {
       ],
       generationConfig: {
         temperature: 0.1,
-        maxOutputTokens: 1500,
+        maxOutputTokens: 4096,
         responseMimeType: 'application/json',
-        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 1024 } } : {}),
+        // Thinking tokens count toward maxOutputTokens on Gemini 2.5:
+        // a 1024 thinking budget truncated the Bangla JSON reply
+        // (finishReason MAX_TOKENS), so validation failed on every
+        // retry and farmers saw 'photo could not be analysed'.
+        // Vision JSON needs no thinking; disable it.
+        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
 
@@ -791,9 +796,14 @@ async function callGeminiVision(options: {
       }
 
       const payload = (await response.json()) as GeminiResponse;
+      const finishReason = payload.candidates?.[0]?.finishReason;
       const text = geminiText(payload);
-      if (!text) {
-        lastFailureReason = 'empty_response';
+      if (!text || finishReason === 'MAX_TOKENS') {
+        logger.warn(
+          { model, attempt, finishReason, blockReason: payload.promptFeedback?.blockReason },
+          `${options.logLabel} reply empty/truncated on this model; trying fallback if any`,
+        );
+        lastFailureReason = finishReason === 'MAX_TOKENS' ? 'truncated_response' : 'empty_response';
         continue;
       }
       return { text, failureReason: null };
@@ -821,7 +831,7 @@ export async function diagnoseCropPhoto(options: {
 }): Promise<DiagnosisResult> {
   // One retry when the reply is not usable JSON / fails validation —
   // a single malformed generation must not read as "not analysed".
-  const deadlineAt = Date.now() + LLM_CALL_DEADLINE_MS;
+  const deadlineAt = Date.now() + 90_000; // client allows 180s
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await callGeminiVision({
       prompt: buildDiagnosisPrompt(options),
@@ -947,7 +957,7 @@ export async function ocrFertilizerLabel(options: {
   mimeType: string;
   knownFertilizers: KnownFertilizerName[];
 }): Promise<FertilizerOcrResult> {
-  const deadlineAt = Date.now() + LLM_CALL_DEADLINE_MS;
+  const deadlineAt = Date.now() + 90_000; // client allows 180s
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await callGeminiVision({
       prompt: buildFertilizerOcrPrompt(options.knownFertilizers),
@@ -984,7 +994,7 @@ export async function generateGroundedAdvice(
     prompt: parts.dynamic,
     stableContext: parts.stable,
     temperature: 0.2,
-    maxOutputTokens: 2048,
+    maxOutputTokens: 4096,
     logLabel: 'LLM request',
   });
   if (!result.text) {
