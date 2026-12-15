@@ -21,7 +21,7 @@ Per-crop cards and detail pages, care history, disease/pest risk, Smart
 Alerts, AI recommendation with the disclaimer
 "এটি আনুমানিক হিসাব — বাস্তব পূর্বাভাস নয়" (estimate, not a real
 forecast). Farm expense–income ledger (owner writes, officer/admin
-read), farm report print-to-PDF. District data: 64 districts, 495
+read), farm report print-to-PDF. District data: 64 districts, 503
 upazilas, all-Bangla names, regression-tested.
 
 ### E2 — AI Agriculture Assistant
