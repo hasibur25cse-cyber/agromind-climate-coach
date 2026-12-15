@@ -150,3 +150,49 @@ describe('vision token budget regression', () => {
     expect(failureReason).toBeNull(); expect(draft?.possibleCauses[0].nameEn).toBe('Blast');
   });
 });
+
+describe('vision resilience (live failure hardening)', () => {
+  const good = { possibleCauses: [{ nameBn: 'ব্লাস্ট', nameEn: 'Blast', likelihood: 'HIGH', signsBn: 'দাগ', signsEn: 'spots' }], actionsBn: 'আক্রান্ত পাতা সরান।', actionsEn: ['Remove leaves.'], seeOfficer: false, unclear: false, unclearReasonBn: null, unclearReasonEn: null };
+  it('falls through quota 429 on first model to lite model', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 429, json: async () => ({ error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } }) })
+      .mockResolvedValue(geminiReply(good));
+    vi.stubGlobal('fetch', fetchMock);
+    const { draft, failureReason } = await diagnoseCropPhoto({ imageBase64: 'aGVsbG8=', mimeType: 'image/heic', knownPests });
+    expect(failureReason).toBeNull();
+    expect(draft?.possibleCauses[0].likelihood).toBe('high');
+    expect(draft?.actionsBn).toEqual(['আক্রান্ত পাতা সরান।']);
+    expect(String(fetchMock.mock.calls[1][0])).toContain('flash-lite');
+  });
+  it('repairs trailing-comma JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(good).replace('}', ',}') }] } }] }) }));
+    const { draft } = await diagnoseCropPhoto({ imageBase64: 'aGVsbG8=', mimeType: 'image/jpeg', knownPests });
+    expect(draft?.unclear).toBe(false);
+  });
+});
+
+import { ocrFertilizerLabel } from '../src/services/llm.js';
+describe('fertilizer OCR vision resilience (shared caller)', () => {
+  it('falls through 503 to lite model and repairs JSON', async () => {
+    const payload = { matchedProductId: 'urea', extracted: { name: 'Urea', nameBn: 'ইউরিয়া', npk: '46-0-0', weight: '50 kg', manufacturer: null }, unclear: false, unclearReasonBn: null, unclearReasonEn: null };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ error: { status: 'UNAVAILABLE', message: 'overloaded' } }) })
+      .mockResolvedValue({ ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(payload).replace('}', ',}') }] } }] }) });
+    vi.stubGlobal('fetch', fetchMock);
+    const { draft, failureReason } = await ocrFertilizerLabel({ imageBase64: 'aGVsbG8=', mimeType: 'image/webp', knownFertilizers: [{ id: 'urea', name: 'Urea', nameBn: 'ইউরিয়া' }] });
+    expect(failureReason).toBeNull();
+    expect(draft?.matchedProductId).toBe('urea');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('flash-lite');
+  });
+});
+
+import { recordAiFailure, getAiDiagnostics } from '../src/services/llm.js';
+describe('ai diagnostics', () => {
+  it('records failure with key redacted', () => {
+    recordAiFailure({ label:'Photo diagnosis', model:'gemini-2.5-flash', status:429, apiStatus:'RESOURCE_EXHAUSTED', message:'quota AIzaSyDUMMYKEY123456', failureReason:'http_429' });
+    const d = getAiDiagnostics();
+    expect(d.failures[0].status).toBe(429);
+    expect(d.failures[0].message).not.toContain('AIza');
+    expect(d.models.length).toBeGreaterThan(1);
+  });
+});
