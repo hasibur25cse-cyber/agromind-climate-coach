@@ -151,6 +151,7 @@ router.post(
         userId: user.id,
         role: user.role,
         email: user.email,
+        tv: user.tokenVersion ?? 0,
       };
 
       const token = signToken(tokenPayload);
@@ -220,6 +221,7 @@ router.post(
         userId: user.id,
         role: user.role,
         email: user.email,
+        tv: user.tokenVersion ?? 0,
       };
 
       const token = signToken(tokenPayload);
@@ -244,11 +246,9 @@ router.post(
 // after an admin reset: login/me carry `mustChangePassword: true` (via
 // User.toJSON) and a successful change here clears the flag.
 //
-// Honest JWT limitation: tokens are stateless, so changing (or an admin
-// resetting) a password does NOT revoke already-issued tokens — an old
-// token stays valid until its 7-day expiry. Closing that gap needs a
-// token-version field checked in `authenticate`; that is a separate step
-// and is deliberately not claimed here.
+// JWT revocation: changing a password increments tokenVersion, revoking
+// every previously issued token immediately (checked in `authenticate`).
+// This response sets a fresh cookie so the current session continues.
 router.post(
   '/change-password',
   authenticate,
@@ -292,7 +292,7 @@ router.post(
       // document and legacy account shapes would fail the change.
       const updated = await User.findByIdAndUpdate(
         user.id,
-        { $set: { passwordHash, mustChangePassword: false } },
+        { $set: { passwordHash, mustChangePassword: false }, $inc: { tokenVersion: 1 } },
         { new: true },
       );
       if (!updated) {
@@ -307,10 +307,18 @@ router.post(
         meta: { forcedChange: user.mustChangePassword === true },
       });
 
+      const token = signToken({
+        userId: updated.id,
+        role: updated.role,
+        email: updated.email,
+        tv: updated.tokenVersion ?? 0,
+      });
+      setTokenCookie(res, token);
       res.status(200).json({
         success: true,
         data: {
           user: updated.toJSON(),
+          token,
         },
         message: 'Password changed successfully',
       });

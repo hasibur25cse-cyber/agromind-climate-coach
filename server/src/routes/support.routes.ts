@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SupportReport } from '../models/SupportReport.js';
 import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { supportWriteRateLimiter } from '../middleware/rateLimiter.js';
 
 const router = Router();
 
@@ -17,6 +18,7 @@ const supportReportSchema = z.object({
 router.post(
   '/reports',
   authenticate,
+  supportWriteRateLimiter,
   validate({ body: supportReportSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

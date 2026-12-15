@@ -1144,10 +1144,8 @@ function generateTemporaryPassword(): string {
 // too) but flagged as `selfReset` in the response and audit meta.
 // Last-admin safeguard is not relevant: a reset changes no role.
 //
-// Honest JWT limitation: tokens are stateless, so this reset does NOT
-// revoke already-issued tokens — an old token stays valid until its 7-day
-// expiry. Closing that gap needs a token-version field checked in
-// `authenticate`; that is a separate step and is deliberately not claimed.
+// JWT revocation: this reset increments tokenVersion, so every token
+// issued before the reset is rejected immediately by `authenticate`.
 router.patch(
   '/users/:id/reset-password',
   authenticate,
@@ -1166,7 +1164,7 @@ router.patch(
       // document and legacy account shapes would fail the reset.
       const updated = await User.findByIdAndUpdate(
         user.id,
-        { $set: { passwordHash, mustChangePassword: true } },
+        { $set: { passwordHash, mustChangePassword: true }, $inc: { tokenVersion: 1 } },
         { new: true },
       );
       if (!updated) {

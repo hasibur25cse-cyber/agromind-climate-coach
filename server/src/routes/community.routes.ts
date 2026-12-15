@@ -10,6 +10,7 @@ import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
+import { communityWriteRateLimiter } from '../middleware/rateLimiter.js';
 import { AppError } from '../middleware/AppError.js';
 import { districtMatchClauses, districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import { notifyOfficerAdvice } from '../services/push.js';
@@ -250,6 +251,7 @@ router.get(
 router.post(
   '/posts',
   authenticate,
+  communityWriteRateLimiter,
   validate({ body: createPostSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -382,6 +384,7 @@ router.get(
 router.post(
   '/posts/:id/comments',
   authenticate,
+  communityWriteRateLimiter,
   validateObjectId('id'),
   validate({ body: createCommentSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -408,6 +411,7 @@ router.post(
 router.patch(
   '/posts/:id/incentive',
   authenticate,
+  communityWriteRateLimiter,
   roleGuard('officer'),
   validateObjectId('id'),
   validate({ body: incentiveSchema }),
@@ -460,6 +464,7 @@ router.patch(
 router.patch(
   '/posts/:id/pin',
   authenticate,
+  communityWriteRateLimiter,
   roleGuard('officer', 'admin'),
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
@@ -502,6 +507,7 @@ router.patch(
 router.delete(
   '/posts/:id',
   authenticate,
+  communityWriteRateLimiter,
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -605,6 +611,7 @@ router.get(
 router.post(
   '/groups',
   authenticate,
+  communityWriteRateLimiter,
   validate({ body: createGroupSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -639,6 +646,7 @@ router.post(
 router.post(
   '/groups/:id/join',
   authenticate,
+  communityWriteRateLimiter,
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -664,6 +672,7 @@ router.post(
 router.post(
   '/groups/:id/leave',
   authenticate,
+  communityWriteRateLimiter,
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
@@ -686,6 +695,7 @@ router.post(
 router.patch(
   '/groups/:id/plan',
   authenticate,
+  communityWriteRateLimiter,
   validateObjectId('id'),
   validate({ body: planNoteSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
