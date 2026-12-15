@@ -79,7 +79,7 @@ specs/    Spec-Kit style feature specifications (see specs/constitution.md).
 ```
 
 Crop stages are exactly `sowing | vegetative | flowering | ripening |
-harvest`. District data: 64 districts + 495 upazilas, all-Bangla names in
+harvest`. District data: 64 districts + 503 upazilas, all-Bangla names in
 Bangla fields (regression-tested in `server/tests/districts.test.ts`).
 
 ## Commands
