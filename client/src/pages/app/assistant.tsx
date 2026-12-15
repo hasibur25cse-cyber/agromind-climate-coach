@@ -77,7 +77,7 @@ export default function AssistantPage() {
 
   const push = (message: Omit<ChatMessage, 'id'>) => {
     setMessages((previous) => [...previous, { ...message, id: nextMessageId++ }]);
-    requestAnimationFrame(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' }));
+    requestAnimationFrame(() => bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' }));
   };
 
   const fail = (error?: unknown) =>

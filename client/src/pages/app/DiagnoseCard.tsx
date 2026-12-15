@@ -13,8 +13,6 @@ import { getApiErrorMessage } from '@/lib/errors';
 
 
 interface DiagnoseCardProps {
-  /** Crop names from the farmer's selected farm (optional select). */
-  cropOptions?: string[];
   /** Where the officer-contact CTA leads (farm detail or help page). */
   officerLink: string;
 }
@@ -47,8 +45,15 @@ export function DiagnoseCard({ officerLink }: DiagnoseCardProps) {
       // rejecting them before analysis.
       setPhotoDataUrl(await photoToDataUrl(file));
       setResult(null);
-    } catch {
-      toast({ description: t('assistant.diagnose.tooLarge'), variant: 'error' });
+    } catch (error) {
+      toast({
+        description: t(
+          error instanceof Error && error.message === 'unsupported_type'
+            ? 'assistant.diagnose.invalidType'
+            : 'assistant.diagnose.tooLarge',
+        ),
+        variant: 'error',
+      });
     }
   };
 
