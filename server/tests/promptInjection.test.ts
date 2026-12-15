@@ -23,7 +23,8 @@ vi.mock('../src/services/qaRetrieval.js', async (importOriginal) => {
 
 vi.mock('../src/services/llm.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/services/llm.js')>();
-  return { ...actual, isLlmConfigured: () => true, generateGroundedAnswer: mockGenerate };
+  return { ...actual, isLlmConfigured: () => true, generateGeneralAnswer: vi.fn(async () => ({ answer: null })),
+    generateGroundedAnswer: mockGenerate };
 });
 
 import { askAdvisorLegacy } from '../src/services/advisorQa.js';

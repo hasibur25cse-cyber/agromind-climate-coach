@@ -68,7 +68,7 @@ describe('diagnoseCropPhoto (Gemini vision)', () => {
     expect(parts[0].text).toContain('NEVER give pesticide');
   });
 
-  it('drops causes outside the verified list and reports unclear instead', async () => {
+  it('keeps well-known causes outside verified list as estimate', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
@@ -99,9 +99,9 @@ describe('diagnoseCropPhoto (Gemini vision)', () => {
       knownPests,
     });
 
-    expect(draft?.unclear).toBe(true);
-    expect(draft?.possibleCauses).toEqual([]);
-    expect(draft?.seeOfficer).toBe(true);
+    expect(draft?.unclear).toBe(false);
+    expect(draft?.possibleCauses.length).toBeGreaterThan(0);
+    expect(draft?.seeOfficer).toBe(false);
   });
 
   it('returns a null draft on HTTP failure', async () => {

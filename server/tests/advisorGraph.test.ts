@@ -16,7 +16,8 @@ vi.mock('../src/services/qaRetrieval.js', () => ({
 }));
 
 vi.mock('../src/services/llm.js', () => ({
-  generateGroundedAnswer: mockGenerate,
+  generateGeneralAnswer: vi.fn(async () => ({ answer: null })),
+    generateGroundedAnswer: mockGenerate,
   isLlmConfigured: mockLlmConfigured,
   // Round 3 Track A: HyDE generator; null = fall back to original query.
   generateHypotheticalDocument: vi.fn(async () => null),
