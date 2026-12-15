@@ -30,7 +30,13 @@ export function metricsRouteLabel(path: string): string {
     .map((segment) =>
       /^[0-9a-f]{24}$/i.test(segment) ||
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(segment) ||
-      /^\d{6,}$/.test(segment)
+      /^\d{6,}$/.test(segment) ||
+      // /metrics is public: an arbitrary path segment must never become
+      // a label verbatim — emails (user@example.com), tokens and other
+      // PII pasted into a URL would be republished there. Real route
+      // segments are short and use only [A-Za-z0-9._~-].
+      segment.length > 40 ||
+      !/^[A-Za-z0-9._~-]*$/.test(segment)
         ? ':id'
         : segment,
     )
@@ -42,14 +48,28 @@ function escapeLabelValue(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
 }
 
+/** Hard cap on distinct metric series: route labels come from the request
+ * path, so unbounded unique paths (e.g. GET /api/<random> 404 scans) must
+ * not grow this in-process Map without limit. Overflow series are folded
+ * into route="/other"; non-standard HTTP methods fold into method="OTHER"
+ * for the same reason. */
+export const METRICS_MAX_SERIES = 500;
+const KNOWN_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
+
+export function recordHttpMetric(method: string, path: string, statusCode: number): void {
+  totalRequests += 1;
+  if (statusCode >= 500) totalErrors += 1;
+  const safeMethod = KNOWN_METHODS.has(method) ? method : 'OTHER';
+  let key = JSON.stringify([safeMethod, metricsRouteLabel(path), statusCode]);
+  if (!counters.has(key) && counters.size >= METRICS_MAX_SERIES) {
+    key = JSON.stringify([safeMethod, '/other', statusCode]);
+  }
+  counters.set(key, (counters.get(key) ?? 0) + 1);
+}
+
 export function metricsMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const routeLabel = metricsRouteLabel(req.path);
-  const finish = (): void => {
-    totalRequests += 1;
-    if (res.statusCode >= 500) totalErrors += 1;
-    const key = JSON.stringify([req.method, routeLabel, res.statusCode]);
-    counters.set(key, (counters.get(key) ?? 0) + 1);
-  };
+  const requestPath = req.path;
+  const finish = (): void => recordHttpMetric(req.method, requestPath, res.statusCode);
   res.on('finish', finish);
   if (!tracingEnabled()) { next(); return; }
   tracer.startActiveSpan(`${req.method} ${req.path}`, (span) => {
