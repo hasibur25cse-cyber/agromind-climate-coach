@@ -12,6 +12,9 @@ export interface IUserDocument extends Omit<IUser, 'id' | '_id'>, Document {
    * server-only; the JSON shape carries it either way.
    */
   mustChangePassword: boolean;
+  /** Incremented on password change/reset; tokens carry it as `tv` and
+   * authenticate rejects mismatches, revoking already-issued tokens. */
+  tokenVersion: number;
   comparePassword(candidate: string): Promise<boolean>;
 }
 
@@ -74,6 +77,10 @@ const userSchema = new Schema<IUserDocument>(
       type: Boolean,
       default: false,
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,
@@ -87,6 +94,7 @@ const userSchema = new Schema<IUserDocument>(
         // carry an explicit boolean so the client can decide whether to
         // force a password change (absent would read as undefined).
         ret.mustChangePassword = ret.mustChangePassword ?? false;
+        delete ret.tokenVersion;
         return ret;
       },
     },
