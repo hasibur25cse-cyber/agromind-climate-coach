@@ -7,6 +7,7 @@ import { AuditLog } from '../models/AuditLog.js';
 import { env } from '../config/env.js';
 import { authenticate, JwtPayload } from '../middleware/auth.js';
 import {
+  changePasswordRateLimiter,
   loginIpRateLimiter,
   loginRateLimiter,
   registerIpRateLimiter,
@@ -44,10 +45,25 @@ const isProduction = env.NODE_ENV === 'production';
 // SameSite=None together with Secure; local development keeps Lax cookies.
 const cookieSameSite: 'none' | 'lax' = isProduction ? 'none' : 'lax';
 
+/**
+ * bcrypt only uses the first 72 BYTES of a password and silently
+ * truncates the rest, so a longer password would not mean what the
+ * user thinks it means (any suffix past byte 72 would also "match").
+ * Reject over-long NEW passwords at register/change time. Login and
+ * current-password fields stay uncapped so accounts created before
+ * this rule can still sign in with their full password.
+ */
+const newPasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .refine((value) => new TextEncoder().encode(value).length <= 72, {
+    message: 'Password must be at most 72 bytes',
+  });
+
 const registerSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(100),
   email: z.string().email('Valid email address is required').toLowerCase(),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  password: newPasswordSchema,
   role: z.enum(['farmer', 'officer'] as [UserRole, ...UserRole[]]).default('farmer'),
   language: z.enum(['bn', 'en'] as [SupportedLanguage, ...SupportedLanguage[]]).default('bn'),
   phone: z.string().optional(),
@@ -68,8 +84,8 @@ const loginSchema = z.object({
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
-  // Same rule as registration (registerSchema.password): minimum 8 characters.
-  newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+  // Same rule as registration (registerSchema.password).
+  newPassword: newPasswordSchema,
 });
 
 // The super-admin account is configured by email on the server
@@ -83,8 +99,17 @@ function isSuperAdminEmail(email: string): boolean {
 }
 
 function signToken(payload: JwtPayload): string {
-  return jwt.sign(payload, env.JWT_SECRET, { expiresIn: '7d' });
+  // Algorithm pinned to match the verify allowlist in middleware/auth.ts.
+  return jwt.sign(payload, env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '7d' });
 }
+
+/**
+ * Precomputed bcrypt hash (cost 12, same as real accounts) of a
+ * throwaway string — not a credential. Login compares against it when
+ * the email does not exist so "no such account" takes the same time
+ * as "wrong password" and cannot be told apart by timing.
+ */
+const DUMMY_PASSWORD_HASH = '$2a$12$qusvHhai6vYDJBAWBxJ6M.ZnhPiVLe/gGM7/FrwS2/GlhZa5vOUVa';
 
 function setTokenCookie(res: Response, token: string): void {
   res.cookie('token', token, {
@@ -183,6 +208,10 @@ router.post(
 
       const user = await User.findOne({ email }).select('+passwordHash');
       if (!user) {
+        // Timing equalisation: run the same bcrypt compare a real
+        // account would, so response time does not reveal whether
+        // the email is registered.
+        await bcrypt.compare(password, DUMMY_PASSWORD_HASH);
         throw new AppError('Invalid email or password', 401, 'INVALID_CREDENTIALS');
       }
 
@@ -252,6 +281,7 @@ router.post(
 router.post(
   '/change-password',
   authenticate,
+  changePasswordRateLimiter,
   validate({ body: changePasswordSchema }),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
