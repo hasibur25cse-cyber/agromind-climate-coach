@@ -35,6 +35,8 @@ interface ChatMessage {
   text: string;
   sources?: AdvisorSource[];
   link?: { label: string; to: string };
+  /** Inline failure notice — excluded from history sent to the server. */
+  failed?: boolean;
 }
 
 type QuickAction = 'cropAdvice' | 'fertilizer' | 'disease' | 'weatherRisk' | 'careSchedule';
@@ -55,6 +57,9 @@ export default function AssistantPage() {
   );
   const crops = useMemo(() => (selectedFarm ? displayCrops(selectedFarm) : []), [selectedFarm]);
   const [selectedCrop, setSelectedCrop] = useState<string>('');
+  // A crop picked for a previous farm/list must never be sent as context
+  // for a farm that does not grow it (stale-context answers).
+  const effectiveCrop = crops.some((crop) => crop.entry.name === selectedCrop) ? selectedCrop : '';
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: 0, role: 'assistant', text: t('assistant.greeting') },
@@ -92,7 +97,7 @@ export default function AssistantPage() {
       // them (default last 6) and honestly labels omitted older turns.
       // The greeting (id 0) and the current question are excluded.
       const history = messages
-        .filter((message) => message.id !== 0)
+        .filter((message) => message.id !== 0 && !message.failed)
         .slice(-12)
         .map((message) => ({
           role: message.role,
@@ -106,9 +111,18 @@ export default function AssistantPage() {
         inputSource: source,
         history: history.length > 0 ? history : undefined,
       });
+      if (!result.answer?.trim()) throw new Error('empty_answer');
       push({ role: 'assistant', text: result.answer, sources: result.sources });
+      return true;
     } catch (error) {
-      fail(error);
+      // Inline, persistent failure in the chat (a toast alone disappears
+      // and looks like the AI simply repeated/ignored the question).
+      push({
+        role: 'assistant',
+        failed: true,
+        text: `${error instanceof Error && error.message === 'empty_answer' ? t('errors.server') : getApiErrorMessage(error, t)} ${t('assistant.tryAgain')}`,
+      });
+      return false;
     } finally {
       setBusyAction(null);
     }
@@ -222,19 +236,22 @@ export default function AssistantPage() {
 
   const handleSend = async (event: FormEvent) => {
     event.preventDefault();
-    // Server accepts at most 500 chars; voice transcripts can run longer.
-    const question = input.trim().slice(0, 500);
+    // Server accepts up to 4000 chars.
+    const question = input.trim().slice(0, 4000);
     if (question.length < 3 || busyAction) return;
     const source = inputSource;
     setInput('');
     setInputSource('typed');
     push({ role: 'user', text: question });
+    let answered: boolean;
     if (awaitingSymptoms) {
       setAwaitingSymptoms(false);
-      await askAdvisor(question, selectedCrop || crops[0]?.entry.name, source);
+      answered = await askAdvisor(question, effectiveCrop || crops[0]?.entry.name, source);
     } else {
-      await askAdvisor(question, selectedCrop || undefined, source);
+      answered = await askAdvisor(question, effectiveCrop || undefined, source);
     }
+    // Put the question back so one tap retries instead of retyping.
+    if (!answered) setInput((current) => current || question);
   };
 
   if (farmsQuery.isPending) return <PageSkeleton />;
@@ -256,7 +273,6 @@ export default function AssistantPage() {
       <PageHeader icon={Bot} title={t('assistant.title')} description={t('assistant.subtitle')} />
 
       <DiagnoseCard
-        cropOptions={crops.map((crop) => crop.entry.name)}
         officerLink={selectedFarm ? `/app/farms/${selectedFarm.id}` : '/app/help'}
       />
 
@@ -275,7 +291,10 @@ export default function AssistantPage() {
             </Button>
           </CardContent>
         </Card>
-      ) : (
+      ) : null}
+      {/* The chat itself is never gated on having a farm: any question
+          can be asked; farm selectors/quick actions only add context. */}
+      {farms.length > 0 ? (
         <>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -299,7 +318,7 @@ export default function AssistantPage() {
               <Label htmlFor="assistant-crop">{t('assistant.crop')}</Label>
               <SearchableSelect
                 id="assistant-crop"
-                value={selectedCrop}
+                value={effectiveCrop}
                 onChange={setSelectedCrop}
                 options={[...new Set(crops.map((crop) => crop.entry.name))].map((name) => ({
                   value: name,
@@ -316,6 +335,8 @@ export default function AssistantPage() {
             disabled={busyAction !== null}
             onSelect={(key) => void runQuickAction(key)}
           />
+        </>
+      ) : null}
 
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">
@@ -329,7 +350,7 @@ export default function AssistantPage() {
                       : 'self-start bg-muted/70',
                   )}
                 >
-                  <p>{message.text}</p>
+                  <p>{message.id === 0 ? t('assistant.greeting') : message.text}</p>
                   {message.sources && message.sources.length > 0 ? (
                     <div className="mt-2 border-t border-border/60 pt-2 text-xs text-muted-foreground">
                       <p className="font-semibold">{t('assistant.sources')}</p>
@@ -356,7 +377,7 @@ export default function AssistantPage() {
 
           <form onSubmit={handleSend} className="flex gap-2">
             <Input
-              maxLength={500}
+              maxLength={4000}
               value={input}
               onChange={(event) => setInput(event.target.value)}
               placeholder={awaitingSymptoms ? t('assistant.symptomsPlaceholder') : t('assistant.placeholder')}
@@ -382,8 +403,6 @@ export default function AssistantPage() {
             <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             {t('assistant.disclaimer')}
           </p>
-        </>
-      )}
     </div>
   );
 }
