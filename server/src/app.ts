@@ -251,6 +251,9 @@ app.use('/api/farms', noteRoutes);
       app.use(express.static(clientDist, { index: false, setHeaders: setStaticHeaders }));
       app.get('*', (req: Request, res: Response, next: NextFunction) => {
         if (req.path === '/api' || req.path.startsWith('/api/')) return next();
+        // MCP endpoints are machine APIs, not SPA routes: an unknown
+        // /mcp* sub-path must get the JSON 404, not the HTML shell.
+        if (/^\/mcp(-market|-officer)?(\/|$)/.test(req.path)) return next();
         if (req.path.startsWith('/assets/') || path.extname(req.path)) return next();
         res.sendFile(
           path.join(clientDist, 'index.html'),
