@@ -40,7 +40,7 @@ prices, and farm management into one Bangla-first platform.
 Per-crop cards and detail pages, care history, disease/pest risk, Smart
 Alerts, AI recommendation with the disclaimer "এটি আনুমানিক হিসাব — বাস্তব
 পূর্বাভাস নয়". Farm expense–income ledger (owner writes, officer/admin
-read). Farm report print-to-PDF. District/upazila data: 64 districts, 495
+read). Farm report print-to-PDF. District/upazila data: 64 districts, 503
 upazilas, all-Bangla names.
 
 ### 4.2 AI Agriculture Assistant

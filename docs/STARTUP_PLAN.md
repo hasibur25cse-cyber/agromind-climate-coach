@@ -10,7 +10,7 @@
 ## What exists today (verified, live)
 
 - Bangla-first PWA for farmers, officers, and admins (64 districts,
-  495 upazilas).
+  503 upazilas).
 - Weather risk from the NASA POWER pipeline (heat, heavy rain, drought,
   cold wave), 7-day Open-Meteo forecast with browser-direct fallback,
   MODIS NDVI farm chart.
