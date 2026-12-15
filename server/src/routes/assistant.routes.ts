@@ -134,8 +134,13 @@ router.post(
         const notConfigured =
           failureReason === 'not_configured' ||
           failureReason === 'vision_not_supported_by_provider';
+        const quota = failureReason === 'http_429';
         throw new AppError(
-          notConfigured
+          quota
+            ? body.language === 'en'
+              ? 'The AI service limit is reached right now. Please try again after a few minutes.'
+              : 'এই মুহূর্তে AI সেবার সীমা শেষ হয়েছে। কয়েক মিনিট পরে আবার চেষ্টা করুন।'
+            : notConfigured
             ? body.language === 'en'
               ? 'Label reading is not configured on this server yet. Please read the printing on the sack yourself.'
               : 'এই সার্ভারে লেবেল পড়া এখনো চালু করা হয়নি। অনুগ্রহ করে বস্তার গায়ের লেখা নিজে দেখে নিন।'

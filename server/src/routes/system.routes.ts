@@ -3,6 +3,7 @@ import { buildAiStatus } from '../services/aiStatus.js';
 import { buildCapabilities, buildOpenApi } from '../services/capabilities.js';
 import { buildDataQuality, buildFeatureFlags, renderPrometheusMetrics } from '../services/observability.js';
 import { executeGraphql } from '../services/graphqlGateway.js';
+import { getAiDiagnostics } from '../services/llm.js';
 
 const router = Router();
 
@@ -19,6 +20,8 @@ router.get('/ai-status', (_req: Request, res: Response): void => {
 export const systemRoutes = router;
 
 // GET /api/system/capabilities — honest registry of implemented AI/tech.
+// GET /api/system/ai-diagnostics — last AI failures (model/status only, no secrets)
+router.get('/ai-diagnostics', (_req: Request, res: Response): void => { res.status(200).json(getAiDiagnostics()); });
 router.get('/capabilities', (_req: Request, res: Response): void => {
   res.status(200).json(buildCapabilities());
 });
@@ -47,6 +50,10 @@ router.post(
       const query = typeof req.body?.query === 'string' ? req.body.query : '';
       if (!query) {
         res.status(400).json({ errors: [{ message: 'query required' }] });
+        return;
+      }
+      if (query.length > 10_000) {
+        res.status(400).json({ errors: [{ message: 'query too large' }] });
         return;
       }
       const variables = req.body?.variables;
