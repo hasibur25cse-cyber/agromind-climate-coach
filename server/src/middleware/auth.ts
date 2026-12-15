@@ -36,8 +36,21 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
     let decoded: JwtPayload;
     try {
-      decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+      // Pin the algorithm: tokens are only ever issued as HS256
+      // (auth.routes signToken), so no other alg — including a
+      // same-secret HS384/HS512 forgery variant — is acceptable.
+      decoded = jwt.verify(token, env.JWT_SECRET, { algorithms: ['HS256'] }) as JwtPayload;
     } catch {
+      throw new AppError('Invalid or expired authentication token', 401, 'INVALID_TOKEN');
+    }
+    // Shape guard: a payload without a string userId (or with a
+    // non-numeric tv) must be a clean 401, never a Mongoose cast error
+    // surfacing as a 500.
+    if (
+      typeof decoded.userId !== 'string' ||
+      decoded.userId.length === 0 ||
+      (decoded.tv !== undefined && typeof decoded.tv !== 'number')
+    ) {
       throw new AppError('Invalid or expired authentication token', 401, 'INVALID_TOKEN');
     }
 

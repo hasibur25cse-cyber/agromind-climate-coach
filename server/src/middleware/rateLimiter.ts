@@ -156,6 +156,27 @@ export function createRegisterIpRateLimiter(overrides: LimiterOverrides = {}) {
   });
 }
 
+/**
+ * Change-password: failed attempts only, per IP + token. Without this,
+ * a stolen session token could brute-force the current password at
+ * global-API-limiter speed; 5 failures per 30 s (same lockout ceiling
+ * as login) keeps legitimate typos painless.
+ */
+export function createChangePasswordRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: AUTH_WINDOW_MS,
+    max: LOGIN_MAX_FAILED_PER_ACCOUNT_IP,
+    keyGenerator: ipTokenKey,
+    skipSuccessfulRequests: true,
+    handler: tooManyHandler(
+      'Too many failed password-change attempts. Please try again in a few seconds (within 30 seconds).',
+      AUTH_WINDOW_MS,
+    ),
+    ...overrides,
+  });
+}
+
+export const changePasswordRateLimiter = createChangePasswordRateLimiter();
 export const loginRateLimiter = createLoginRateLimiter();
 export const loginIpRateLimiter = createLoginIpRateLimiter();
 export const registerRateLimiter = createRegisterRateLimiter();
@@ -223,6 +244,18 @@ export const supportWriteRateLimiter = makeLimiter({
   max: 10,
   keyGenerator: ipTokenKey,
   handler: tooManyHandler('Too many support reports. Please try again after 15 minutes.', 15 * 60 * 1000),
+});
+
+/**
+ * Webhook test delivery triggers a real outbound POST to a
+ * user-registered URL — cap it well below the global API bucket so a
+ * compromised officer account cannot use it to hammer a receiver.
+ */
+export const webhookTestRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many webhook test deliveries. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
 
 export const marketplaceWriteRateLimiter = makeLimiter({
