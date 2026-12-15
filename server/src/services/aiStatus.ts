@@ -234,14 +234,17 @@ export function buildAiStatus(
   // Defaults mirror server/src/config/env.ts (LLM_PROVIDER / LLM_MODEL).
   const llmProvider = (envLike.LLM_PROVIDER?.trim().toLowerCase() || 'gemini') as string;
   // Report the model that will actually be called: a retired configured
-  // model (e.g. gemini-1.5-flash left in Render env) is skipped by the
-  // fallback chain in services/llm.ts, which starts at gemini-2.5-flash.
-  const configuredModel = envLike.LLM_MODEL?.trim() || 'gemini-2.5-flash';
-  const llmModel = /^gemini-(1\.0|1\.5)(-|$)|^gemini-pro(-vision)?$/.test(
-    configuredModel.toLowerCase(),
-  )
-    ? 'gemini-2.5-flash'
-    : configuredModel;
+  // model (e.g. gemini-2.5-flash left in Render env — the 2.0/2.5 flash
+  // family 404s for new users, verified live 2026-12-15) is skipped by
+  // the fallback chain in services/llm.ts, which starts at
+  // gemini-3.8-flash. Regex mirrors RETIRED_GEMINI_MODEL there.
+  const configuredModel = envLike.LLM_MODEL?.trim() || 'gemini-3.8-flash';
+  const llmModel =
+    /^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/.test(
+      configuredModel.toLowerCase(),
+    )
+      ? 'gemini-3.8-flash'
+      : configuredModel;
   // Mirrors isLlmConfigured() in services/llm.ts without exposing the key:
   // Gemini needs a key; local Ollama needs none (model has a default).
   const llmConfigured =
@@ -308,7 +311,15 @@ export function buildAiStatus(
     tokenOptimization: {
       geminiContextCache: envLike.GEMINI_CONTEXT_CACHE === '1',
       cheapModelRouting: envLike.LLM_MODEL_ROUTING === '1',
-      cheapModel: envLike.LLM_CHEAP_MODEL?.trim() || 'gemini-2.5-flash-lite',
+      cheapModel: (() => {
+        const configuredCheap = envLike.LLM_CHEAP_MODEL?.trim();
+        return configuredCheap &&
+          !/^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/.test(
+            configuredCheap.toLowerCase(),
+          )
+          ? configuredCheap
+          : 'gemini-3.5-flash-lite';
+      })(),
       historyWindowTurns: (() => {
         const raw = Number(envLike.ADVISOR_HISTORY_TURNS);
         return Number.isFinite(raw) && raw > 0 ? Math.min(Math.floor(raw), 20) : 6;

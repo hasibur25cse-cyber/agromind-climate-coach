@@ -103,18 +103,26 @@ export function llmAttemptTimeoutMs(deadlineAt: number, now: number = Date.now()
  * the source-only fallback ("স্বয়ংক্রিয় উত্তর তৈরি করা যায়নি") or a
  * diagnosis/OCR error. The chain makes a stale LLM_MODEL env value
  * self-healing instead of fatal.
+ *
+ * 2026-12-15: live diagnostics showed EVERY 2.0/2.5 flash model returning
+ * 404 NOT_FOUND ("no longer available to new users"); Google's own error
+ * messages named the replacements used here — gemini-3.8-flash (standard)
+ * and gemini-3.5-flash-lite (cheap/fallback).
  */
 export const GEMINI_FALLBACK_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
-  'gemini-2.0-flash-lite',
+  'gemini-3.8-flash',
+  'gemini-3.5-flash-lite',
 ] as const;
 
 export const DEFAULT_GEMINI_MODEL = GEMINI_FALLBACK_MODELS[0];
+export const CHEAP_GEMINI_MODEL = GEMINI_FALLBACK_MODELS[1];
 
-/** Models Google has retired; never call them, go straight to the chain. */
-const RETIRED_GEMINI_MODEL = /^gemini-(1\.0|1\.5)(-|$)|^gemini-pro(-vision)?$/;
+/** Models Google has retired; never call them, go straight to the chain.
+ * Includes the 2.0/2.5 flash family (404 for new users, verified live
+ * 2026-12-15) so a stale LLM_MODEL/LLM_CHEAP_MODEL env value is skipped
+ * instead of burning a doomed request on every call. */
+const RETIRED_GEMINI_MODEL =
+  /^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/;
 
 export function isRetiredGeminiModel(model: string): boolean {
   return RETIRED_GEMINI_MODEL.test(model.trim().toLowerCase());
@@ -132,6 +140,19 @@ export function geminiModelChain(configured?: string): string[] {
     if (!chain.includes(model)) chain.push(model);
   }
   return chain;
+}
+
+/**
+ * Single Gemini model for callers that cannot run the fallback chain
+ * (Mastra/ADK agents, eval judge): the configured model when it is a
+ * current Gemini model, otherwise the default — a retired or non-Gemini
+ * LLM_MODEL env value must never reach those callers.
+ */
+export function resolveGeminiModel(configured?: string): string {
+  const first = (configured ?? env.LLM_MODEL).trim();
+  return first.toLowerCase().startsWith('gemini') && !isRetiredGeminiModel(first)
+    ? first
+    : DEFAULT_GEMINI_MODEL;
 }
 
 /** thinkingConfig exists only on Gemini 2.5+; sending it to older models is a 400. */

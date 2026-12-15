@@ -63,8 +63,21 @@ export function isModelRoutingEnabled(envLike: NodeJS.ProcessEnv = process.env):
   return (envLike.LLM_MODEL_ROUTING ?? env.LLM_MODEL_ROUTING) === '1';
 }
 
+export const DEFAULT_CHEAP_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const DEFAULT_STANDARD_GEMINI_MODEL = 'gemini-3.8-flash';
+
+/** Mirror of RETIRED_GEMINI_MODEL in services/llm.ts (which imports this
+ * file, so the regex cannot be imported from there). 2.0/2.5 flash models
+ * 404 for new users (verified live 2026-12-15); a stale env value naming
+ * one must resolve to the current model, never be called. */
+const RETIRED_GEMINI_MODEL =
+  /^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/;
+
 export function cheapModelName(envLike: NodeJS.ProcessEnv = process.env): string {
-  return (envLike.LLM_CHEAP_MODEL ?? env.LLM_CHEAP_MODEL ?? '').trim() || 'gemini-2.5-flash-lite';
+  const configured = (envLike.LLM_CHEAP_MODEL ?? env.LLM_CHEAP_MODEL ?? '').trim();
+  return configured && !RETIRED_GEMINI_MODEL.test(configured.toLowerCase())
+    ? configured
+    : DEFAULT_CHEAP_GEMINI_MODEL;
 }
 
 /**
@@ -88,7 +101,11 @@ export function decideModelRouting(options: {
   envLike?: NodeJS.ProcessEnv;
   standardModel?: string;
 }): ModelRoutingDecision {
-  const standardModel = options.standardModel ?? env.LLM_MODEL;
+  const configuredStandard = (options.standardModel ?? env.LLM_MODEL).trim();
+  const standardModel =
+    configuredStandard && !RETIRED_GEMINI_MODEL.test(configuredStandard.toLowerCase())
+      ? configuredStandard
+      : DEFAULT_STANDARD_GEMINI_MODEL;
   const standard = (reason: string): ModelRoutingDecision => ({
     tier: 'standard',
     model: standardModel,
