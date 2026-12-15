@@ -5,6 +5,7 @@ export function getApiErrorMessage(
   t: (key: string, options?: Record<string, unknown>) => string,
 ): string {
   if (error instanceof ApiError) {
+    if ((error.code.endsWith('_UNAVAILABLE') || error.code.endsWith('_QUOTA')) && error.message) return error.message;
     const key = ERROR_CODE_MESSAGES[error.code];
     if (key) return t(key);
     if (error.status === 429) return t('errors.rateLimited');
