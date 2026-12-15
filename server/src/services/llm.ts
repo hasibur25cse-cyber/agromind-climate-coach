@@ -173,15 +173,20 @@ export function supportsThinkingConfig(model: string): boolean {
  * briefly and retry once. This covers assistant, officer, active
  * analysis, diagnosis and OCR (all share these two callers).
  */
-async function geminiGenerate(url:string, apiKey:string, body:Record<string,unknown>, timeoutMs:number):Promise<Response>{
- const send=(b:Record<string,unknown>)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify(b),signal:AbortSignal.timeout(timeoutMs)});
+async function geminiGenerate(url:string, apiKey:string, body:Record<string,unknown>, timeoutMs:number, deadlineAt?:number):Promise<Response>{
+ // Every retry shares ONE budget: previously each retry got a fresh full
+ // timeout, so 503->400->503 could run ~4x25s for a single model attempt
+ // and blow the 50s call deadline (slow answers / client timeout).
+ const endAt=Math.min(Date.now()+timeoutMs, deadlineAt??Number.POSITIVE_INFINITY);
+ const remaining=()=>endAt-Date.now();
+ const send=(b:Record<string,unknown>)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify(b),signal:AbortSignal.timeout(Math.max(1,remaining()))});
  let response=await send(body);
- if(response.status===503){await new Promise(r=>setTimeout(r,300)); response=await send(body);}
- if(response.status===400){
+ if(response.status===503&&remaining()>2_000){await new Promise(r=>setTimeout(r,300)); if(remaining()>1_000) response=await send(body);}
+ if(response.status===400&&remaining()>1_000){
    const cfg=(body.generationConfig??{}) as Record<string,unknown>;
    const minimal={...body,generationConfig:{temperature:cfg.temperature??0.3,maxOutputTokens:cfg.maxOutputTokens??4096}};
    response=await send(minimal);
-   if(response.status===503){await new Promise(r=>setTimeout(r,300)); response=await send(minimal);}
+   if(response.status===503&&remaining()>2_000){await new Promise(r=>setTimeout(r,300)); if(remaining()>1_000) response=await send(minimal);}
  }
  return response;
 }
@@ -302,6 +307,11 @@ async function callTextLlm(options: {
   // THIS question beats a generic fallback if every model truncates.
   let truncatedSalvage: LlmTextResult | null = null;
 
+  // Alternate key (GEMINI_API_KEY, when distinct) is tried for text too —
+  // previously only vision used it, so a primary-key quota/auth failure
+  // killed the assistant/officer/active-analysis while photos still worked.
+  const apiKeys = [env.LLM_API_KEY, ...(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== env.LLM_API_KEY ? [env.GEMINI_API_KEY] : [])];
+  for (const apiKey of apiKeys) {
   for (const [attempt, model] of chain.entries()) {
     meta.modelUsed = model;
 
@@ -309,7 +319,7 @@ async function callTextLlm(options: {
     // A cachedContent handle is bound to one model, so only the first
     // attempt may use it; fallback attempts send the full prompt.
     let cachedContent: string | null = null;
-    if (attempt === 0 && options.stableContext && isContextCacheEnabled() && llmAttemptTimeoutMs(deadlineAt) >= REQUEST_TIMEOUT_MS) {
+    if (attempt === 0 && apiKey === env.LLM_API_KEY && options.stableContext && isContextCacheEnabled() && llmAttemptTimeoutMs(deadlineAt) >= REQUEST_TIMEOUT_MS) {
       const cache = await getOrCreateContextCache({
         model,
         stableContext: options.stableContext,
@@ -344,7 +354,7 @@ async function callTextLlm(options: {
       break;
     }
     try {
-      const response = await geminiGenerate(url, env.LLM_API_KEY, body, attemptTimeoutMs);
+      const response = await geminiGenerate(url, apiKey, body, attemptTimeoutMs, deadlineAt);
 
       if (!response.ok) {
         const errBody=(await (response.clone?response.clone().json():response.json()).catch(()=>null)) as {error?:{status?:string;message?:string}}|null;
@@ -389,6 +399,11 @@ async function callTextLlm(options: {
     }
   }
 
+  // Only quota/auth failures justify spending the alternate key; other
+  // failures (5xx, empty, truncation) would repeat identically.
+  if (!['http_429', 'http_403', 'http_401'].includes(lastFailure?.failureReason ?? '')) break;
+  if (Date.now() >= deadlineAt) break;
+  }
   return (
     truncatedSalvage ??
     lastFailure ?? { text: null, finishReason: 'unknown', failureReason: 'request_error', meta }
@@ -425,7 +440,7 @@ Write in ${context.language === 'en' ? 'English' : 'simple, plain Bangla'}.
 Use ONLY the verified source excerpts listed below. Do not add pesticide names, doses, varieties, numbers, or claims that are not present in the excerpts.
 Do not invent weather values. You may refer to the supplied risk explanation.
 Produce 3 to 5 short, concrete, imperative actions a farmer can take now.
-${DIRECT_ANSWER_RULES}
+Actions must be direct field steps from the excerpts — never make "ask the officer" or "check the label" an action, and never defer instead of giving the steps the excerpts support.
 Each action must cite the excerpt it is based on using chunkIndex.
 Also write whyThisAdvice: 2 to 3 sentences linking the supplied weather risk to the cited guidance.
 
@@ -665,7 +680,7 @@ ${DIRECT_ANSWER_RULES}
 ${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
 Question: ${options.question}
 Return strict JSON only: {"answer":"..."}`;
- for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable, in the wrong language, or merely deferred to an officer/packet instead of answering. Give the concrete direct answer first with dates/steps. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:4096,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)&&!(i===0&&isDeferralOnlyAnswer(a))) return {answer:a.slice(0,16000),meta:r.meta};}
+ for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable, in the wrong language, or merely deferred to an officer/packet instead of answering. Give the concrete direct answer first with dates/steps. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:4096,logLabel:'General Q&A LLM request'}); if(!r.text){ if(['http_429','http_401','http_403','not_configured'].includes(r.failureReason??'')) break; continue; } const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)&&!(i===0&&isDeferralOnlyAnswer(a))) return {answer:a.slice(0,16000),meta:r.meta};}
  return {answer:null};
 }
 
@@ -737,6 +752,7 @@ function buildDiagnosisPrompt(options: {
 
   return `You are AgroMind, an expert agriculture vision assistant for Bangladesh. The farmer sent ANY photo - it may show any crop, vegetable, fruit tree, rooftop/home-garden plant, livestock, poultry, fish pond, insect, soil, fertilizer sack, or farm problem. NO crop selection was required.
 First identify what is in the photo (subject and visible condition), then judge the most likely problem. This is an estimate from a photo, never a certain diagnosis.
+${options.cropKey ? `The farmer selected crop: ${options.cropKey}. If the photo matches that crop, judge it as that crop; if it clearly shows something else, analyse what is actually shown.` : ''}
 ${options.knownPests.length > 0 ? `If it matches this verified list for the selected crop, prefer exact names from it:\n${knownList}\nIf the photo shows something else, analyse that instead - never force it into the list.` : 'Name well-known problems common in Bangladesh for whatever subject is shown.'}
 Always give your best estimate from visible signs plus safe actions, even if blurry; note a clearer photo would confirm. Only unclear if the photo has no agriculture-related subject at all.
 NEVER give pesticide/chemical names or doses, and no veterinary medicine doses. Actions: direct safe practical steps first (what to do today, in order); officer/vet only as an extra when severe, never instead of actions.
@@ -887,7 +903,7 @@ async function callGeminiVision(options: {
       break;
     }
     try {
-      const response = await geminiGenerate(url, apiKey, body as Record<string,unknown>, attemptTimeoutMs);
+      const response = await geminiGenerate(url, apiKey, body as Record<string,unknown>, attemptTimeoutMs, deadlineAt);
 
       if (!response.ok) {
         const errBody = (await response.json().catch(() => null)) as { error?: { status?: string; message?: string } } | null;
@@ -1010,7 +1026,7 @@ NEVER give application doses, mixing advice, or pesticide names. This is label r
 Write unclearReasonBn in simple, plain Bangla and unclearReasonEn in simple English (null when clear).
 
 Return strict JSON only, with this exact shape:
-{"matchedProductId":"urea","extracted":{"name":"Urea","nameBn":null,"npk":"46-0-0","weight":"50 kg","manufacturer":null},"unclear":false,"unclearReasonBn":null,"unclearReasonEn":null}`;
+{"matchedProductId":"<one id from the list above, or null>","extracted":{"name":"<as printed or null>","nameBn":null,"npk":null,"weight":null,"manufacturer":null},"unclear":false,"unclearReasonBn":null,"unclearReasonEn":null}`;
 }
 
 function cleanLabelField(value: unknown, maxLength: number): string | null {
