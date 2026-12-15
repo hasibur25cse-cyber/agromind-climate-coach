@@ -5,8 +5,6 @@ import { Camera, ImagePlus, TriangleAlert, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { SearchableSelect } from '@/components/common/SearchableSelect';
-import { Label } from '@/components/ui/label';
 import { api } from '@/api/endpoints';
 import type { DiagnoseResult } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
@@ -26,14 +24,13 @@ interface DiagnoseCardProps {
  * leaf/plant photo, get ranked possible causes from the verified
  * pest/disease list plus safe next steps. Always labelled an estimate.
  */
-export function DiagnoseCard({ cropOptions = [], officerLink }: DiagnoseCardProps) {
+export function DiagnoseCard({ officerLink }: DiagnoseCardProps) {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const language = i18n.language === 'en' ? 'en' : 'bn';
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
-  const [crop, setCrop] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DiagnoseResult | null>(null);
 
@@ -67,7 +64,6 @@ export function DiagnoseCard({ cropOptions = [], officerLink }: DiagnoseCardProp
     try {
       const diagnosis = await api.assistant.diagnose({
         imageDataUrl: photoDataUrl,
-        cropKey: crop || undefined,
         language,
       });
       setResult(diagnosis);
@@ -133,20 +129,6 @@ export function DiagnoseCard({ cropOptions = [], officerLink }: DiagnoseCardProp
           </button>
         )}
 
-        {cropOptions.length > 0 ? (
-          <div>
-            <Label htmlFor="diagnose-crop">{t('assistant.diagnose.cropLabel')}</Label>
-            <SearchableSelect
-              id="diagnose-crop"
-              value={crop}
-              onChange={setCrop}
-              disabled={busy}
-              options={[...new Set(cropOptions)].map((name) => ({ value: name, label: name }))}
-              placeholder={t('assistant.diagnose.cropUnknown')}
-              emptyOptionLabel={t('assistant.diagnose.cropUnknown')}
-            />
-          </div>
-        ) : null}
 
         <Button type="button" onClick={submit} disabled={!photoDataUrl || busy} className="min-h-11">
           {busy ? t('assistant.diagnose.analyzing') : t('assistant.diagnose.submit')}
