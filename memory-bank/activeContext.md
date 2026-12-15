@@ -27,7 +27,7 @@ nothing removed or silently changed.
 - **2026-12-10:** Round 2 complete (14 points); gorgeous frontend with
   licence-verified Wikimedia photos; price-history card; dashboard
   market card; community badge/pin/search; districts data rebuilt to
-  a true 64 districts + 495 upazilas with regression test.
+  a true 64 districts + 503 upazilas with regression test.
 - **Weekly market-price refresh** (Mondays): collects DAM/TCB board
   prices, sends a Bengali preview for approval, never auto-edits or
   pushes.

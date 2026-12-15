@@ -7,7 +7,7 @@
 - **Farm management:** My Crops (cards, detail, care history,
   disease/pest risk, Smart Alerts, AI recommendation with estimate
   disclaimer), expense–income ledger, farm report print-to-PDF,
-  64 districts + 495 upazilas all-Bangla data (regression-tested).
+  64 districts + 503 upazilas all-Bangla data (regression-tested).
 - **AI assistant:** agriculture-only, 5 Quick Actions, synced with My
   Crops; agentic routing + contextual/corrective retrieval + grounding
   self-check; LangGraph pipeline default, Mastra + Google ADK agents

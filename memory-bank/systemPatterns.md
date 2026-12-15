@@ -38,7 +38,7 @@ phone UI after deploy is usually cache, not a failed deploy.
   `../docs/storage.md`.
 - **Curated data as code** (`server/src/data/`): marketData,
   marketHistory, pestRisks, yieldData, fertilizerRules, districts
-  (64 districts + 495 upazilas, regression-tested), cropLookup. Every
+  (64 districts + 503 upazilas, regression-tested), cropLookup. Every
   figure carries source/date/unit. Market history points are appended
   only from approved weekly board refreshes, same commit as the
   snapshot.
