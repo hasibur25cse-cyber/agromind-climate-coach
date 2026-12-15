@@ -9,7 +9,7 @@ import { askAdvisor } from '../services/advisorQa.js';
 const router = Router();
 
 const askSchema = z.object({
-  question: z.string().trim().min(3).max(500),
+  question: z.string().trim().min(3).max(4000),
   language: z.enum(['bn', 'en']).default('bn'),
   cropKey: z.string().trim().max(40).optional(),
   farmId: z.string().trim().max(40).optional(),
