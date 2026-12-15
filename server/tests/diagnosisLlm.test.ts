@@ -132,3 +132,21 @@ describe('diagnoseCropPhoto (Gemini vision)', () => {
     expect(failureReason).toBe('not_configured');
   });
 });
+
+describe('vision token budget regression', () => {
+  it('disables thinking and allows enough output tokens for Bangla JSON', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(geminiReply({possibleCauses:[{nameBn:'ব্লাস্ট',nameEn:'Blast',likelihood:'high',signsBn:'দাগ',signsEn:'spots'}],actionsBn:['করুন'],actionsEn:['act'],seeOfficer:false,unclear:false,unclearReasonBn:null,unclearReasonEn:null}));
+    vi.stubGlobal('fetch', fetchMock);
+    await diagnoseCropPhoto({imageBase64:'aGVsbG8=',mimeType:'image/jpeg',knownPests});
+    const body=JSON.parse(fetchMock.mock.calls[0][1].body as string);
+    expect(body.generationConfig.maxOutputTokens).toBeGreaterThanOrEqual(4096);
+    expect(body.generationConfig.thinkingConfig.thinkingBudget).toBe(0);
+  });
+  it('falls back to next model on MAX_TOKENS truncation', async () => {
+    const truncated={ok:true,status:200,json:async()=>({candidates:[{finishReason:'MAX_TOKENS',content:{parts:[{text:'{"possibleCauses":['}]}}]})};
+    const fetchMock=vi.fn().mockResolvedValueOnce(truncated).mockResolvedValue(geminiReply({possibleCauses:[{nameBn:'ব্লাস্ট',nameEn:'Blast',likelihood:'high',signsBn:'দাগ',signsEn:'spots'}],actionsBn:['করুন'],actionsEn:['act'],seeOfficer:false,unclear:false,unclearReasonBn:null,unclearReasonEn:null}));
+    vi.stubGlobal('fetch', fetchMock);
+    const {draft,failureReason}=await diagnoseCropPhoto({imageBase64:'aGVsbG8=',mimeType:'image/jpeg',knownPests});
+    expect(failureReason).toBeNull(); expect(draft?.possibleCauses[0].nameEn).toBe('Blast');
+  });
+});
