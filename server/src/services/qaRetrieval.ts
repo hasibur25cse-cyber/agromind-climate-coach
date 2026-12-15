@@ -224,13 +224,15 @@ async function maybeRerank(
       const queryEmbedding = await embedText(question, 'RETRIEVAL_QUERY');
       if (queryEmbedding) {
         const byChunkId = new Map<string, number[]>();
-        for (const chunk of chunks) {
+        // Parallel: sequential per-chunk embedding calls were a major
+        // source of assistant latency (one API roundtrip per chunk).
+        await Promise.all(chunks.map(async (chunk) => {
           const cacheKey = chunk.id + ':' + createHash('sha256').update(chunk.text).digest('hex').slice(0, 16);
           const chunkEmbedding = await rerankerChunkEmbeddingCache.getOrEmbed(cacheKey, () =>
             embedText(chunk.text, 'RETRIEVAL_DOCUMENT'),
           );
           if (chunkEmbedding) byChunkId.set(chunk.id, chunkEmbedding);
-        }
+        }));
         if (byChunkId.size > 0) embeddings = { query: queryEmbedding, byChunkId };
       }
     }

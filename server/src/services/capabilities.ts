@@ -3,7 +3,7 @@
 // code: Graph RAG, fine-tuning, n8n, live market prices are NOT claimed.
 export interface Capability { id: string; name: string; category: string; visibleAt: string; honestNote: string }
 export const CAPABILITIES: Capability[] = [
-  { id:'gemini-assistant', name:'Google Gemini 2.5 Flash assistant + vision', category:'LLM', visibleAt:'/app/assistant', honestNote:'Grounded to verified knowledge; honest empty state otherwise.' },
+  { id:'gemini-assistant', name:'Google Gemini 3.8 Flash assistant + vision (3.5 Flash-Lite fallback)', category:'LLM', visibleAt:'/app/assistant', honestNote:'Grounded to verified knowledge; honest empty state otherwise.' },
   { id:'langgraph-advisor', name:'LangGraph agentic advisor pipeline', category:'Agent framework', visibleAt:'/api/system/ai-status', honestNote:'Intent routing, corrective retrieval, grounding self-check.' },
   { id:'mastra-agent', name:'Mastra market-analyst agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive, env-gated.' },
   { id:'google-adk', name:'Google ADK advisor agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive, env-gated.' },
@@ -40,6 +40,7 @@ export function buildOpenApi() {
   // embeddings are POST-only, and the MCP endpoints are POST-only (GET 405).
   for (const [method, p, summary] of [
     ['get','/api/health','Health check'],['get','/api/system/ai-status','AI system status'],
+    ['get','/api/system/ai-diagnostics','Last AI failures (model/status only, no secrets)'],
     ['get','/api/system/capabilities','Capability registry'],['get','/api/system/openapi.json','OpenAPI 3.1 description'],
     ['get','/api/system/metrics','Prometheus metrics (text format)'],
     ['get','/api/system/feature-flags','Boolean feature flags (never env values)'],

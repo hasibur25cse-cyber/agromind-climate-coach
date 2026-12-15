@@ -176,12 +176,12 @@ export function supportsThinkingConfig(model: string): boolean {
 async function geminiGenerate(url:string, apiKey:string, body:Record<string,unknown>, timeoutMs:number):Promise<Response>{
  const send=(b:Record<string,unknown>)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify(b),signal:AbortSignal.timeout(timeoutMs)});
  let response=await send(body);
- if(response.status===503){await new Promise(r=>setTimeout(r,1200)); response=await send(body);}
+ if(response.status===503){await new Promise(r=>setTimeout(r,300)); response=await send(body);}
  if(response.status===400){
    const cfg=(body.generationConfig??{}) as Record<string,unknown>;
    const minimal={...body,generationConfig:{temperature:cfg.temperature??0.3,maxOutputTokens:cfg.maxOutputTokens??4096}};
    response=await send(minimal);
-   if(response.status===503){await new Promise(r=>setTimeout(r,1200)); response=await send(minimal);}
+   if(response.status===503){await new Promise(r=>setTimeout(r,300)); response=await send(minimal);}
  }
  return response;
 }
@@ -329,9 +329,11 @@ async function callTextLlm(options: {
       generationConfig: {
         temperature: options.temperature,
         maxOutputTokens: options.maxOutputTokens,
-        ...(jsonMode ? { responseMimeType: 'application/json' } : {}),
-        // thinkingConfig is a Gemini 2.5+ field; older models reject it.
-        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        // Lite models 400 on responseMimeType/thinkingConfig (verified
+        // live 2026-12-16); sending minimal config directly saves the
+        // failed roundtrip + retry on every fallback call.
+        ...(jsonMode && !model.includes('lite') ? { responseMimeType: 'application/json' } : {}),
+        ...(supportsThinkingConfig(model) && !model.includes('lite') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
     if (cachedContent) body.cachedContent = cachedContent;
@@ -402,6 +404,7 @@ async function callTextLlm(options: {
  * estimate; only chemical doses stay un-invented.
  */
 export const DIRECT_ANSWER_RULES = `DIRECT ANSWER FIRST (mandatory): The FIRST sentence must directly answer the exact question with concrete specifics — dates/months, steps, or the calculation result. Never make "ask the local agriculture officer", "check the packet/label instructions", or "consult an expert" the main answer; at most one short optional final line after a complete answer, and preferably omit it. If verified excerpts lack the detail, use well-established general Bangladesh agronomy knowledge and label it an estimate (আনুমানিক) that varies by district/variety — do not withhold the answer for missing excerpts.
+Keep the answer focused and complete but concise (about 120-250 words unless the question needs a longer calculation/list) — farmers read on phones and shorter answers arrive faster.
 Bangladesh rice calendar (general estimate): Boro — seedbed late November–December, transplant mid-December–January (late varieties into early February), harvest April–May. Aman — seedbed June–July, transplant July–August, harvest November–December. Aus — seedbed March–April, transplant April–May, harvest July–August. For any "when to plant/start" question, state the relevant month range in the first sentence and say whether now is the right time.`;
 
 /**
@@ -608,7 +611,7 @@ export async function generateGroundedAnswer(options: {
       model: undefined, // always the standard model: answer quality over token saving
       routing: { ...routing, tier: 'standard' as const, routedCheap: false, reason: 'quality_standard_model' },
       temperature: 0.3,
-      maxOutputTokens: 8192,
+      maxOutputTokens: 4096,
       logLabel: 'Q&A LLM request',
     });
   };
@@ -662,7 +665,7 @@ ${DIRECT_ANSWER_RULES}
 ${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
 Question: ${options.question}
 Return strict JSON only: {"answer":"..."}`;
- for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable, in the wrong language, or merely deferred to an officer/packet instead of answering. Give the concrete direct answer first with dates/steps. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:8192,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)&&!(i===0&&isDeferralOnlyAnswer(a))) return {answer:a.slice(0,16000),meta:r.meta};}
+ for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable, in the wrong language, or merely deferred to an officer/packet instead of answering. Give the concrete direct answer first with dates/steps. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:4096,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)&&!(i===0&&isDeferralOnlyAnswer(a))) return {answer:a.slice(0,16000),meta:r.meta};}
  return {answer:null};
 }
 
@@ -868,13 +871,13 @@ async function callGeminiVision(options: {
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: 4096,
-        responseMimeType: 'application/json',
+        ...(model.includes('lite') ? {} : { responseMimeType: 'application/json' }),
         // Thinking tokens count toward maxOutputTokens on Gemini 2.5:
         // a 1024 thinking budget truncated the Bangla JSON reply
         // (finishReason MAX_TOKENS), so validation failed on every
         // retry and farmers saw 'photo could not be analysed'.
         // Vision JSON needs no thinking; disable it.
-        ...(supportsThinkingConfig(model) ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+        ...(supportsThinkingConfig(model) && !model.includes('lite') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       },
     };
 
