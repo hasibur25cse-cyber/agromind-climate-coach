@@ -160,6 +160,30 @@ export function supportsThinkingConfig(model: string): boolean {
   return /^gemini-2\.[5-9]/.test(model.trim().toLowerCase()) || /^gemini-[3-9]/.test(model.trim().toLowerCase());
 }
 
+
+/**
+ * Gemini generateContent with self-healing retries.
+ * Live 2026-12-16: gemini-3.8-flash intermittently 503 (high demand) and
+ * the gemini-3.5-flash-lite fallback returned 400 INVALID_ARGUMENT for
+ * the full generationConfig (thinkingConfig/responseMimeType), so every
+ * text/vision call failed and users got excerpt dumps / OCR errors.
+ * On 400 retry once with a minimal generationConfig; on 503/429 wait
+ * briefly and retry once. This covers assistant, officer, active
+ * analysis, diagnosis and OCR (all share these two callers).
+ */
+async function geminiGenerate(url:string, apiKey:string, body:Record<string,unknown>, timeoutMs:number):Promise<Response>{
+ const send=(b:Record<string,unknown>)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},body:JSON.stringify(b),signal:AbortSignal.timeout(timeoutMs)});
+ let response=await send(body);
+ if(response.status===503){await new Promise(r=>setTimeout(r,1200)); response=await send(body);}
+ if(response.status===400){
+   const cfg=(body.generationConfig??{}) as Record<string,unknown>;
+   const minimal={...body,generationConfig:{temperature:cfg.temperature??0.3,maxOutputTokens:cfg.maxOutputTokens??4096}};
+   response=await send(minimal);
+   if(response.status===503){await new Promise(r=>setTimeout(r,1200)); response=await send(minimal);}
+ }
+ return response;
+}
+
 /** Join all non-thought text parts (Gemini 2.5 may split the reply). */
 function geminiText(payload: GeminiResponse): string | null {
   const parts = payload.candidates?.[0]?.content?.parts ?? [];
@@ -316,19 +340,13 @@ async function callTextLlm(options: {
       break;
     }
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': env.LLM_API_KEY,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(attemptTimeoutMs),
-      });
+      const response = await geminiGenerate(url, env.LLM_API_KEY, body, attemptTimeoutMs);
 
       if (!response.ok) {
+        const errBody=(await (response.clone?response.clone().json():response.json()).catch(()=>null)) as {error?:{status?:string;message?:string}}|null;
+        recordAiFailure({label:options.logLabel,model,status:response.status,apiStatus:errBody?.error?.status??null,message:errBody?.error?.message??null,failureReason:`http_${response.status}`});
         logger.warn(
-          { status: response.status, model, attempt },
+          { status: response.status, model, attempt, apiStatus: errBody?.error?.status },
           `${options.logLabel} failed on this model; trying fallback model if any`,
         );
         lastFailure = {
@@ -850,15 +868,7 @@ async function callGeminiVision(options: {
       break;
     }
     try {
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(attemptTimeoutMs),
-      });
+      const response = await geminiGenerate(url, apiKey, body as Record<string,unknown>, attemptTimeoutMs);
 
       if (!response.ok) {
         const errBody = (await response.json().catch(() => null)) as { error?: { status?: string; message?: string } } | null;

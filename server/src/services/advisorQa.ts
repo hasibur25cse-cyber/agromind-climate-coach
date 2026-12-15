@@ -112,14 +112,13 @@ export function fallbackAnswer(language: SupportedLanguage, chunks: RetrievedQaC
       : 'No verified information in our collection matches this question, so no answer is being guessed. Asking again with the crop name, growth stage and symptoms improves the match — for example: "What should I do if aman rice leaves turn yellow at flowering?" If it is urgent, please ask your local agriculture officer.';
   }
 
-  const excerpts = chunks
-    .slice(0, 3)
-    .map((chunk) => `• ${chunk.text} (${chunk.publisher})`)
-    .join('\n');
-
+  // Never dump raw (often English) excerpts as the answer: sources are
+  // shown separately in the UI. This path only runs when every LLM
+  // attempt failed; give a direct Bangla next step, not excerpt text.
+  void chunks;
   return language === 'bn'
-    ? `যাচাইকৃত সূত্র থেকে আপনার প্রশ্নের প্রাসঙ্গিক তথ্য:\n${excerpts}\nসরাসরি সিদ্ধান্তের আগে স্থানীয় কৃষি কর্মকর্তার সাথে যাচাই করে নিন।`
-    : `Relevant information from verified sources:\n${excerpts}\nPlease confirm with your local agriculture officer before acting.`;
+    ? 'দুঃখিত, এই মুহূর্তে সরাসরি উত্তর তৈরি করা যাচ্ছে না। একটু পরে একই প্রশ্নটি আবার পাঠান — ফসলের নাম ও আপনার জেলার নাম যোগ করলে উত্তর আরও নির্দিষ্ট হবে। জরুরি হলে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
+    : 'Sorry, a direct answer could not be generated right now. Please send the same question again in a moment — adding the crop name and your district makes the answer more specific. If it is urgent, please ask your local agriculture officer.';
 }
 
 /* ------------------------------------------------------------------ */
