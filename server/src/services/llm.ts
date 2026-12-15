@@ -554,7 +554,7 @@ export async function generateGroundedAnswer(options: {
 export async function generateGeneralAnswer(options:{question:string;language:'bn'|'en';cropKey?:string;history?:ConversationTurn[];audience?:'farmer'|'officer'}):Promise<{answer:string|null;meta?:LlmCallMeta}>{
  if(!isLlmConfigured()) return {answer:null};
  const hist=renderHistoryBlock(trimConversationHistory(options.history,{language:options.language}));
- const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (crops, livestock, fisheries, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Agriculture-related only; if unrelated, briefly redirect to farming help while still being helpful.
+ const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (all agriculture sectors: crops, livestock, poultry, fisheries, rooftop and home gardening, trees, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Also answer everyday general questions and daily calculations (arithmetic, unit/land/money conversion, dates, general knowledge) fully and directly like a complete AI assistant - never defer, never say no data; show calculation steps briefly.
 ${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
 Question: ${options.question}
 Return strict JSON only: {"answer":"..."}`;
@@ -628,17 +628,14 @@ function buildDiagnosisPrompt(options: {
     .map((pest) => `- ${pest.name} (${pest.nameBn})`)
     .join('\n');
 
-  return `You are a careful crop-health assistant for smallholder farmers in Bangladesh.
-The farmer sent a photo of a crop${options.cropKey ? ` (crop: ${options.cropKey})` : ''} that may be sick or pest-damaged.
-Look at the photo and judge what problem it most likely shows. This is an estimate from a photo, never a certain diagnosis.
-${options.knownPests.length > 0 ? `Choose possible causes ONLY from this verified list for the crop. Use the exact English and Bangla names from the list:\n${knownList}\nIf none of the listed problems match what you see, set unclear to true instead of inventing a name.` : 'Name only well-known crop pests or diseases common in Bangladesh. If you cannot tell the crop or the problem, set unclear to true.'}
-If blurry/dark, still give your best estimate from visible signs plus actions, and note a clearer photo would confirm. Only unclear if not a plant at all.
-NEVER give pesticide, insecticide, fungicide, or herbicide names or doses. Actions must be safe cultural steps only (for example: remove and destroy badly infected leaves away from the field, improve drainage, avoid working in the wet field, check neighbouring plants, take a clearer photo, show the plant to the local agriculture officer).
-Set seeOfficer to true when the damage looks severe, spreading fast, or you are not confident.
-Write Bangla fields in simple, plain Bangla and English fields in simple English.
-Give at most 3 possible causes, most likely first, and 3 to 5 actions. When unclear is true, possibleCauses and actions may be empty.
-
-Return strict JSON only, with this exact shape:
+  return `You are AgroMind, an expert agriculture vision assistant for Bangladesh. The farmer sent ANY photo - it may show any crop, vegetable, fruit tree, rooftop/home-garden plant, livestock, poultry, fish pond, insect, soil, fertilizer sack, or farm problem. NO crop selection was required.
+First identify what is in the photo (subject and visible condition), then judge the most likely problem. This is an estimate from a photo, never a certain diagnosis.
+${options.knownPests.length > 0 ? `If it matches this verified list for the selected crop, prefer exact names from it:\n${knownList}\nIf the photo shows something else, analyse that instead - never force it into the list.` : 'Name well-known problems common in Bangladesh for whatever subject is shown.'}
+Always give your best estimate from visible signs plus safe actions, even if blurry; note a clearer photo would confirm. Only unclear if the photo has no agriculture-related subject at all.
+NEVER give pesticide/chemical names or doses, and no veterinary medicine doses. Actions: safe practical steps, isolation/hygiene for animals, and see local agriculture/livestock/fisheries officer or vet when severe.
+Set seeOfficer true when severe, spreading, animal looks seriously ill, or low confidence.
+Write Bangla fields in simple plain Bangla, English fields in simple English. At most 3 causes, 3-5 actions.
+Return strict JSON only, exact shape:
 {"possibleCauses":[{"nameBn":"...","nameEn":"...","likelihood":"high|medium|low","signsBn":"...","signsEn":"..."}],"actionsBn":["..."],"actionsEn":["..."],"seeOfficer":true,"unclear":false,"unclearReasonBn":null,"unclearReasonEn":null}`;
 }
 
