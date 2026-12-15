@@ -170,6 +170,60 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // Request parsing
   app.use(cookieParser());
+
+  // CSRF origin guard. Production auth cookies are SameSite=None (the
+  // Vercel client and Render API are cross-site), so the browser WILL
+  // attach the cookie to cross-site form posts; CORS alone only stops
+  // the attacker reading the response, not the state change itself
+  // (e.g. a urlencoded POST to /api/farms or DELETE /api/me). Browsers
+  // always send Origin on mutating cross-site requests, so: for a
+  // mutating request that carries the auth cookie (ambient authority —
+  // `authenticate` prefers the cookie even over a Bearer header) or
+  // targets /api/auth/* (login CSRF), a present Origin/Referer must be
+  // an allowed CORS origin or this API's own host (same-origin SPA).
+  // No Origin at all means a non-browser client (curl/MCP/tests),
+  // which has no ambient cookie authority to abuse. Bearer-only
+  // requests are untouched.
+  const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (!MUTATING_METHODS.has(req.method)) return next();
+    const hasCookieToken =
+      typeof req.cookies?.token === 'string' && req.cookies.token.length > 0;
+    // Explicit Bearer with no cookie: no ambient authority, never CSRF.
+    if (!hasCookieToken && req.headers.authorization?.startsWith('Bearer ')) return next();
+    if (!hasCookieToken && !req.path.startsWith('/api/auth/')) return next();
+    let origin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (!origin && typeof req.headers.referer === 'string') {
+      try {
+        origin = new URL(req.headers.referer).origin;
+      } catch {
+        origin = undefined;
+      }
+    }
+    if (!origin) return next();
+    if (allowedOrigins.has(normalizeOrigin(origin))) return next();
+    try {
+      const originHost = new URL(origin).host;
+      const forwardedHost =
+        typeof req.headers['x-forwarded-host'] === 'string'
+          ? req.headers['x-forwarded-host'].split(',')[0].trim()
+          : undefined;
+      if (originHost && (originHost === req.headers.host || originHost === forwardedHost)) {
+        return next();
+      }
+    } catch {
+      // Unparseable Origin (e.g. the literal "null" from a sandboxed
+      // iframe) is never an allowed origin.
+    }
+    res.status(403).json({
+      success: false,
+      error: {
+        code: 'CSRF_ORIGIN_MISMATCH',
+        message: 'Request origin is not allowed for this action.',
+        requestId: req.id,
+      },
+    });
+  });
   // Community posts can carry a base64 photo (validated server-side, ~2 MB
   // decoded cap), so this path gets a larger JSON body limit than the rest
   // of the API. This parser runs first for /api/community; the global parser
