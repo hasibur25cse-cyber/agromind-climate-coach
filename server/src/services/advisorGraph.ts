@@ -13,7 +13,7 @@ import {
   type RetrievedQaChunk,
 } from './qaRetrieval.js';
 import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
-import { findUnsupportedClaims } from './groundingCheck.js';
+import { findUnsupportedClaims, isDeferralOnlyAnswer } from './groundingCheck.js';
 import { seasonKeyForDate } from './cropRecommend.js';
 import { inferCropKeyFromText } from '../data/crops.js';
 import { logger } from '../config/logger.js';
@@ -288,6 +288,11 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
     const { draft, firstDraft, generationAttempt } = state;
 
     if (generationAttempt === 0) {
+      // Deferral-only draft ("ask the officer", no concrete answer):
+      // reject outright so the graph routes to the general direct answer.
+      if (draft && isDeferralOnlyAnswer(draft.answer)) {
+        return { unsupportedClaims: [], draft: null, finalDraft: null, visited: ['grounding_check'] };
+      }
       const unsupported = draft ? findUnsupportedClaims(draft.answer, chunkTexts, state.options.question) : [];
       return {
         unsupportedClaims: unsupported,
@@ -298,7 +303,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
 
     if (draft) {
       const unsupported = findUnsupportedClaims(draft.answer, chunkTexts, state.options.question);
-      if (unsupported.length === 0) {
+      if (unsupported.length === 0 && !isDeferralOnlyAnswer(draft.answer)) {
         return { unsupportedClaims: [], finalDraft: draft, visited: ['grounding_check'] };
       }
       // Still unsupported: never serve sentence-stripped mutilated text

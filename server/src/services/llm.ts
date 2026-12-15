@@ -3,6 +3,8 @@ import { answerMatchesLanguage, containsBangla } from './answerLanguage.js';
 
 export { answerMatchesLanguage, containsBangla, resolveAnswerLanguage } from './answerLanguage.js';
 import { logger } from '../config/logger.js';
+import { isDeferralOnlyAnswer } from './groundingCheck.js';
+export { isDeferralOnlyAnswer } from './groundingCheck.js';
 import type { RetrievedChunk } from './retrieval.js';
 import {
   getOrCreateContextCache,
@@ -392,6 +394,17 @@ async function callTextLlm(options: {
 }
 
 /**
+ * Direct-answer contract for EVERY AI surface (assistant, officer, active
+ * analysis, diagnosis). The farmer asked because they need the answer now:
+ * a reply whose main content is "ask the officer / check the packet" is a
+ * failed answer, however polite. Concrete timing from well-established
+ * Bangladesh crop-calendar knowledge is given first and labelled an
+ * estimate; only chemical doses stay un-invented.
+ */
+export const DIRECT_ANSWER_RULES = `DIRECT ANSWER FIRST (mandatory): The FIRST sentence must directly answer the exact question with concrete specifics — dates/months, steps, or the calculation result. Never make "ask the local agriculture officer", "check the packet/label instructions", or "consult an expert" the main answer; at most one short optional final line after a complete answer, and preferably omit it. If verified excerpts lack the detail, use well-established general Bangladesh agronomy knowledge and label it an estimate (আনুমানিক) that varies by district/variety — do not withhold the answer for missing excerpts.
+Bangladesh rice calendar (general estimate): Boro — seedbed late November–December, transplant mid-December–January (late varieties into early February), harvest April–May. Aman — seedbed June–July, transplant July–August, harvest November–December. Aus — seedbed March–April, transplant April–May, harvest July–August. For any "when to plant/start" question, state the relevant month range in the first sentence and say whether now is the right time.`;
+
+/**
  * Advice prompt split for context caching: `stable` (instructions +
  * verified excerpts) is cacheable; `dynamic` (this farm's risk values)
  * changes per request. Uncached, the two are concatenated.
@@ -409,6 +422,7 @@ Write in ${context.language === 'en' ? 'English' : 'simple, plain Bangla'}.
 Use ONLY the verified source excerpts listed below. Do not add pesticide names, doses, varieties, numbers, or claims that are not present in the excerpts.
 Do not invent weather values. You may refer to the supplied risk explanation.
 Produce 3 to 5 short, concrete, imperative actions a farmer can take now.
+${DIRECT_ANSWER_RULES}
 Each action must cite the excerpt it is based on using chunkIndex.
 Also write whyThisAdvice: 2 to 3 sentences linking the supplied weather risk to the cited guidance.
 
@@ -513,8 +527,9 @@ function buildAnswerPromptParts(options: {
   const stable = `${audienceLine}
 Answer in ${options.language === 'en' ? 'English' : 'simple, plain Bangla'}. The whole answer must be in that language${options.language === 'bn' ? ' (Bangla script); do not answer in English' : ''}.
 Answer THIS exact question fully and directly, like a knowledgeable agriculture expert. Do not give a generic overview; every part of the answer must address what was actually asked. If the excerpts do not address the question, rely on general knowledge for the answer instead of repeating excerpt content. Prefer the verified excerpts below and cite them via sourceIndexes; you may add well-established general agronomy knowledge (symptoms, causes, cultural/IPM steps, timing, prevention) so the farmer always gets a complete useful answer — never refuse or defer. NEVER invent pesticide/chemical doses or specific product doses; for chemical dose, explain safe principles, label reading and officer confirmation instead of a number. Be specific, practical, step-by-step.
-${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. If a helpful detail has no matching excerpt text, leave it out instead of approximating it.' : ''}
-${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Tell the farmer to ask the local agriculture officer and follow the product label.' : ''}
+${DIRECT_ANSWER_RULES}
+${options.strictGrounding ? 'STRICT GROUNDING MODE: a previous draft contained a number, product name, or variety name that does not appear in the excerpts and was rejected. Copy every number, product name, and variety name EXACTLY as written in the excerpts. Calendar timing (month/date ranges) from the rice calendar above may still be given, labelled an estimate; other helpful details with no matching excerpt text are left out instead of approximated.' : ''}
+${options.escalate ? 'The question asks about pesticide, insecticide, fungicide, herbicide, or another chemical dose. Do not give a dose. Give direct safe non-chemical steps first; only as a final line mention officer confirmation and the product label.' : ''}
 
 Verified source excerpts:
 ${numberedChunks}`;
@@ -643,10 +658,11 @@ export async function generateGeneralAnswer(options:{question:string;language:'b
  if(!isLlmConfigured()) return {answer:null};
  const hist=renderHistoryBlock(trimConversationHistory(options.history,{language:options.language}));
  const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (all agriculture sectors: crops, livestock, poultry, fisheries, rooftop and home gardening, trees, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Also answer ANY other question the person asks - personal, family, health-general, education, money, everyday life, general knowledge, daily calculations (arithmetic, unit/land/money conversion, dates) - fully and directly like a complete AI assistant; never refuse because it is outside agriculture, never defer, never say no data; show calculation steps briefly. CRITICAL: answer THIS exact question specifically. Do not give generic agriculture advice when the question is about something else, do not repeat a previous answer, and use conversation history only when it is relevant to this question. If the question has numbers, compute with those exact numbers.
+${DIRECT_ANSWER_RULES}
 ${hist?hist+'\n':''}Crop: ${options.cropKey??'not specified'}
 Question: ${options.question}
 Return strict JSON only: {"answer":"..."}`;
- for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable or in the wrong language. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:8192,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)) return {answer:a.slice(0,16000),meta:r.meta};}
+ for(let i=0;i<2;i++){const p=i===0?prompt:`${prompt}\nIMPORTANT: the previous reply was unusable, in the wrong language, or merely deferred to an officer/packet instead of answering. Give the concrete direct answer first with dates/steps. Answer THIS question again, entirely in ${options.language==='bn'?'Bangla (Bangla script)':'English'}, as strict JSON.`; const r=await callTextLlm({prompt:p,temperature:0.3,maxOutputTokens:8192,logLabel:'General Q&A LLM request'}); if(!r.text) continue; const a=salvageAnswerText(r.text); if(a&&answerMatchesLanguage(a,options.language)&&!(i===0&&isDeferralOnlyAnswer(a))) return {answer:a.slice(0,16000),meta:r.meta};}
  return {answer:null};
 }
 
@@ -720,7 +736,7 @@ function buildDiagnosisPrompt(options: {
 First identify what is in the photo (subject and visible condition), then judge the most likely problem. This is an estimate from a photo, never a certain diagnosis.
 ${options.knownPests.length > 0 ? `If it matches this verified list for the selected crop, prefer exact names from it:\n${knownList}\nIf the photo shows something else, analyse that instead - never force it into the list.` : 'Name well-known problems common in Bangladesh for whatever subject is shown.'}
 Always give your best estimate from visible signs plus safe actions, even if blurry; note a clearer photo would confirm. Only unclear if the photo has no agriculture-related subject at all.
-NEVER give pesticide/chemical names or doses, and no veterinary medicine doses. Actions: safe practical steps, isolation/hygiene for animals, and see local agriculture/livestock/fisheries officer or vet when severe.
+NEVER give pesticide/chemical names or doses, and no veterinary medicine doses. Actions: direct safe practical steps first (what to do today, in order); officer/vet only as an extra when severe, never instead of actions.
 Set seeOfficer true when severe, spreading, animal looks seriously ill, or low confidence.
 Write Bangla fields in simple plain Bangla, English fields in simple English. At most 3 causes, 3-5 actions.
 Return strict JSON only, exact shape:

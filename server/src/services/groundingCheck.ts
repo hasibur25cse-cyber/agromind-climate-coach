@@ -69,7 +69,32 @@ export function findUnsupportedClaims(answer: string, chunkTexts: string[], ques
   // counts) are supported by definition — stripping every sentence that
   // repeats them mutilated calculation answers into generic text.
   const corpus = normalize([...chunkTexts, question].join('\n')).replace(/,/g, '');
-  return extractConcreteClaims(answer).filter((claim) => !corpus.includes(claim.replace(/,/g, '')));
+  // Calendar timing is well-established general knowledge (labelled an
+  // estimate in the answer), not a fabricated figure: day-of-month numbers
+  // next to a month name and durations (days/weeks/months) are supported
+  // even when the excerpt never mentions them. Without this, every
+  // "plant in mid-December–January, seedlings 35–45 days" sentence was
+  // stripped and only the "ask the officer" remainder survived. Dose-like
+  // numbers (kg, ml, %, per-decimal) remain fully checked.
+  const normalizedAnswer = normalize(answer);
+  const calendarNumbers = new Set<string>();
+  const monthNames =
+    'জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|বৈশাখ|জ্যৈষ্ঠ|আষাঢ়|শ্রাবণ|ভাদ্র|আশ্বিন|কার্তিক|অগ্রহায়ণ|পৌষ|মাঘ|ফাল্গুন|চৈত্র|january|february|march|april|may|june|july|august|september|october|november|december';
+  for (const match of normalizedAnswer.matchAll(
+    new RegExp(`(\\d{1,2})\\s*(?:${monthNames})|(?:${monthNames})\\s*(\\d{1,2})`, 'gi'),
+  )) {
+    calendarNumbers.add(match[1] ?? match[2]);
+  }
+  for (const match of normalizedAnswer.matchAll(
+    /(\d+(?:\.\d+)?)\s*(?:-|–|—|থেকে)?\s*(?:\d+(?:\.\d+)?\s*)?(?:দিন|সপ্তাহ|মাস|days?|weeks?|months?)/gi,
+  )) {
+    calendarNumbers.add(match[1]);
+    const rangeEnd = /(\d+(?:\.\d+)?)\s*(?:দিন|সপ্তাহ|মাস|days?|weeks?|months?)/i.exec(match[0]);
+    if (rangeEnd) calendarNumbers.add(rangeEnd[1]);
+  }
+  return extractConcreteClaims(answer).filter(
+    (claim) => !calendarNumbers.has(claim) && !corpus.includes(claim.replace(/,/g, '')),
+  );
 }
 
 const SENTENCE_SPLIT = /(?<=[।.!?])\s+|\n+/;
@@ -90,4 +115,15 @@ export function stripUnsupportedSentences(answer: string, unsupportedClaims: str
       return !unsupportedClaims.some((claim) => normalizedSentence.includes(claim));
     });
   return kept.join(' ').trim();
+}
+
+/** True when an answer mainly defers to an officer/packet with no concrete
+ * timing or specifics — such drafts are rejected and regenerated/general. */
+export function isDeferralOnlyAnswer(answer: string): boolean {
+  const defers =
+    /কর্মকর্তার পরামর্শ|অফিসারের পরামর্শ|কৃষি অফিসার|প্যাকেটের গায়ে|লেবেলের নির্দেশ|ask (your |the )?(local )?(agriculture )?officer|consult (an?|the) (officer|expert)|check the (packet|label)/i.test(answer);
+  if (!defers) return false;
+  const concrete =
+    /জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর|বৈশাখ|জ্যৈষ্ঠ|আষাঢ়|শ্রাবণ|ভাদ্র|আশ্বিন|কার্তিক|অগ্রহায়ণ|পৌষ|মাঘ|ফাল্গুন|চৈত্র|january|february|march|april|may|june|july|august|september|october|november|december|\d+\s*(দিন|সপ্তাহ|মাস|days?|weeks?|months?)/i.test(answer);
+  return !concrete;
 }

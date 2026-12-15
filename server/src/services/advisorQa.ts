@@ -21,7 +21,7 @@ import { buildHydeRetrievalQuery } from './ragUpgrades.js';
 import { trimConversationHistory, type ConversationTurn } from './tokenOptimization.js';
 import { retrieveVerifiedChunksForQuestion, type QaRetrievalContext, type RetrievedQaChunk } from './qaRetrieval.js';
 import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
-import { findUnsupportedClaims } from './groundingCheck.js';
+import { findUnsupportedClaims, isDeferralOnlyAnswer } from './groundingCheck.js';
 import { detectPromptInjection } from './promptGuard.js';
 import { recommendCrops, seasonKeyForDate, type SeasonKey } from './cropRecommend.js';
 import { evaluateFertilizerDose } from '../risk/fertilizerDose.js';
@@ -469,14 +469,14 @@ async function generateCheckedAnswer(options: {
   const chunkTexts = options.chunks.map((chunk) => chunk.text);
 
   const first = await generateGroundedAnswer({ ...options, escalate: false });
-  if (!first.draft) return null;
+  if (!first.draft || isDeferralOnlyAnswer(first.draft.answer)) return null; // deferral -> general direct answer
   if (findUnsupportedClaims(first.draft.answer, chunkTexts, options.question).length === 0) {
     return { draft: first.draft, meta: first.meta };
   }
 
   logger.info('Advisor self-check rejected a draft with unsupported claims; regenerating with strict grounding');
   const second = await generateGroundedAnswer({ ...options, escalate: false, strictGrounding: true });
-  if (second.draft && findUnsupportedClaims(second.draft.answer, chunkTexts, options.question).length === 0) {
+  if (second.draft && !isDeferralOnlyAnswer(second.draft.answer) && findUnsupportedClaims(second.draft.answer, chunkTexts, options.question).length === 0) {
     return { draft: second.draft, meta: second.meta };
   }
   // Still unsupported: do NOT strip sentences and serve the mutilated
