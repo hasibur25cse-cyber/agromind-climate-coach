@@ -27,10 +27,14 @@ const emptyToUndefined = (value: unknown): unknown =>
 const optionalEmail = z.preprocess(emptyToUndefined, z.string().trim().email().optional());
 const urlWithDefault = (fallback: string) =>
   z.preprocess(emptyToUndefined, z.string().trim().url().default(fallback));
+/** Blank optional-with-default values (left empty on Render / copied from
+ * .env.example) must fall back to the default, never crash boot. */
+const stringWithDefault = (fallback: string) =>
+  z.preprocess(emptyToUndefined, z.string().trim().min(1).default(fallback));
 
 export const envSchema = z.object({
-  PORT: z.coerce.number().int().min(1).max(65535).default(5000),
-  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  PORT: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(65535).default(5000)),
+  NODE_ENV: z.preprocess(emptyToUndefined, z.enum(['development', 'production', 'test']).default('development')),
   MONGODB_URI: z.string().min(1, {
     message:
       'MONGODB_URI is required. How to get it: Set up a free cloud cluster at https://www.mongodb.com/cloud/atlas or run local MongoDB (e.g. mongodb://127.0.0.1:27017/agromind).',
@@ -39,16 +43,16 @@ export const envSchema = z.object({
     message:
       'JWT_SECRET must be at least 16 characters. How to get it: Generate one using `node -e "console.log(require(\x27crypto\x27).randomBytes(32).toString(\x27hex\x27))"` or `openssl rand -base64 32`.',
   }),
-  CLIENT_URL: z.string().default('http://localhost:5173'),
+  CLIENT_URL: stringWithDefault('http://localhost:5173'),
   // Production default is Gemini (cloud). 'ollama' switches the text LLM to a
   // locally-running Ollama server for offline/local use — see docs/local-llm.md.
   // With no LLM_* env set, behaviour is exactly as before (Gemini).
-  LLM_PROVIDER: z.enum(['gemini', 'ollama', 'openai', 'anthropic', 'mock']).default('gemini'),
+  LLM_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['gemini', 'ollama', 'openai', 'anthropic', 'mock']).default('gemini')),
   LLM_API_KEY: z.string().optional().default(''),
-  LLM_MODEL: z.string().default('gemini-2.5-flash'),
+  LLM_MODEL: stringWithDefault('gemini-3.8-flash'),
   // Local LLM (only used when LLM_PROVIDER=ollama). No API key needed.
   OLLAMA_BASE_URL: urlWithDefault('http://127.0.0.1:11434'),
-  OLLAMA_MODEL: z.string().default('qwen2.5:3b'),
+  OLLAMA_MODEL: stringWithDefault('qwen2.5:3b'),
   NASA_POWER_BASE_URL: urlWithDefault('https://power.larc.nasa.gov/api'),
   ADMIN_EMAIL: optionalEmail,
   ADMIN_PASSWORD: z.string().min(8).optional(),
@@ -98,7 +102,7 @@ export const envSchema = z.object({
   // LLM_PROVIDER=gemini); with no key at all, retrieval stays keyword-based
   // and the agents return their honest structured no-LLM fallback.
   GEMINI_API_KEY: z.string().optional(),
-  EMBEDDING_MODEL: z.string().default('text-embedding-004'),
+  EMBEDDING_MODEL: stringWithDefault('text-embedding-004'),
   // Advisor Q&A pipeline engine (Track 3, 2026-12-12): 'langgraph' runs the
   // intent → retrieval → corrective-retry → grounding-self-check StateGraph
   // (services/advisorGraph.ts); 'legacy' runs the original sequential
@@ -106,7 +110,7 @@ export const envSchema = z.object({
   // produce identical results; the flag is a rollback switch, not a feature
   // gate. Default 'langgraph' — the existing advisor test suite passes
   // unchanged against the graph (see tests/advisorGraph.test.ts parity).
-  ADVISOR_ENGINE: z.enum(['langgraph', 'legacy']).default('langgraph'),
+  ADVISOR_ENGINE: z.preprocess(emptyToUndefined, z.enum(['langgraph', 'legacy']).default('langgraph')),
   // --- Round-3 track D: automated flows + formats (all optional) ---
   // In-server scheduler (risk-alert push + market board-check reminder).
   // OFF unless SCHEDULER_ENABLED=true; cron expressions are 5-field,
