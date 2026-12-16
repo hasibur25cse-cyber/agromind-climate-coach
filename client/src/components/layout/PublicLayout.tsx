@@ -127,7 +127,7 @@ export function PublicLayout() {
             </div>
           ) : null}
       </header>
-      <main id="main-content" className="flex-1" key={location.pathname}>
+      <main id="main-content" tabIndex={-1} className="flex-1" key={location.pathname}>
         <div className="container pt-4 empty:hidden">
           <OfflineBanner />
         </div>
