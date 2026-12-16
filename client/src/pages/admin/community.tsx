@@ -14,7 +14,7 @@ import { useAdminCommunityPosts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
-import { formatDateTime } from '@/lib/utils';
+import { formatDateTime, safeExternalUrl } from '@/lib/utils';
 import type { AdminCommunityPost } from '@/api/types';
 import { AdminPager } from './pager';
 
@@ -73,11 +73,11 @@ function CommunityPostCard({ post }: { post: AdminCommunityPost }) {
           {post.media ? (
             <span>
               {post.media.type === 'photo' ? t('admin.mediaPhoto') : t('admin.mediaVideo')}
-              {post.media.url ? (
+              {safeExternalUrl(post.media.url) ? (
                 <>
                   {' · '}
                   <a
-                    href={post.media.url}
+                    href={safeExternalUrl(post.media.url) ?? undefined}
                     target="_blank"
                     rel="noreferrer"
                     className="underline underline-offset-4"
