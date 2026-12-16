@@ -25,6 +25,7 @@ const navItems = [
   { to: '/#faq', labelKey: 'landing.nav.faq' },
   { to: '/about-ai', labelKey: 'nav.aboutAi' },
   { to: '/docs', labelKey: 'docs.navLabel' },
+  { to: '/demo', labelKey: 'showcase.navDemo' },
 ];
 
 export function PublicLayout() {
@@ -166,6 +167,8 @@ export function PublicFooter() {
             <ul className="mt-3 space-y-2 text-sm text-primary-foreground/75">
               <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai">{t('nav.aboutAi')}</Link></li>
               <li><Link className="hover:text-primary-foreground hover:underline" to="/docs">{t('docs.navLabel')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/demo">{t('showcase.navDemo')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/pitch">{t('showcase.navPitch')}</Link></li>
               <li><Link className="hover:text-primary-foreground hover:underline" to="/#sources">{t('landing.nav.sources')}</Link></li>
               <li><Link className="hover:text-primary-foreground hover:underline" to="/#faq">{t('landing.nav.faq')}</Link></li>
               <li><Link className="hover:text-primary-foreground hover:underline" to="/design">{t('landing.footer.design')}</Link></li>

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import {
   BookOpenCheck,
   Bot,
+  ClipboardList,
   Handshake,
   Inbox,
   LayoutDashboard,
@@ -123,6 +124,12 @@ const navItems: NavItem[] = [
     to: '/admin/market',
     labelKey: 'nav.marketData',
     icon: TrendingUp,
+    roles: ['admin'],
+  },
+  {
+    to: '/admin/my-plans',
+    labelKey: 'myPlans.nav',
+    icon: ClipboardList,
     roles: ['admin'],
   },
 
