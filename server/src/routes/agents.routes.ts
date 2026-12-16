@@ -24,7 +24,7 @@ import { AppError } from '../middleware/AppError.js';
 const router = Router();
 
 const agentQuestionSchema = z.object({
-  question: z.string().trim().min(3).max(4000),
+  question: z.string().trim().min(1).max(4000),
   language: z.enum(['bn', 'en']).default('bn'),
   cropKey: z.string().trim().max(40).optional(),
   district: z.string().trim().max(60).optional(),

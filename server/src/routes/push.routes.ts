@@ -4,18 +4,22 @@ import { PushSubscription } from '../models/PushSubscription.js';
 import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { getVapidPublicKey, isPushConfigured, sendPushToUser } from '../services/push.js';
+import { isSafeWebhookUrl } from '../services/webhooks.js';
 
 const router = Router();
 
 const subscribeSchema = z.object({
-  // Push endpoints are always HTTPS in real browsers; anything else is
-  // an SSRF attempt against the server's outbound POST.
+  // Push endpoints are always public HTTPS in real browsers (FCM /
+  // Mozilla / Apple push services). HTTPS alone is not enough: an
+  // authenticated user could register https://169.254.169.254/… or a
+  // loopback/private address and POST /api/push/test would make the
+  // server POST to it — the same SSRF the webhook guard rejects.
   endpoint: z
     .string()
     .trim()
     .url()
     .max(2048)
-    .refine((value) => value.startsWith('https://'), 'Push endpoint must be HTTPS'),
+    .refine((value) => isSafeWebhookUrl(value), 'Push endpoint must be a public HTTPS URL'),
   keys: z.object({
     p256dh: z.string().trim().min(1).max(512),
     auth: z.string().trim().min(1).max(512),

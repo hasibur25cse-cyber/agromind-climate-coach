@@ -8,6 +8,7 @@ import { AppError } from '../middleware/AppError.js';
 import { diagnosePhoto } from '../services/diagnosis.js';
 import { readFertilizerLabel } from '../services/fertilizerOcr.js';
 import { appendEvalLog } from '../services/evalLog.js';
+import { imageBytesMatchClaimedType } from '../services/imageSignature.js';
 
 const router = Router();
 
@@ -39,12 +40,15 @@ function parseAssistantImage(imageDataUrl: string): { mimeType: string; imageBas
     );
   }
   const imageBase64 = match[2].replace(/\s+/g, '');
-  const bytes = Buffer.from(imageBase64, 'base64').length;
-  if (bytes === 0) {
+  const decoded = Buffer.from(imageBase64, 'base64');
+  if (decoded.length === 0) {
     throw new AppError('Photo appears to be empty', 400, 'INVALID_IMAGE');
   }
-  if (bytes > MAX_DIAGNOSIS_PHOTO_BYTES) {
+  if (decoded.length > MAX_DIAGNOSIS_PHOTO_BYTES) {
     throw new AppError('Photo is too large. Maximum size is 2 MB.', 400, 'IMAGE_TOO_LARGE');
+  }
+  if (!imageBytesMatchClaimedType(match[1], decoded)) {
+    throw new AppError('Photo content does not match its image type', 400, 'INVALID_IMAGE');
   }
   return { mimeType: `image/${match[1] === 'jpg' ? 'jpeg' : match[1]}`, imageBase64 };
 }

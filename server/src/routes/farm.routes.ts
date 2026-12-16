@@ -137,7 +137,11 @@ function assertFarmReadAccess(farm: FarmReadAccessFarm, user: NonNullable<Reques
   const isAdmin = user.role === 'admin';
   const isOfficer = user.role === 'officer';
 
-  if (!isOwner && !isAdmin && !isOfficer) {
+  // Owner always reads their own farm (role may have changed
+  // farmer -> officer after creation; write access already allows it).
+  if (isOwner) return;
+
+  if (!isAdmin && !isOfficer) {
     throw new AppError('Access forbidden to this farm', 403, 'FORBIDDEN');
   }
 
@@ -185,7 +189,10 @@ router.get(
           throw new AppError('Officers may only request their own district', 403, 'FORBIDDEN');
         }
 
-        const scope: Record<string, unknown>[] = [{ assignedOfficer: req.user!.id }];
+        const scope: Record<string, unknown>[] = [
+          { assignedOfficer: req.user!.id },
+          { owner: req.user!.id },
+        ];
         if (ownDistrict) scope.push(...districtMatchClauses(ownDistrict.canonical));
         filter.$or = scope;
       } else if (req.user!.role === 'admin') {

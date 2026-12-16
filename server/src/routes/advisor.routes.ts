@@ -9,7 +9,7 @@ import { askAdvisor } from '../services/advisorQa.js';
 const router = Router();
 
 const askSchema = z.object({
-  question: z.string().trim().min(3).max(4000),
+  question: z.string().trim().min(1).max(4000),
   language: z.enum(['bn', 'en']).default('bn'),
   cropKey: z.string().trim().max(40).optional(),
   farmId: z.string().trim().max(40).optional(),
@@ -25,7 +25,7 @@ const askSchema = z.object({
     .array(
       z.object({
         role: z.enum(['user', 'assistant']),
-        content: z.string().trim().min(1).max(1000),
+        content: z.string().trim().min(1).max(16000), // assistant answers can be long; server trims to window
       }),
     )
     .max(20)

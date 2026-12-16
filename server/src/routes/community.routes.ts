@@ -17,6 +17,7 @@ import { notifyOfficerAdvice } from '../services/push.js';
 import { publishLiveEvent } from '../services/eventBus.js';
 import { dispatchWebhookEvent } from '../services/webhooks.js';
 import { resolveMediaForRead, resolveStoredMedia } from '../services/objectStorage.js';
+import { imageBytesMatchClaimedType } from '../services/imageSignature.js';
 
 const router = Router();
 
@@ -75,12 +76,15 @@ function validateMedia(raw: CreatePostInput['media']): ICommunityMedia | null {
         'INVALID_MEDIA',
       );
     }
-    const bytes = Buffer.from(match[2], 'base64').length;
-    if (bytes === 0) {
+    const decoded = Buffer.from(match[2], 'base64');
+    if (decoded.length === 0) {
       throw new AppError('Photo appears to be empty', 400, 'INVALID_MEDIA');
     }
-    if (bytes > MAX_PHOTO_BYTES) {
+    if (decoded.length > MAX_PHOTO_BYTES) {
       throw new AppError('Photo is too large. Maximum size is 2 MB.', 400, 'MEDIA_TOO_LARGE');
+    }
+    if (!imageBytesMatchClaimedType(match[1], decoded)) {
+      throw new AppError('Photo content does not match its image type', 400, 'INVALID_MEDIA');
     }
     return { type: 'photo', dataUrl };
   }

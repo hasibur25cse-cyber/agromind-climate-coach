@@ -11,6 +11,7 @@ import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
 import { validate } from '../middleware/validate.js';
 import { validateObjectId } from '../middleware/validateObjectId.js';
+import { webhookTestRateLimiter } from '../middleware/rateLimiter.js';
 import { AppError } from '../middleware/AppError.js';
 import { districtsMatch, resolveDistrict } from '../services/districtScope.js';
 import {
@@ -147,6 +148,7 @@ router.delete(
 
 router.post(
   '/:id/test',
+  webhookTestRateLimiter,
   validateObjectId('id'),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

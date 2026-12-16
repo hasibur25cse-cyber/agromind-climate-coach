@@ -61,13 +61,13 @@ const newPasswordSchema = z
   });
 
 const registerSchema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters').max(100),
-  email: z.string().email('Valid email address is required').toLowerCase(),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Valid email address is required').toLowerCase(),
   password: newPasswordSchema,
   role: z.enum(['farmer', 'officer'] as [UserRole, ...UserRole[]]).default('farmer'),
   language: z.enum(['bn', 'en'] as [SupportedLanguage, ...SupportedLanguage[]]).default('bn'),
-  phone: z.string().optional(),
-  district: z.string().optional(),
+  phone: z.string().trim().max(30).optional(),
+  district: z.string().trim().max(100).optional(),
   consent: z.object({
     dataProcessing: z
       .boolean()
@@ -78,12 +78,14 @@ const registerSchema = z.object({
 });
 
 const loginSchema = z.object({
-  email: z.string().email('Valid email is required').toLowerCase(),
-  password: z.string().min(1, 'Password is required'),
+  email: z.string().trim().email('Valid email is required').toLowerCase(),
+  password: z.string().min(1, 'Password is required').max(1024),
 });
 
 const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
+  // Generous cap (legacy passwords predate the 72-byte rule): stops a
+  // megabyte password reaching bcrypt, never rejects a real one.
+  currentPassword: z.string().min(1, 'Current password is required').max(1024),
   // Same rule as registration (registerSchema.password).
   newPassword: newPasswordSchema,
 });

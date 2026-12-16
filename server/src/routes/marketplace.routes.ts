@@ -20,6 +20,7 @@ import { dispatchWebhookEvent } from '../services/webhooks.js';
 import { resolveMediaForRead, resolveStoredMedia } from '../services/objectStorage.js';
 import { cacheDelete, cacheGetJson, cacheSetJson } from '../services/cache.js';
 import { districtMatchClauses, resolveDistrict } from '../services/districtScope.js';
+import { imageBytesMatchClaimedType } from '../services/imageSignature.js';
 
 /**
  * Marketplace (Round 4, track C) — dealer listings, "বিক্রির জন্য" crop
@@ -164,12 +165,15 @@ function validatePhoto(raw: CreateListingInput['media']): ICommunityMedia | null
       'INVALID_MEDIA',
     );
   }
-  const photoBytes = Buffer.from(match[2], 'base64').length;
-  if (photoBytes === 0) {
+  const decoded = Buffer.from(match[2], 'base64');
+  if (decoded.length === 0) {
     throw new AppError('Photo appears to be empty', 400, 'INVALID_MEDIA');
   }
-  if (photoBytes > MAX_PHOTO_BYTES) {
+  if (decoded.length > MAX_PHOTO_BYTES) {
     throw new AppError('Photo is too large. Maximum size is 2 MB.', 400, 'MEDIA_TOO_LARGE');
+  }
+  if (!imageBytesMatchClaimedType(match[1], decoded)) {
+    throw new AppError('Photo content does not match its image type', 400, 'INVALID_MEDIA');
   }
   return { type: 'photo', dataUrl: raw.dataUrl };
 }
