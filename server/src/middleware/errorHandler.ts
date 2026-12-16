@@ -11,6 +11,13 @@ export function errorHandler(
   _next: NextFunction,
 ): void {
   const requestId = req.id || 'unknown';
+  // Streaming responses (SSE) may already have sent headers; writing a
+  // JSON error then throws ERR_HTTP_HEADERS_SENT inside the handler.
+  if (res.headersSent) {
+    logger.error({ err, requestId, url: req.url, method: req.method }, 'Error after headers sent');
+    res.end();
+    return;
+  }
 
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
@@ -70,7 +77,13 @@ export function errorHandler(
   // express.json() failures (malformed JSON / body too large) carry a
   // `type` and `status`; they are client errors, not 500s.
   const bodyError = err as { type?: string; status?: number; statusCode?: number };
-  if (bodyError?.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+  if (
+    bodyError?.type === 'entity.parse.failed' ||
+    // body-parser's JSON SyntaxError carries status 400 + the raw body;
+    // a bare SyntaxError from application code is a real 500, not a
+    // client JSON mistake.
+    (err instanceof SyntaxError && bodyError?.status === 400 && 'body' in err)
+  ) {
     res.status(400).json({
       success: false,
       error: { code: 'INVALID_JSON', message: 'Request body is not valid JSON', requestId },
@@ -81,6 +94,31 @@ export function errorHandler(
     res.status(413).json({
       success: false,
       error: { code: 'PAYLOAD_TOO_LARGE', message: 'Request body is too large', requestId },
+    });
+    return;
+  }
+  // Other body-parser client errors (unsupported charset/encoding,
+  // aborted/invalid entity) carry a 4xx status — not 500s.
+  const bodyStatus = bodyError?.status ?? bodyError?.statusCode;
+  if (
+    typeof bodyError?.type === 'string' &&
+    /^(entity|charset|encoding)\./.test(bodyError.type) &&
+    typeof bodyStatus === 'number' &&
+    bodyStatus >= 400 &&
+    bodyStatus < 500
+  ) {
+    res.status(bodyStatus).json({
+      success: false,
+      error: { code: 'INVALID_REQUEST_BODY', message: 'Request body could not be read', requestId },
+    });
+    return;
+  }
+  // Malformed percent-encoding in the URL path (e.g. /api/farms/%E0%A4)
+  // makes Express's param decoder throw URIError — a client error.
+  if (err instanceof URIError) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'INVALID_URL', message: 'Request URL is malformed', requestId },
     });
     return;
   }

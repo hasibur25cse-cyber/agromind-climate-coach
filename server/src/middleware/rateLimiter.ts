@@ -176,7 +176,27 @@ export function createChangePasswordRateLimiter(overrides: LimiterOverrides = {}
   });
 }
 
+/**
+ * Account deletion re-checks the password, so a stolen session token
+ * could otherwise brute-force it at global-API-limiter speed (and then
+ * delete the account). Same failed-only budget as change-password.
+ */
+export function createDeleteAccountRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: AUTH_WINDOW_MS,
+    max: LOGIN_MAX_FAILED_PER_ACCOUNT_IP,
+    keyGenerator: ipTokenKey,
+    skipSuccessfulRequests: true,
+    handler: tooManyHandler(
+      'Too many failed account-deletion attempts. Please try again in a few seconds (within 30 seconds).',
+      AUTH_WINDOW_MS,
+    ),
+    ...overrides,
+  });
+}
+
 export const changePasswordRateLimiter = createChangePasswordRateLimiter();
+export const deleteAccountRateLimiter = createDeleteAccountRateLimiter();
 export const loginRateLimiter = createLoginRateLimiter();
 export const loginIpRateLimiter = createLoginIpRateLimiter();
 export const registerRateLimiter = createRegisterRateLimiter();
