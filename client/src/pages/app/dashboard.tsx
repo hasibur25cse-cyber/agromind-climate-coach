@@ -33,6 +33,7 @@ import { daysSince, formatDate, formatDateTime, relativeTime } from '@/lib/utils
 import { getApiErrorMessage } from '@/lib/errors';
 import { MyCropsSection, TodayActivitiesSection } from './MyCropsSections';
 import { DashboardMarketCard } from './DashboardMarketCard';
+import { FarmerCard, FloodRiskCard, ImpactDashboardCard } from './ShowcaseCards';
 import { DashboardForecastCard } from './DashboardForecastCard';
 import { cn } from '@/lib/utils';
 
@@ -296,6 +297,12 @@ export default function DashboardPage() {
           error={riskQuery.error}
         />
       </section>
+
+      <div className="mt-6 grid items-start gap-4 lg:grid-cols-3">
+        <FloodRiskCard snapshot={riskQuery.data} farmId={selectedFarm?.id} />
+        <FarmerCard user={user} farms={farms} />
+        <ImpactDashboardCard farmId={selectedFarm?.id} />
+      </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
