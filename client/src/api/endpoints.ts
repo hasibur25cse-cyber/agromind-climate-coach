@@ -626,8 +626,8 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),
-    deleteAccount: () =>
-      apiRequest<DeleteAccountResult>('/me', { method: 'DELETE', unwrap: false }),
+    deleteAccount: (password: string) =>
+      apiRequest<DeleteAccountResult>('/me', { method: 'DELETE', body: { password }, unwrap: false }),
   },
   health: () => apiRequest<Health>('/health', { unwrap: false }),
   system: {
