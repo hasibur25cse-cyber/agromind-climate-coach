@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { renderPrometheusMetrics, buildFeatureFlags, buildDataQuality, metricsRouteLabel } from '../src/services/observability.js';
+import { renderPrometheusMetrics, buildFeatureFlags, buildDataQuality, metricsRouteLabel, recordHttpMetric, METRICS_MAX_SERIES } from '../src/services/observability.js';
 import { executeGraphql } from '../src/services/graphqlGateway.js';
 
 describe('observability + graphql gateway', () => {
@@ -61,5 +61,20 @@ describe('observability + graphql gateway', () => {
     expect(f.status).toBe(200);
     const d = await request(app).get('/api/system/data-quality');
     expect(d.status).toBe(200);
+  });
+  // Last: fills the series cap, so it must run after label assertions.
+  it('caps metric series: unique-path scans fold into /other, odd methods into OTHER', () => {
+    for (let i = 0; i < METRICS_MAX_SERIES + 100; i++) {
+      recordHttpMetric('GET', `/api/scan-${i}`, 404);
+    }
+    recordHttpMetric('BREW', '/api/health', 418);
+    const text = renderPrometheusMetrics();
+    const series = text.split('\n').filter((l) => l.startsWith('agromind_http_requests_total{'));
+    // Cap + at most one /other bucket per method/status seen here.
+    expect(series.length).toBeLessThanOrEqual(METRICS_MAX_SERIES + 2);
+    expect(text).toContain('route="/other",status="404"');
+    expect(text).not.toContain(`route="/api/scan-${METRICS_MAX_SERIES + 99}"`);
+    expect(text).toContain('method="OTHER"');
+    expect(text).not.toContain('method="BREW"');
   });
 });

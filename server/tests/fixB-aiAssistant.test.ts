@@ -64,7 +64,7 @@ const saved = { provider: env.LLM_PROVIDER, apiKey: env.LLM_API_KEY, model: env.
 beforeEach(() => {
   env.LLM_PROVIDER = 'gemini';
   env.LLM_API_KEY = 'test-key';
-  env.LLM_MODEL = 'gemini-2.5-flash';
+  env.LLM_MODEL = 'gemini-3.8-flash';
   mockRetrieve.mockReset();
 });
 
@@ -78,18 +78,33 @@ afterEach(() => {
 describe('Gemini model chain (retired-model root cause)', () => {
   it('skips retired models and starts at the current flash model', () => {
     expect(isRetiredGeminiModel('gemini-1.5-flash')).toBe(true);
-    expect(geminiModelChain('gemini-1.5-flash')[0]).toBe('gemini-2.5-flash');
+    // 2.0/2.5 flash 404 for new users (live diagnostics 2026-12-15):
+    // a stale LLM_MODEL naming one is skipped, never called.
+    for (const retired of [
+      'gemini-2.5-flash',
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash',
+      'gemini-2.0-flash-lite',
+    ]) {
+      expect(isRetiredGeminiModel(retired)).toBe(true);
+      expect(geminiModelChain(retired)).toEqual([
+        'gemini-3.8-flash',
+        'gemini-3.5-flash-lite',
+      ]);
+    }
+    expect(geminiModelChain('gemini-1.5-flash')[0]).toBe('gemini-3.8-flash');
     expect(geminiModelChain('gemini-1.5-flash')).not.toContain('gemini-1.5-flash');
   });
 
   it('keeps a configured current model first, de-duplicated', () => {
-    const chain = geminiModelChain('gemini-2.5-flash-lite');
-    expect(chain[0]).toBe('gemini-2.5-flash-lite');
+    const chain = geminiModelChain('gemini-3.5-flash-lite');
+    expect(chain[0]).toBe('gemini-3.5-flash-lite');
     expect(new Set(chain).size).toBe(chain.length);
   });
 
   it('only sends thinkingConfig to Gemini 2.5+', () => {
-    expect(supportsThinkingConfig('gemini-2.5-flash')).toBe(true);
+    expect(supportsThinkingConfig('gemini-3.8-flash')).toBe(true);
+    expect(supportsThinkingConfig('gemini-3.5-flash-lite')).toBe(true);
     expect(supportsThinkingConfig('gemini-2.0-flash')).toBe(false);
     expect(supportsThinkingConfig('gemini-1.5-flash')).toBe(false);
   });
@@ -113,8 +128,8 @@ describe('Gemini model chain (retired-model root cause)', () => {
     expect(failureReason).toBeNull();
     expect(draft?.answer).toContain('পানি');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][0]).toContain('gemini-2.5-flash-lite');
-    expect(meta?.modelUsed).toBe('gemini-2.5-flash-lite');
+    expect(fetchMock.mock.calls[1][0]).toContain('gemini-3.5-flash-lite');
+    expect(meta?.modelUsed).toBe('gemini-3.5-flash-lite');
   });
 });
 
@@ -159,15 +174,15 @@ describe('Answer-language contract', () => {
     });
 
     expect(result.language).toBe('bn');
-    expect(result.answer).toContain('যাচাইকৃত সূত্র');
+    expect(result.answer).not.toContain(qaChunk.text);
     expect(result.answer).not.toContain('স্বয়ংক্রিয় উত্তর তৈরি করা যায়নি');
   });
 });
 
 describe('Grounded fallback is never a bare no-answer', () => {
-  it('with excerpts: Bangla framing + the verified excerpt itself', () => {
+  it('with excerpts: never dumps raw excerpt text as the answer', () => {
     const answer = fallbackAnswer('bn', [qaChunk]);
-    expect(answer).toContain(qaChunk.text);
+    expect(answer).not.toContain(qaChunk.text);
     expect(answer).toContain('কৃষি কর্মকর্তা');
     expect(answer).not.toContain('স্বয়ংক্রিয় উত্তর তৈরি করা যায়নি');
     expect(answer).not.toContain('could not be generated');
@@ -320,5 +335,26 @@ describe('Photo diagnosis / OCR error paths', () => {
 
     expect(draft).toBeNull();
     expect(failureReason).toBe('http_503');
+  });
+});
+
+describe('Roman Bangla + lite 400 self-heal (2026-12-16)', () => {
+  it('Roman Bangla question resolves to Bangla even with en flag', () => {
+    expect(resolveAnswerLanguage('dhan lagano suru kotbo kobe theke', 'en')).toBe('bn');
+  });
+  it('OCR: 503 on standard, 400 on lite full config, minimal retry succeeds', async () => {
+    const ok = geminiReply({ matchedProductId:'urea', extracted:{name:'UREA',nameBn:null,npk:'46-0-0',weight:'50 kg',manufacturer:null}, unclear:false, unclearReasonBn:null, unclearReasonEn:null });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(geminiError(503))
+      .mockResolvedValueOnce(geminiError(503))
+      .mockResolvedValueOnce(geminiError(400))
+      .mockResolvedValueOnce(ok);
+    vi.stubGlobal('fetch', fetchMock);
+    const { draft, failureReason } = await ocrFertilizerLabel({ imageBase64:'aGVsbG8=', mimeType:'image/png', knownFertilizers:[{id:'urea',name:'Urea',nameBn:'ইউরিয়া'}] });
+    expect(failureReason).toBeNull();
+    expect(draft?.matchedProductId).toBe('urea');
+    const lastBody = JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string);
+    expect(lastBody.generationConfig.thinkingConfig).toBeUndefined();
+    expect(lastBody.generationConfig.responseMimeType).toBeUndefined();
   });
 });

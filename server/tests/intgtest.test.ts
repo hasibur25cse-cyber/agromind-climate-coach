@@ -87,7 +87,8 @@ describe('Integration: Data Sovereignty Flow (Rule 6)', () => {
     // 5. Account delete cascade
     const deleteRes = await request(app)
       .delete('/api/me')
-      .set('Authorization', `Bearer ${token}`);
+      .set('Authorization', `Bearer ${token}`)
+      .send({ password: farmerData.password });
     expect(deleteRes.status).toBe(200);
     expect(deleteRes.body.success).toBe(true);
 

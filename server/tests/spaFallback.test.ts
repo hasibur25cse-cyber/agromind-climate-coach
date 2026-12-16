@@ -70,6 +70,15 @@ describe('production SPA serving', () => {
     expect(res.text).not.toContain('spa-shell');
   });
 
+  it('returns the JSON 404 for unknown MCP sub-paths instead of the SPA shell', async () => {
+    for (const p of ['/mcp/foo', '/mcp-market/foo', '/mcp-officer/foo']) {
+      const res = await request(app).get(p);
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe('NOT_FOUND');
+      expect(res.text).not.toContain('spa-shell');
+    }
+  });
+
   it('does not return the SPA shell for a missing asset', async () => {
     const res = await request(app).get('/assets/missing.js');
 

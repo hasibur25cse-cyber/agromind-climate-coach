@@ -46,7 +46,7 @@ beforeEach(() => {
   clearContextCacheRegistry();
   env.LLM_PROVIDER = 'gemini';
   env.LLM_API_KEY = 'test-key';
-  env.LLM_MODEL = 'gemini-2.5-flash';
+  env.LLM_MODEL = 'gemini-3.8-flash';
 });
 
 afterEach(() => {
@@ -67,7 +67,7 @@ describe('R3A-1 Gemini context caching', () => {
   it('disabled by default: no fetch, outcome disabled', async () => {
     const fetchFn = vi.fn();
     const result = await getOrCreateContextCache({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       stableContext: longContext,
       deps: { fetchFn: fetchFn as never },
     });
@@ -79,7 +79,7 @@ describe('R3A-1 Gemini context caching', () => {
     process.env.GEMINI_CONTEXT_CACHE = '1';
     const fetchFn = vi.fn();
     const result = await getOrCreateContextCache({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       stableContext: 'short context',
       deps: { fetchFn: fetchFn as never },
     });
@@ -96,7 +96,7 @@ describe('R3A-1 Gemini context caching', () => {
       json: async () => ({ name: 'cachedContents/abc123' }),
     });
     const first = await getOrCreateContextCache({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       stableContext: longContext,
       deps: { fetchFn: fetchFn as never },
     });
@@ -104,12 +104,12 @@ describe('R3A-1 Gemini context caching', () => {
     const [url, init] = fetchFn.mock.calls[0];
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/cachedContents');
     const body = JSON.parse(init.body as string);
-    expect(body.model).toBe('models/gemini-2.5-flash');
+    expect(body.model).toBe('models/gemini-3.8-flash');
     expect(body.ttl).toBe('3600s');
     expect(body.contents[0].parts[0].text).toContain('rice drainage');
 
     const second = await getOrCreateContextCache({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       stableContext: longContext,
       deps: { fetchFn: fetchFn as never },
     });
@@ -121,7 +121,7 @@ describe('R3A-1 Gemini context caching', () => {
     process.env.GEMINI_CONTEXT_CACHE = '1';
     const fetchFn = vi.fn().mockResolvedValue({ ok: false, status: 400, json: async () => ({}) });
     const result = await getOrCreateContextCache({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-3.8-flash',
       stableContext: longContext,
       deps: { fetchFn: fetchFn as never },
     });
@@ -201,7 +201,7 @@ describe('R3A-3 cheap-model routing', () => {
     const decision = decideModelRouting(base);
     expect(decision).toMatchObject({
       tier: 'cheap',
-      model: 'gemini-2.5-flash-lite',
+      model: 'gemini-3.5-flash-lite',
       routedCheap: true,
       reason: 'short_question_strong_retrieval',
     });
@@ -209,13 +209,13 @@ describe('R3A-3 cheap-model routing', () => {
 
   it('greeting/FAQ routes cheap; custom cheap model from env', () => {
     process.env.LLM_MODEL_ROUTING = '1';
-    process.env.LLM_CHEAP_MODEL = 'gemini-2.5-flash-lite';
+    process.env.LLM_CHEAP_MODEL = 'gemini-3.8-flash';
     const decision = decideModelRouting({
       question: 'আসসালামু আলাইকুম',
       chunkCount: 1,
       topChunkScore: 2,
     });
-    expect(decision).toMatchObject({ tier: 'cheap', model: 'gemini-2.5-flash-lite', reason: 'greeting_or_faq' });
+    expect(decision).toMatchObject({ tier: 'cheap', model: 'gemini-3.8-flash', reason: 'greeting_or_faq' });
   });
 
   it('never cheap: escalation, strict retry, weak retrieval, complex question, no chunks', () => {
@@ -496,18 +496,18 @@ describe('R3A LLM integration (mocked fetch)', () => {
     });
     expect(draft?.answer).toBe('Drain the field.');
     expect(meta).toMatchObject({
-      modelUsed: 'gemini-2.5-flash',
+      modelUsed: 'gemini-3.8-flash',
       routingTier: 'standard',
       contextCache: 'disabled',
     });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain('gemini-2.5-flash:generateContent');
+    expect(url).toContain('gemini-3.8-flash:generateContent');
     const body = JSON.parse(init.body as string);
     expect(body.cachedContent).toBeUndefined();
     expect(body.contents[0].parts[0].text).toContain('Drain standing water');
   });
 
-  it('routing enabled: simple strong-retrieval question uses the lite model', async () => {
+  it('routing enabled: grounded answer still uses standard model for quality', async () => {
     process.env.LLM_MODEL_ROUTING = '1';
     const fetchMock = vi.fn().mockResolvedValue(geminiAnswer());
     vi.stubGlobal('fetch', fetchMock);
@@ -518,8 +518,8 @@ describe('R3A LLM integration (mocked fetch)', () => {
       escalate: false,
       topChunkScore: 9,
     });
-    expect(meta).toMatchObject({ modelUsed: 'gemini-2.5-flash-lite', routingTier: 'cheap' });
-    expect(fetchMock.mock.calls[0][0]).toContain('gemini-2.5-flash-lite:generateContent');
+    expect(meta).toMatchObject({ modelUsed: 'gemini-3.8-flash', routingTier: 'standard' });
+    expect(fetchMock.mock.calls[0][0]).toContain('gemini-3.8-flash:generateContent');
   });
 
   it('context cache enabled: cachedContents created, generate references it, question stays dynamic', async () => {

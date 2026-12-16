@@ -50,3 +50,18 @@ describe('Self-check: groundingCheck', () => {
     expect(stripUnsupportedSentences('Apply 45 kg urea.', ['45'])).toBe('');
   });
 });
+
+describe('Direct-answer timing (2026-12-16 deferral regression)', () => {
+  it('calendar dates and durations are supported without excerpt mention', () => {
+    const chunks = ['Verified rice-based rotation: T. Aman rice - Fallow - Boro rice.'];
+    const answer =
+      'আনুমানিক: বোরো ধানের চারা রোপণ ১৫ ডিসেম্বর থেকে জানুয়ারি পর্যন্ত, চারার বয়স ৩৫-৪৫ দিন হলে ভালো।';
+    expect(findUnsupportedClaims(answer, chunks)).toEqual([]);
+  });
+
+  it('dose numbers are still flagged when absent from sources', () => {
+    expect(findUnsupportedClaims('Apply 45 kg urea.', ['Keep field drained.'])).toEqual(
+      expect.arrayContaining(['45', 'urea']),
+    );
+  });
+});

@@ -57,7 +57,8 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
     vi.restoreAllMocks();
     vi.spyOn(AuditLog, 'create').mockResolvedValue({} as never);
     // Auth middleware loads the user on every request.
-    vi.spyOn(User, 'findById').mockResolvedValue(farmerUser as never);
+    const withSelect = { ...farmerUser, comparePassword: async (pw: string) => pw === 'correct-password', select: () => Promise.resolve({ ...farmerUser, comparePassword: async (pw: string) => pw === 'correct-password' }) };
+    vi.spyOn(User, 'findById').mockReturnValue(withSelect as never);
   });
 
   describe('GET /api/me/data-export', () => {
@@ -85,7 +86,7 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
 
       const res = await request(app)
         .get('/api/me/data-export')
-        .set('Authorization', `Bearer ${farmerToken}`);
+        .set('Authorization', `Bearer ${farmerToken}`).send({ password: 'correct-password' });
 
       expect(res.status).toBe(200);
       expect(res.body.user.email).toBe(farmerUser.email);
@@ -106,6 +107,10 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
   });
 
   describe('DELETE /api/me', () => {
+    it('rejects deletion without correct password', async () => {
+      const res = await request(app).delete('/api/me').set('Authorization', `Bearer ${farmerToken}`).send({ password: 'wrong' });
+      expect(res.status).toBe(400);
+    });
     it('irrevocably cascades deletion across every user-owned collection', async () => {
       vi.spyOn(Farm, 'find').mockResolvedValue([doc(FARM_ID)] as never);
       vi.spyOn(CommunityPost, 'find').mockResolvedValue([doc('post1')] as never);
@@ -137,7 +142,7 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
 
       const res = await request(app)
         .delete('/api/me')
-        .set('Authorization', `Bearer ${farmerToken}`);
+        .set('Authorization', `Bearer ${farmerToken}`).send({ password: 'correct-password' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);

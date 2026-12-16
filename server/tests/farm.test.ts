@@ -301,6 +301,7 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       expect(findSpy).toHaveBeenCalledWith({
         $or: [
           { assignedOfficer: approvedOfficerUser.id },
+          { owner: approvedOfficerUser.id },
           { district: { $regex: '^\\s*Bogura\\s*$', $options: 'i' } },
           { district: { $regex: '^\\s*বগুড়া\\s*$', $options: 'i' } },
           { district: { $regex: '^\\s*Bogra\\s*$', $options: 'i' } },
@@ -330,13 +331,14 @@ describe('Farm Management Endpoints (/api/farms)', () => {
       expect(findSpy).toHaveBeenCalledWith({
         $or: [
           { assignedOfficer: lowerCaseOfficer.id },
+          { owner: lowerCaseOfficer.id },
           { district: { $regex: '^\\s*Khulna\\s*$', $options: 'i' } },
           { district: { $regex: '^\\s*খুলনা\\s*$', $options: 'i' } },
         ],
       });
     });
 
-    it('scopes an officer without a district to assigned farms only', async () => {
+    it('scopes an officer without a district to assigned/own farms only', async () => {
       const officerWithoutDistrict = {
         id: '65f1a2b3c4d5e6f7a8b9c0e3',
         role: 'officer',
@@ -358,7 +360,10 @@ describe('Farm Management Endpoints (/api/farms)', () => {
 
       expect(res.status).toBe(200);
       expect(findSpy).toHaveBeenCalledWith({
-        $or: [{ assignedOfficer: officerWithoutDistrict.id }],
+        $or: [
+          { assignedOfficer: officerWithoutDistrict.id },
+          { owner: officerWithoutDistrict.id },
+        ],
       });
     });
   });

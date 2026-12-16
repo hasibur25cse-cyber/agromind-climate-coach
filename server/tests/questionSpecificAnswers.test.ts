@@ -99,3 +99,27 @@ describe('question-specific answers (no same-answer cache)', () => {
     expect(contextCacheKey('m', 'excerpt A')).not.toBe(contextCacheKey('m', 'excerpt B'));
   });
 });
+
+import { DIRECT_ANSWER_RULES, isDeferralOnlyAnswer } from '../src/services/llm.js';
+
+describe('deferral-only answers are rejected', () => {
+  it('flags officer/packet deferral with no concrete answer', () => {
+    expect(
+      isDeferralOnlyAnswer(
+        'বোরো ধান লাগানোর সঠিক সময় জানতে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন এবং প্যাকেটের গায়ে লেখা নির্দেশিকা অনুসরণ করুন।',
+      ),
+    ).toBe(true);
+  });
+  it('accepts a direct dated answer even with an optional officer line', () => {
+    expect(
+      isDeferralOnlyAnswer(
+        'আনুমানিক ডিসেম্বরের মাঝামাঝি থেকে জানুয়ারিতে বোরো চারা রোপণ শুরু করুন। চাইলে স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিতে পারেন।',
+      ),
+    ).toBe(false);
+  });
+  it('prompt rules carry the Bangladesh rice calendar', () => {
+    expect(DIRECT_ANSWER_RULES).toContain('Boro');
+    expect(DIRECT_ANSWER_RULES).toContain('mid-December');
+    expect(DIRECT_ANSWER_RULES).toContain('FIRST sentence');
+  });
+});
