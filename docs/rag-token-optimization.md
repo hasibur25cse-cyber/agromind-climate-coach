@@ -10,7 +10,7 @@ log) stating what actually ran. **No Graph RAG** is implemented or claimed.
 |---|---------|--------|---------|----------|
 | 1 | Gemini context caching (`cachedContents` API) | `GEMINI_CONTEXT_CACHE=1` | off | uncached full prompt |
 | 2 | Semantic chunk dedup at ingest | always in ingest script; `RAG_DEDUP_THRESHOLD` (default `0.95`) | on (ingest only) | — |
-| 3 | Cheap-model routing | `LLM_MODEL_ROUTING=1`, `LLM_CHEAP_MODEL` (default `gemini-2.5-flash-lite`) | off | standard model |
+| 3 | Cheap-model routing | `LLM_MODEL_ROUTING=1`, `LLM_CHEAP_MODEL` (default `gemini-3.5-flash-lite`) | off | standard model |
 | 4 | Sliding-window history trimming | client sends `history`; `ADVISOR_HISTORY_TURNS` (default 6) | only when history sent | — |
 | 5 | Hybrid keyword+vector search (RRF) | `RAG_HYBRID_SEARCH=1` + pgvector configured | off | vector-only / keyword-only as before |
 | 6 | HyDE query rewriting (LangGraph `query_rewrite` node) | `ADVISOR_HYDE=1` | **off** (extra LLM call per question) | original query |
