@@ -1,6 +1,7 @@
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { resolveEmbeddingApiKey } from './storageModes.js';
+import { recordAiFailure } from './llm.js';
 
 /**
  * Gemini text embeddings for the pgvector RAG path (Track 5).
@@ -66,6 +67,9 @@ export async function embedText(
     );
     if (!response.ok) {
       logger.warn({ status: response.status, model }, 'Gemini embedding request failed');
+      // Surface in /api/system/ai-diagnostics: a retired embedding model
+      // otherwise degrades semantic retrieval silently forever.
+      recordAiFailure({ label: 'Embeddings', model, status: response.status, apiStatus: null, message: null, failureReason: `http_${response.status}` });
       return null;
     }
     const payload = (await response.json()) as {

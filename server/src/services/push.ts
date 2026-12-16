@@ -2,6 +2,7 @@ import * as webpush from 'web-push';
 import { PushSubscription } from '../models/PushSubscription.js';
 import { User } from '../models/User.js';
 import { districtMatchClauses } from './districtScope.js';
+import { isSafeWebhookUrl } from './webhooks.js';
 import { logger } from '../config/logger.js';
 
 /**
@@ -73,6 +74,12 @@ async function sendToSubscriptions(
 
   await Promise.all(
     subscriptions.map(async (subscription) => {
+      // Defence in depth for rows stored before the subscribe-route
+      // SSRF guard: never POST to a loopback/private endpoint.
+      if (!isSafeWebhookUrl(subscription.endpoint)) {
+        logger.warn('Skipping push subscription with unsafe endpoint');
+        return;
+      }
       try {
         await webpush.sendNotification(
           { endpoint: subscription.endpoint, keys: subscription.keys },

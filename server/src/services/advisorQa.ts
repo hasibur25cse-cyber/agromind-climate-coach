@@ -21,7 +21,7 @@ import { buildHydeRetrievalQuery } from './ragUpgrades.js';
 import { trimConversationHistory, type ConversationTurn } from './tokenOptimization.js';
 import { retrieveVerifiedChunksForQuestion, type QaRetrievalContext, type RetrievedQaChunk } from './qaRetrieval.js';
 import { buildExpansionTerms, classifyAdvisorIntent, isDirectFarmDataRequest } from './advisorIntent.js';
-import { findUnsupportedClaims, isDeferralOnlyAnswer } from './groundingCheck.js';
+import { findUnsupportedClaims, isDeferralOnlyAnswer, stripUnsupportedSentences } from './groundingCheck.js';
 import { detectPromptInjection } from './promptGuard.js';
 import { recommendCrops, seasonKeyForDate, type SeasonKey } from './cropRecommend.js';
 import { evaluateFertilizerDose } from '../risk/fertilizerDose.js';
@@ -453,6 +453,24 @@ export function careScheduleAnswer(context: FarmContext, language: SupportedLang
 export interface CheckedAnswer {
   draft: GroundedAnswerDraft;
   meta?: LlmCallMeta;
+  /** True when draft is the supported remainder after stripping invented
+   * claims: usable ONLY if the question-specific general answer also
+   * fails — serving it first read as the same generic answer. */
+  salvage?: boolean;
+}
+
+/** Supported remainder of a rejected draft, or null when nothing usable
+ * survives stripping (shared by legacy + LangGraph fallback paths). */
+export function salvageSupportedDraft(
+  draft: GroundedAnswerDraft | null,
+  chunkTexts: string[],
+  question: string,
+): GroundedAnswerDraft | null {
+  if (!draft) return null;
+  const unsupported = findUnsupportedClaims(draft.answer, chunkTexts, question);
+  const stripped = stripUnsupportedSentences(draft.answer, unsupported);
+  if (stripped.length < 20 || isDeferralOnlyAnswer(stripped)) return null;
+  return { answer: stripped, sourceIndexes: draft.sourceIndexes };
 }
 
 async function generateCheckedAnswer(options: {
@@ -479,11 +497,14 @@ async function generateCheckedAnswer(options: {
   if (second.draft && !isDeferralOnlyAnswer(second.draft.answer) && findUnsupportedClaims(second.draft.answer, chunkTexts, options.question).length === 0) {
     return { draft: second.draft, meta: second.meta };
   }
-  // Still unsupported: do NOT strip sentences and serve the mutilated
-  // remainder (it read as the same generic answer to every question).
-  // Returning null routes to the question-specific general answer,
-  // which still never invents chemical doses.
-  return null;
+  // Still unsupported: the question-specific general answer runs first
+  // (serving the stripped remainder first read as the same generic answer
+  // to every question). The supported remainder is kept as salvage for
+  // when the general answer also fails — it beats the generic fallback.
+  const salvage =
+    salvageSupportedDraft(second.draft, chunkTexts, options.question) ??
+    salvageSupportedDraft(first.draft, chunkTexts, options.question);
+  return salvage ? { draft: salvage, meta: second.meta ?? first.meta, salvage: true } : null;
 }
 
 /**
@@ -623,6 +644,7 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
   }));
 
   const trimmedHistory = trimConversationHistory(options.history, { language });
+  let salvage: CheckedAnswer | null = null;
   // Weak retrieval (below WEAK_MATCH_SCORE) must not anchor the answer:
   // the question-specific general answer is more correct than a generic
   // excerpt-based one.
@@ -639,7 +661,8 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
       officerDistrict: options.officerDistrict,
     });
 
-    if (checked) {
+    if (checked?.salvage) salvage = checked;
+    if (checked && !checked.salvage) {
       const { draft, meta } = checked;
       const selected = draft.sourceIndexes
         .map((index) => chunks[index])
@@ -667,6 +690,22 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
 
   const general = await generalAnswerResult({question:options.question,language,cropKey,intent,chunks:chunks[0] && chunks[0].score >= WEAK_MATCH_SCORE ? chunks : [],history:options.history,audience:options.audience});
   if (general) return general;
+  if (salvage) {
+    const selected = salvage.draft.sourceIndexes
+      .map((index) => chunks[index])
+      .filter((chunk): chunk is RetrievedQaChunk => Boolean(chunk));
+    return {
+      answer: salvage.draft.answer,
+      language,
+      grounded: true,
+      escalated: false,
+      intent,
+      sources: selected.map(toSource),
+      dataGaps: ['UNSUPPORTED_CLAIMS_REMOVED'],
+      disclaimer: ADVISOR_QA_DISCLAIMER,
+      meta: salvage.meta,
+    };
+  }
   return {
     answer: fallbackAnswer(language, chunks),
     language,

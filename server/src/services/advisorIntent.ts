@@ -128,7 +128,7 @@ const DIRECT_PATTERNS: Partial<Record<AdvisorIntent, RegExp>> = {
   fertilizer:
     /((কতটুকু|কত কেজি|কত পরিমাণ|মাত্রা|পরিমাণ|how much|dose|dosage|amount).{0,40}(সার|ইউরিয়া|টিএসপি|এমওপি|ডিএপি|fertili[sz]er|urea|tsp|mop|dap)|(সার|ইউরিয়া|fertili[sz]er|urea).{0,40}(কতটুকু|কত কেজি|কত পরিমাণ|মাত্রা|পরিমাণ|how much|dose|dosage|amount))/i,
   weather_risk:
-    /(আমার (খামার|জমি|ফসল).{0,30}(ঝুঁকি|আবহাওয়া)|খামারের (ঝুঁকি|আবহাওয়া)|আজকের আবহাওয়া|আবহাওয়া কেমন|my farm.{0,30}(risk|weather)|weather (today|forecast)|farm risk)/i,
+    /(আমার (খামার|জমি|ফসল).{0,30}(ঝুঁকি|আবহাওয়া)|খামারের (ঝুঁকি|আবহাওয়া)|আজকের আবহাওয়া|আবহাওয়া কেমন|my farm.{0,30}(risk|weather)|(weather|risk).{0,30}my farm|weather (today|forecast)|farm risk)/i,
   care_schedule:
     /(সময়সূচি|পরবর্তী কাজ|পরিচর্যার (কাজ|সময়সূচি)|care (schedule|plan|calendar)|next task|schedule|timetable)/i,
 };

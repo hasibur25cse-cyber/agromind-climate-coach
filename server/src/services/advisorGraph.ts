@@ -30,6 +30,7 @@ import {
   promptInjectionRefusal,
   resolveFarmContext,
   resolveRetrievalQuery,
+  salvageSupportedDraft,
   toSource,
   weatherRiskAnswer,
   type AskAdvisorOptions,
@@ -349,6 +350,28 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
   const fallbackNode = async (state: State): Promise<Partial<State>> => {
     const general = await generalAnswerResult({question:state.options.question,language:state.language,cropKey:state.cropKey,intent:state.intent,chunks:state.chunks[0] && state.chunks[0].score >= WEAK_MATCH_SCORE ? state.chunks : [],history:state.options.history,audience:state.options.audience});
     if (general) return { visited: ['fallback'], result: general };
+    // General answer failed too: serve the supported remainder of the
+    // rejected draft (invented claims stripped) instead of generic fallback.
+    const chunkTexts = state.contextChunks.map((chunk) => chunk.text);
+    const salvage =
+      salvageSupportedDraft(state.draft, chunkTexts, state.options.question) ??
+      salvageSupportedDraft(state.firstDraft, chunkTexts, state.options.question);
+    if (salvage) {
+      const selected = salvage.sourceIndexes
+        .map((index) => state.chunks[index])
+        .filter((chunk): chunk is RetrievedQaChunk => Boolean(chunk));
+      return { visited: ['fallback'], result: {
+        answer: salvage.answer,
+        language: state.language,
+        grounded: true,
+        escalated: false,
+        intent: state.intent,
+        sources: selected.map(toSource),
+        dataGaps: ['UNSUPPORTED_CLAIMS_REMOVED'],
+        disclaimer: ADVISOR_QA_DISCLAIMER,
+        meta: state.llmMeta,
+      } };
+    }
     return {
     visited: ['fallback'],
     result: {

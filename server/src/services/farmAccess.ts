@@ -11,6 +11,10 @@ export async function getAccessibleFarm(req: Request, farmId: string): Promise<I
   if (!farm) throw new AppError('Farm not found', 404, 'NOT_FOUND');
 
   if (user.role === 'admin') return farm;
+  // The owner always reads their own farm — including an account whose
+  // role later changed farmer -> officer (PATCH/DELETE already allow
+  // the owner; read access must not be stricter than write access).
+  if (farm.owner.toString() === user.id) return farm;
 
   if (user.role === 'farmer') {
     if (farm.owner.toString() !== user.id) {

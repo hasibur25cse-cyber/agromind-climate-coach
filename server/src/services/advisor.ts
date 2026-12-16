@@ -162,11 +162,11 @@ function fallbackWhy(risk: IRiskSnapshotDocument, language: SupportedLanguage): 
 function mapActions(
   chunks: RetrievedChunk[],
   drafts: { text: string; chunkIndex: number }[] | null,
-): Array<{ text: string; sourceChunk: string; sourceUrl: string }> {
+): Array<{ text: string; sourceChunk?: string; sourceUrl: string }> {
   if (!drafts || drafts.length === 0) {
     return chunks.map((chunk) => ({
       text: chunk.text,
-      sourceChunk: chunk.id,
+      sourceChunk: /^[0-9a-fA-F]{24}$/.test(chunk.id) ? chunk.id : undefined,
       sourceUrl: chunk.sourceUrl,
     }));
   }
@@ -175,7 +175,7 @@ function mapActions(
     const chunk = chunks[draft.chunkIndex];
     return {
       text: draft.text,
-      sourceChunk: chunk.id,
+      sourceChunk: /^[0-9a-fA-F]{24}$/.test(chunk.id) ? chunk.id : undefined,
       sourceUrl: chunk.sourceUrl,
     };
   });
@@ -186,7 +186,7 @@ export interface AdviceResult {
   farmId: string;
   riskSnapshotId: string;
   language: SupportedLanguage;
-  actions: Array<{ text: string; sourceChunk: string; sourceUrl: string }>;
+  actions: Array<{ text: string; sourceChunk?: string; sourceUrl: string }>;
   whyThisAdvice: string;
   confidence: RiskLevel;
   escalatedToOfficer: boolean;
@@ -305,7 +305,7 @@ export interface AdviceListItem {
   farmId: string;
   riskSnapshotId: string;
   language: SupportedLanguage;
-  actions: Array<{ text: string; sourceChunk: string; sourceUrl: string }>;
+  actions: Array<{ text: string; sourceChunk?: string; sourceUrl: string }>;
   whyThisAdvice: string;
   confidence: RiskLevel;
   escalatedToOfficer: boolean;
