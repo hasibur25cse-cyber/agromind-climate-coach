@@ -1,5 +1,6 @@
 import type { SupportedLanguage } from '@agromind/shared';
 import { env } from '../config/env.js';
+import { resolveGeminiModel } from '../services/llm.js';
 import { logger } from '../config/logger.js';
 import {
   districtForecastData,
@@ -45,7 +46,7 @@ const DISCLAIMER = {
 };
 
 const INSTRUCTION = `You are the AgroMind advisor for smallholder farmers in Bangladesh.
-Answer ONLY from the tool results. Never invent a price, date, yield or forecast.
+Give the concrete direct answer in the FIRST sentence from the tool results; never make 'ask the officer/check locally' the main answer. Answer ONLY from the tool results. Never invent a price, date, yield or forecast.
 Prices are the latest published government-board snapshot (DAM/TCB), NOT live prices — always state the price date, unit, market level and source when you quote one.
 The 2-3 month price band is an estimate, not a guarantee — say so when you mention it.
 If a tool returns found:false or available:false, say plainly the data is not available; do not guess.
@@ -114,7 +115,7 @@ export async function createAdkAdvisor() {
 
   const agent = new LlmAgent({
     name: 'agromind_adk_advisor',
-    model: env.LLM_MODEL.startsWith('gemini') ? env.LLM_MODEL : 'gemini-2.5-flash',
+    model: resolveGeminiModel(),
     description: 'AgroMind market/yield/weather advisor grounded in verified board data.',
     instruction: INSTRUCTION,
     tools,

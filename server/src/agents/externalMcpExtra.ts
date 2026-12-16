@@ -130,11 +130,15 @@ export function assertPublicHttpsUrl(raw: string): string {
     throw new Error('url must be a valid absolute URL');
   }
   if (url.protocol !== 'https:') throw new Error('Only https:// URLs may be fetched');
-  const host = url.hostname.toLowerCase();
+  if (url.username || url.password) throw new Error('URLs with embedded credentials may not be fetched');
+  // Strip a trailing dot: "localhost." resolves like "localhost".
+  const host = url.hostname.toLowerCase().replace(/\.$/, '');
   const blocked =
     host === 'localhost' ||
     host.endsWith('.local') ||
     host.endsWith('.internal') ||
+    !host.includes('.') || // single-label intranet name (https://metadata/)
+    /^(0x[0-9a-f]+|\d+)$/i.test(host) || // integer/hex IP form
     /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || // literal IPv4 (incl. private ranges)
     host.includes(':'); // literal IPv6
   if (blocked) throw new Error('Refusing to fetch a local/private address');

@@ -4,6 +4,7 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { z } from 'zod';
 import type { SupportedLanguage } from '@agromind/shared';
 import { env } from '../config/env.js';
+import { resolveGeminiModel } from '../services/llm.js';
 import { logger } from '../config/logger.js';
 import {
   districtForecastData,
@@ -124,7 +125,7 @@ export const externalDocsReadTool = createTool({
 export const externalMcpTools = { externalDocsListTool, externalDocsReadTool };
 
 const INSTRUCTIONS = `You are the AgroMind market analyst for smallholder farmers in Bangladesh.
-Answer ONLY from the tool results. Never invent a price, date, yield or forecast.
+Give the concrete direct answer in the FIRST sentence from the tool results; never make 'ask the officer/check locally' the main answer. Answer ONLY from the tool results. Never invent a price, date, yield or forecast.
 Prices are the latest published government-board snapshot (DAM/TCB), NOT live prices — always state the price date, unit, market level and source when you quote one.
 The 2-3 month price band is an estimate, not a guarantee — say so every time you mention it.
 If a tool returns found:false or available:false, say plainly that the data is not available; do not guess.
@@ -147,7 +148,7 @@ export function createMarketAnalystAgent(
   const model =
     modelOverride ??
     createGoogleGenerativeAI({ apiKey: marketAnalystApiKey() })(
-      env.LLM_MODEL.startsWith('gemini') ? env.LLM_MODEL : 'gemini-2.5-flash',
+      resolveGeminiModel(),
     );
   return new Agent({
     id: 'agromind-market-analyst',
