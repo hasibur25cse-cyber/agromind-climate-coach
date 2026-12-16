@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useMe, queryKeys } from '@/api/hooks';
 import { api } from '@/api/endpoints';
 import { setUnauthorizedHandler } from '@/lib/api';
+import { clearOfflineCache } from '@/lib/offlineCache';
 import type { AuthPayload, LoginInput, RegisterInput, User } from '@/api/types';
 
 interface AuthContextValue {
@@ -44,18 +45,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const skipAuthCheck = publicMarketingRoutes.includes(pathname);
   const meQuery = useMe(!skipAuthCheck || hasSessionHint());
 
+  // Identity change (login/register/logout/session expiry) must drop the
+  // previous user's cached queries AND offline copies, or the next user
+  // on this phone sees the previous farmer's farms and advice context.
+  const clearUserCaches = useCallback(() => {
+    clearOfflineCache();
+    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
+  }, [queryClient]);
+
   useEffect(() => {
     setUnauthorizedHandler(() => {
       setSessionHint(false);
+      clearUserCaches();
       queryClient.setQueryData(queryKeys.me, null);
     });
     return () => setUnauthorizedHandler(null);
-  }, [queryClient]);
+  }, [queryClient, clearUserCaches]);
 
   const loginMutation = useMutation({
     mutationFn: (input: LoginInput) => api.auth.login(input),
     onSuccess: (payload) => {
       setSessionHint(true);
+      clearUserCaches();
       queryClient.setQueryData(queryKeys.me, payload.user);
     },
   });
@@ -64,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mutationFn: (input: RegisterInput) => api.auth.register(input),
     onSuccess: (payload) => {
       setSessionHint(true);
+      clearUserCaches();
       queryClient.setQueryData(queryKeys.me, payload.user);
     },
   });
@@ -73,10 +85,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.auth.logout();
     } finally {
       setSessionHint(false);
+      clearUserCaches();
       queryClient.setQueryData(queryKeys.me, null);
-      queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== 'me' });
     }
-  }, [queryClient]);
+  }, [queryClient, clearUserCaches]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
