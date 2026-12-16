@@ -107,14 +107,14 @@ describe('Advisor Q&A API', () => {
     expect(res.body.data.dataGaps).toContain('NO_VERIFIED_SOURCES');
   });
 
-  it('rejects a question shorter than three characters', async () => {
+  it('answers a short greeting question instead of rejecting it', async () => {
+    mockRetrieve.mockResolvedValue([]);
     const res = await request(app)
       .post('/api/advisor/ask')
       .set('Authorization', `Bearer ${token()}`)
       .send({ question: 'hi', language: 'en' });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.status).toBe(200);
   });
 });
 

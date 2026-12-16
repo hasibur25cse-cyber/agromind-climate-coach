@@ -163,6 +163,11 @@ describe('vision resilience (live failure hardening)', () => {
     expect(draft?.possibleCauses[0].likelihood).toBe('high');
     expect(draft?.actionsBn).toEqual(['আক্রান্ত পাতা সরান।']);
     expect(String(fetchMock.mock.calls[1][0])).toContain('flash-lite');
+    // Speed regression: lite gets minimal config directly (it 400s on
+    // the full config), so no failed roundtrip + retry is burned.
+    const liteBody = JSON.parse(fetchMock.mock.calls[1][1].body as string);
+    expect(liteBody.generationConfig.responseMimeType).toBeUndefined();
+    expect(liteBody.generationConfig.thinkingConfig).toBeUndefined();
   });
   it('repairs trailing-comma JSON', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify(good).replace('}', ',}') }] } }] }) }));
@@ -173,7 +178,7 @@ describe('vision resilience (live failure hardening)', () => {
 
 import { ocrFertilizerLabel } from '../src/services/llm.js';
 describe('fertilizer OCR vision resilience (shared caller)', () => {
-  it('falls through 503 to lite model and repairs JSON', async () => {
+  it('retries 503 on same model and repairs JSON', async () => {
     const payload = { matchedProductId: 'urea', extracted: { name: 'Urea', nameBn: 'ইউরিয়া', npk: '46-0-0', weight: '50 kg', manufacturer: null }, unclear: false, unclearReasonBn: null, unclearReasonEn: null };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: false, status: 503, json: async () => ({ error: { status: 'UNAVAILABLE', message: 'overloaded' } }) })
@@ -182,14 +187,14 @@ describe('fertilizer OCR vision resilience (shared caller)', () => {
     const { draft, failureReason } = await ocrFertilizerLabel({ imageBase64: 'aGVsbG8=', mimeType: 'image/webp', knownFertilizers: [{ id: 'urea', name: 'Urea', nameBn: 'ইউরিয়া' }] });
     expect(failureReason).toBeNull();
     expect(draft?.matchedProductId).toBe('urea');
-    expect(String(fetchMock.mock.calls[1][0])).toContain('flash-lite');
+    expect(String(fetchMock.mock.calls[1][0])).toContain('gemini-3.8-flash');
   });
 });
 
 import { recordAiFailure, getAiDiagnostics } from '../src/services/llm.js';
 describe('ai diagnostics', () => {
   it('records failure with key redacted', () => {
-    recordAiFailure({ label:'Photo diagnosis', model:'gemini-2.5-flash', status:429, apiStatus:'RESOURCE_EXHAUSTED', message:'quota AIzaSyDUMMYKEY123456', failureReason:'http_429' });
+    recordAiFailure({ label:'Photo diagnosis', model:'gemini-3.8-flash', status:429, apiStatus:'RESOURCE_EXHAUSTED', message:'quota AIzaSyDUMMYKEY123456', failureReason:'http_429' });
     const d = getAiDiagnostics();
     expect(d.failures[0].status).toBe(429);
     expect(d.failures[0].message).not.toContain('AIza');

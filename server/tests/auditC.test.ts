@@ -3,6 +3,7 @@ import request from 'supertest';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
 import { app } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { User } from '../src/models/User.js';
@@ -39,7 +40,7 @@ async function makeUser(role: 'farmer' | 'officer' | 'admin', district?: string,
   const user = await User.create({
     name: `Audit ${role} ${seq}`,
     email: `audit${seq}@test.local`,
-    passwordHash: 'x'.repeat(20),
+    passwordHash: bcrypt.hashSync('Password123!', 4),
     role,
     district,
     officerApproved: role === 'officer' ? approved : false,
@@ -238,7 +239,7 @@ describe('audit C regressions', { timeout: 120_000 }, () => {
     expect(exp.body.ledgerEntries).toHaveLength(1);
     expect(exp.body.communityPosts).toHaveLength(1);
 
-    const del = await request(app).delete('/api/me').set(auth(farmer.token));
+    const del = await request(app).delete('/api/me').set(auth(farmer.token)).send({ password: 'Password123!' });
     expect(del.status).toBe(200);
     expect(await LedgerEntry.countDocuments({})).toBe(0);
     expect(await CommunityPost.countDocuments({})).toBe(0);

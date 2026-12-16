@@ -24,7 +24,8 @@ describe('buildAiStatus (zero-env defaults)', () => {
     const status = buildAiStatus({}, { packageExists: noPackages });
 
     expect(status.llmProvider).toBe('gemini');
-    expect(status.llmModel).toBe('gemini-2.5-flash');
+    expect(status.llmModel).toBe('gemini-3.8-flash');
+    expect(status.tokenOptimization.cheapModel).toBe('gemini-3.5-flash-lite');
     expect(status.llmConfigured).toBe(false);
     // Default mirrors env.ts dispatch (Track 3): langgraph, not legacy.
     expect(status.advisorEngine).toBe('langgraph');
@@ -100,7 +101,7 @@ describe('buildAiStatus (env-mode switching)', () => {
     );
 
     expect(status.llmConfigured).toBe(true);
-    expect(status.llmModel).toBe('gemini-2.0-flash');
+    expect(status.llmModel).toBe('gemini-3.8-flash'); // stale retired env value is skipped
     expect(status.advisorEngine).toBe('langgraph');
     expect(status.mcp.enabled).toBe(true);
     expect(status.ragMode).toBe('vector(pgvector)');

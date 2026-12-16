@@ -248,7 +248,7 @@ describe('Advice generation', () => {
     expect(await AdviceRecord.countDocuments()).toBe(0);
   });
 
-  it('returns NO_VERIFIED_KNOWLEDGE instead of inventing advice', async () => {
+  it('still gives risk-based advice when no verified chunk matches (never defer)', async () => {
     const { token } = await registerFarmer('advice-nokb@example.com');
     const farmId = await createFarm(token, { cropName: 'wheat', stage: 'vegetative' });
     await seedVerifiedChunk();
@@ -259,9 +259,8 @@ describe('Advice generation', () => {
       .set('Authorization', `Bearer ${token}`)
       .send({ language: 'bn' });
 
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe('NO_VERIFIED_KNOWLEDGE');
-    expect(await AdviceRecord.countDocuments()).toBe(0);
+    expect(res.status).toBe(201);
+    expect(await AdviceRecord.countDocuments()).toBe(1);
   });
 });
 

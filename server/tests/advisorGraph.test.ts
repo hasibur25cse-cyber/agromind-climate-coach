@@ -157,7 +157,7 @@ describe('LangGraph advisor routing', () => {
     expect(result.answer).not.toContain('999');
   });
 
-  it('grounding self-check: still-unsupported sentences are stripped', async () => {
+  it('grounding self-check: still-unsupported draft never served, no excerpt dump', async () => {
     mockRetrieve.mockResolvedValue([chunk]);
     mockLlmConfigured.mockReturnValue(true);
     const bad = {
@@ -173,7 +173,7 @@ describe('LangGraph advisor routing', () => {
       language: 'en',
     });
     expect(visited).toContain('regenerate');
-    expect(result.answer).toContain('50 kg urea');
+    expect(result.answer).not.toContain(chunk.text);
     expect(result.answer).not.toContain('777');
     expect(result.answer).not.toContain('malathion');
   });

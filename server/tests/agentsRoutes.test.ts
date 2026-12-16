@@ -80,12 +80,11 @@ describe('Agent framework routes', () => {
     );
   });
 
-  it('rejects a question shorter than three characters', async () => {
+  it('answers a short greeting question instead of rejecting it', async () => {
     const res = await request(app)
       .post('/api/agents/market-analyst')
       .set('Authorization', `Bearer ${token()}`)
       .send({ question: 'hi', language: 'en' });
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
+    expect(res.status).toBe(200);
   });
 });

@@ -27,6 +27,7 @@ describe('capabilities registry', () => {
     expect(o.paths['/api/embeddings'].post).toBeTruthy();
     expect(o.paths['/api/embeddings'].get).toBeUndefined();
     expect(o.paths['/api/system/graphql'].post).toBeTruthy();
+    expect(o.paths['/api/system/ai-diagnostics'].get).toBeTruthy();
     expect(o.paths['/api/system/metrics'].get).toBeTruthy();
     // The snapshot lives at /api/market/crops; GET /api/market is a 404.
     expect(o.paths['/api/market/crops'].get).toBeTruthy();
