@@ -27,3 +27,4 @@ export * from './OfficerMessage.js';
 export * from './OfficerNote.js';
 export * from './PushSubscription.js';
 export * from './SupportReport.js';
+export * from './AdminPlan.js';
