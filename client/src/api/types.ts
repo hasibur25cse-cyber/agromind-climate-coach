@@ -2244,3 +2244,39 @@ export interface CapabilityRegistry {
   capabilities: Capability[];
   notClaimed: string[];
 }
+
+/** আমার পরিকল্পনা — admin-only private plan gallery entry. */
+export type AdminPlanStatus = 'planned' | 'in_progress' | 'completed';
+export interface AdminPlan {
+  id: string;
+  owner: string;
+  title: string;
+  body: string;
+  status: AdminPlanStatus;
+  photo: { type: 'photo'; dataUrl?: string; url?: string } | null;
+  pdfUrl: string | null;
+  videoUrl: string | null;
+  progressPercent: number;
+  deadline: string | null;
+  assignee: string | null;
+  tags: string[];
+  costAmount: number | null;
+  researchLinks: { label: string; url: string }[];
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface AdminPlanInput {
+  title: string;
+  body?: string;
+  status?: AdminPlanStatus;
+  photoDataUrl?: string | null;
+  pdfUrl?: string | null;
+  videoUrl?: string | null;
+  progressPercent?: number;
+  deadline?: string | null;
+  assignee?: string | null;
+  tags?: string[];
+  costAmount?: number | null;
+  researchLinks?: { label: string; url: string }[];
+}

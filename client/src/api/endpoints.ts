@@ -6,6 +6,8 @@ import type {
   AdminFarmDetail,
   AdminFarmListItem,
   AdminMarketOverview,
+  AdminPlan,
+  AdminPlanInput,
   AdminMessageThread,
   AdminMessageThreadSummary,
   AdminSupportReport,
@@ -527,6 +529,14 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         method: 'DELETE',
       }),
     marketOverview: () => apiRequest<AdminMarketOverview>('/admin/market/overview'),
+    myPlans: (status?: string) =>
+      apiRequest<AdminPlan[]>(`/admin/my-plans${status ? `?status=${status}` : ''}`),
+    createMyPlan: (input: AdminPlanInput) =>
+      apiRequest<AdminPlan>('/admin/my-plans', { method: 'POST', body: input }),
+    updateMyPlan: (id: string, input: Partial<AdminPlanInput>) =>
+      apiRequest<AdminPlan>(`/admin/my-plans/${id}`, { method: 'PATCH', body: input }),
+    deleteMyPlan: (id: string) =>
+      apiRequest<{ id: string }>(`/admin/my-plans/${id}`, { method: 'DELETE' }),
   },
   geo: {
     districts: () =>
