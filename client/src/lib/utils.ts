@@ -140,3 +140,15 @@ export function safeExternalUrl(value: string | undefined | null): string | null
   }
   return null;
 }
+
+/**
+ * Safe <img src> for user-supplied media: an http(s) URL (presigned
+ * object-storage link) or a raster-image data URL. Anything else
+ * (javascript:, data:text/html, data:image/svg+xml with script) is
+ * dropped, so a legacy/poisoned record cannot inject markup.
+ */
+export function safeImageSrc(value: string | undefined | null): string | null {
+  if (!value) return null;
+  if (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=\s]+$/.test(value)) return value;
+  return safeExternalUrl(value);
+}

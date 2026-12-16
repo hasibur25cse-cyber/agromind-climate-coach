@@ -56,8 +56,25 @@ export function latestOfflineSavedAt(): string | null {
 }
 
 export function isOfflineError(error: unknown): boolean {
-  if (error instanceof ApiError) return error.isNetwork;
+  // A TIMEOUT means the server is reachable but slow (e.g. cold start):
+  // serving the stale cached copy silently would show old farm/risk data
+  // as if fresh. Only a genuine network failure falls back to cache.
+  if (error instanceof ApiError) return error.code === 'NETWORK_ERROR';
   return error instanceof TypeError;
+}
+
+/** Drop every cached entry (logout / account switch: never leak one farmer's data to the next). */
+export function clearOfflineCache(): void {
+  try {
+    const keys: string[] = [];
+    for (let index = 0; index < localStorage.length; index += 1) {
+      const key = localStorage.key(index);
+      if (key && key.startsWith(PREFIX)) keys.push(key);
+    }
+    keys.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Storage unavailable — nothing cached to clear.
+  }
 }
 
 /** Run a fetch; on a network failure, fall back to the last cached copy when one exists. */

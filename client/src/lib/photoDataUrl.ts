@@ -69,7 +69,10 @@ export async function photoToDataUrl(file: File): Promise<string> {
     throw new Error('too_large');
   } catch (error) {
     if (error instanceof Error && error.message === 'too_large') throw error;
-    if (file.size <= MAX_PHOTO_BYTES) return original;
-    throw new Error('too_large');
+    // Decode failed (e.g. HEIC): only fall back to the raw file when the
+    // API actually accepts its type — otherwise it would be rejected
+    // server-side with a confusing error after a long upload.
+    if (file.size <= MAX_PHOTO_BYTES && SERVER_IMAGE_TYPES.includes(file.type)) return original;
+    throw new Error(SERVER_IMAGE_TYPES.includes(file.type) ? 'too_large' : 'unsupported_type');
   }
 }
