@@ -34,9 +34,10 @@ export function OfficerAssistantCard() {
   ];
 
   const submit = async () => {
-    const trimmed = question.trim();
+    const trimmed = question.trim().slice(0, 4000);
     if (trimmed.length < 3 || busy) return;
     setBusy(true);
+    setResult(null); // never leave the previous answer looking like the new one
     try {
       setResult(await api.advisor.ask({ question: trimmed, language }));
     } catch (error) {
@@ -73,7 +74,7 @@ export function OfficerAssistantCard() {
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder={t('officerAssistant.placeholder')}
-          maxLength={500}
+          maxLength={4000}
           rows={3}
           aria-label={t('officerAssistant.title')}
         />
