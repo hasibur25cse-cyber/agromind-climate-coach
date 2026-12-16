@@ -1,5 +1,5 @@
 import { env } from '../config/env.js';
-import { generateGroundedAnswer, isLlmConfigured } from '../services/llm.js';
+import { generateGroundedAnswer, isLlmConfigured, resolveGeminiModel, supportsThinkingConfig } from '../services/llm.js';
 import { retrieveOffline, verifiedSeedChunks, type EvalChunk, type GoldenItem } from './ragEval.js';
 
 /**
@@ -85,14 +85,15 @@ type FetchFn = typeof fetch;
 
 /** One Gemini JSON-mode call for the judge (same provider shape as llm.ts). */
 async function callJudgeModel(prompt: string, fetchFn: FetchFn): Promise<string | null> {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(env.LLM_MODEL)}:generateContent`;
+  const judgeModel = resolveGeminiModel();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(judgeModel)}:generateContent`;
   try {
     const response = await fetchFn(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.LLM_API_KEY },
       body: JSON.stringify({
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0, maxOutputTokens: 1200, responseMimeType: 'application/json' },
+        generationConfig: { temperature: 0, maxOutputTokens: 4096, responseMimeType: 'application/json', ...(supportsThinkingConfig(judgeModel) ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
       }),
       signal: AbortSignal.timeout(30_000),
     });
