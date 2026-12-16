@@ -42,7 +42,7 @@ import {
   localizedDistrictName,
   resolveDistrictLang,
 } from '@/lib/districts';
-import { formatDate, formatNumber } from '@/lib/utils';
+import { formatDate, formatNumber, safeImageSrc } from '@/lib/utils';
 
 /**
  * Marketplace (Round 4, track C) — ONE page, three listing kinds behind
@@ -505,7 +505,7 @@ function ListingCard({
     onError: () => toast({ description: t('marketplace.toast.failed'), variant: 'error' }),
   });
 
-  const photoUrl = listing.media?.url ?? listing.media?.dataUrl;
+  const photoUrl = safeImageSrc(listing.media?.url ?? listing.media?.dataUrl);
   const districtsQuery = useDistricts();
 
   return (

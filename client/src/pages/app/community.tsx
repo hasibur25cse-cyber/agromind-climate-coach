@@ -41,6 +41,7 @@ import type { CommunityAuthor, CommunityFeedScope, CommunityPost, CoopGroup, Use
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { safeExternalUrl, safeImageSrc } from '@/lib/utils';
 
 /** Mirrors the server-side photo cap (~2 MB of decoded image data). */
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
@@ -266,9 +267,9 @@ function PostCard({ post }: { post: CommunityPost }) {
 
         {post.text ? <p className="whitespace-pre-line break-words text-sm leading-relaxed">{post.text}</p> : null}
 
-        {post.media?.type === 'photo' && (post.media.url || post.media.dataUrl) ? (
+        {post.media?.type === 'photo' && safeImageSrc(post.media.url ?? post.media.dataUrl) ? (
           <img
-            src={post.media.url ?? post.media.dataUrl}
+            src={safeImageSrc(post.media.url ?? post.media.dataUrl) ?? undefined}
             alt=""
             className="max-h-96 w-full rounded-xl object-cover"
             loading="lazy"
@@ -288,7 +289,7 @@ function PostCard({ post }: { post: CommunityPost }) {
             </div>
           ) : (
             <Button asChild variant="outline" size="sm" className="self-start">
-              <a href={post.media.url} target="_blank" rel="noreferrer">
+              <a href={safeExternalUrl(post.media.url) ?? undefined} target="_blank" rel="noreferrer">
                 {t('community.post.watchVideo')}
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
               </a>

@@ -43,8 +43,15 @@ export function OcrFertilizerCard({ fertilizerLink }: OcrFertilizerCardProps) {
     try {
       setPhotoDataUrl(await photoToDataUrl(file));
       setResult(null);
-    } catch {
-      toast({ description: t('r3d.ocr.tooLarge'), variant: 'error' });
+    } catch (error) {
+      toast({
+        description: t(
+          error instanceof Error && error.message === 'unsupported_type'
+            ? 'r3d.ocr.invalidType'
+            : 'r3d.ocr.tooLarge',
+        ),
+        variant: 'error',
+      });
     }
   };
 
