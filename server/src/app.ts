@@ -29,6 +29,7 @@ import { noteRoutes } from './routes/notes.routes.js';
 import { impactRoutes } from './routes/impact.routes.js';
 import { officerRoutes } from './routes/officer.routes.js';
 import { adminRoutes } from './routes/admin.routes.js';
+import { adminPlansRoutes } from './routes/adminPlans.routes.js';
 import { geoRoutes } from './routes/geo.routes.js';
 import { meRoutes } from './routes/me.routes.js';
 import { advisorRoutes } from './routes/advisor.routes.js';
@@ -236,6 +237,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // ~2 MB decoded cap in marketplace.routes.ts); without this the global
   // 1 MB parser 413-rejected any photo over ~750 KB despite the 2 MB cap.
   app.use('/api/marketplace', express.json({ limit: '4mb' }));
+  // Admin plan gallery likewise carries an optional base64 photo.
+  app.use('/api/admin/my-plans', express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
@@ -261,6 +264,7 @@ app.use('/api/farms', noteRoutes);
   app.use('/api', adviceRoutes);
   app.use('/api/officer', officerRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/admin/my-plans', adminPlansRoutes);
   app.use('/api/geo', geoRoutes);
   app.use('/api/me', meRoutes);
   app.use('/api/advisor', advisorRoutes);
