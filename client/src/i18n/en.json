@@ -130,7 +130,8 @@
     "accountMenu": "Account menu",
     "mobileNav": "Mobile navigation",
     "marketplace": "Marketplace",
-    "farmReport": "Farm report"
+    "farmReport": "Farm report",
+    "more": "More"
   },
   "landing": {
     "nav": {
@@ -1516,7 +1517,8 @@
     "consentGiven": "Consent given",
     "roleFarmer": "Farmer",
     "roleOfficer": "Extension officer",
-    "roleAdmin": "Administrator"
+    "roleAdmin": "Administrator",
+    "deletePassword": "Enter password to delete account"
   },
   "errors": {
     "genericTitle": "Something went wrong",
@@ -1900,7 +1902,7 @@
     "crop": "Crop",
     "allCrops": "All crops",
     "noFarmTitle": "No farm added yet",
-    "noFarmBody": "Add a farm first, then the assistant can give advice for your crops.",
+    "noFarmBody": "Add a farm for advice based on your own crops. You can also ask any question below without a farm.",
     "addFarm": "Add a farm",
     "thinking": "Thinking…",
     "placeholder": "Ask about your crops…",
@@ -1958,7 +1960,8 @@
       "contactOfficer": "Contact the officer",
       "disclaimer": "This is an estimate — show the plant to an agriculture officer to be sure.",
       "notConfigured": "Photo analysis is not configured on this server yet. Please show the plant to your local agriculture officer."
-    }
+    },
+    "tryAgain": "Please send it again."
   },
   "help": {
     "title": "Help",
