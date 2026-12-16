@@ -11,6 +11,8 @@ import LandingPage from '@/pages/landing';
 
 const AboutAiPage = lazy(() => import('@/pages/about-ai'));
 const DocsPage = lazy(() => import('@/pages/docs'));
+const DemoPage = lazy(() => import('@/pages/demo'));
+const PitchPage = lazy(() => import('@/pages/pitch'));
 const LoginPage = lazy(() => import('@/pages/login'));
 const RegisterPage = lazy(() => import('@/pages/register'));
 const DashboardPage = lazy(() => import('@/pages/app/dashboard'));
@@ -37,6 +39,7 @@ const AdminMessagesPage = lazy(() => import('@/pages/admin/messages'));
 const AdminSupportPage = lazy(() => import('@/pages/admin/support'));
 const AdminCommunityPage = lazy(() => import('@/pages/admin/community'));
 const AdminMarketPage = lazy(() => import('@/pages/admin/market'));
+const AdminMyPlansPage = lazy(() => import('@/pages/admin/my-plans'));
 const DesignPage = lazy(() => import('@/pages/design'));
 const NotFoundPage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.NotFoundPage })));
 const ForbiddenPage = lazy(() => import('@/pages/errors').then((module) => ({ default: module.ForbiddenPage })));
@@ -75,6 +78,8 @@ function AppRoutes() {
           <Route index element={<LandingPage />} />
           <Route path="about-ai" element={<AboutAiPage />} />
           <Route path="docs" element={<DocsPage />} />
+          <Route path="demo" element={<DemoPage />} />
+          <Route path="pitch" element={<PitchPage />} />
           <Route path="403" element={<ForbiddenPage />} />
           <Route path="offline" element={<OfflinePage />} />
           <Route path="*" element={<NotFoundPage />} />
@@ -113,6 +118,7 @@ function AppRoutes() {
               <Route path="admin/support" element={<AdminSupportPage />} />
               <Route path="admin/community" element={<AdminCommunityPage />} />
               <Route path="admin/market" element={<AdminMarketPage />} />
+              <Route path="admin/my-plans" element={<AdminMyPlansPage />} />
             </Route>
           </Route>
         </Route>
