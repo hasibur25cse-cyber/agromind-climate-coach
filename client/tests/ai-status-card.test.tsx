@@ -13,7 +13,7 @@ vi.mock('@/api/hooks', () => ({
 
 const zeroEnvStatus: AiStatus = {
   llmProvider: 'gemini',
-  llmModel: 'gemini-1.5-flash',
+  llmModel: 'gemini-3.8-flash',
   llmConfigured: false,
   advisorEngine: 'legacy',
   mcp: {
@@ -28,7 +28,7 @@ const zeroEnvStatus: AiStatus = {
     { id: 'google-adk', label: 'Google ADK', available: false, active: false, source: 'none', envVar: 'GOOGLE_ADK_ENABLED' },
   ],
   ragMode: 'keyword',
-  tokenOptimization: { geminiContextCache: false, cheapModelRouting: false, cheapModel: 'gemini-2.5-flash-lite', historyWindowTurns: 6 },
+  tokenOptimization: { geminiContextCache: false, cheapModelRouting: false, cheapModel: 'gemini-3.5-flash-lite', historyWindowTurns: 6 },
   ragUpgrades: { hybridSearch: false, hyde: false, rerank: 'off', semanticDedupThreshold: 0.95, semanticChunking: false },
   cacheMode: 'memory',
   objectStorage: 'mongodb-base64',
@@ -68,7 +68,7 @@ describe('AiStatusCard', () => {
     render(<AiStatusCard />);
 
     expect(screen.getByText('AI সিস্টেম স্ট্যাটাস')).toBeInTheDocument();
-    expect(screen.getByText(/gemini · gemini-1\.5-flash/)).toBeInTheDocument();
+    expect(screen.getByText(/gemini · gemini-3\.8-flash/)).toBeInTheDocument();
     expect(screen.getByText('প্রচলিত (legacy) ইঞ্জিন')).toBeInTheDocument();
     // MCP tools are labelled planned, never live, while disabled.
     expect(screen.getByText(/MCP এখনো চালু নয়/)).toBeInTheDocument();

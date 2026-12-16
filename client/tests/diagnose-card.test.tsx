@@ -37,7 +37,7 @@ function renderCard() {
   return render(
     <MemoryRouter>
       <ToastProvider>
-        <DiagnoseCard cropOptions={['ধান']} officerLink="/app/farms/farm-1" />
+        <DiagnoseCard officerLink="/app/farms/farm-1" />
       </ToastProvider>
     </MemoryRouter>,
   );
@@ -61,8 +61,8 @@ describe('DiagnoseCard', () => {
     const { container } = renderCard();
 
     await uploadPhoto(container);
-    fireEvent.click(screen.getByLabelText('ফসল (জানা থাকলে)'));
-    fireEvent.click(await screen.findByRole('option', { name: 'ধান' }));
+    // Any photo can be analysed — no crop selection gate.
+    expect(screen.queryByLabelText('ফসল (জানা থাকলে)')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'ছবি বিশ্লেষণ করুন' }));
 
     expect(await screen.findByText('ব্লাস্ট রোগ')).toBeTruthy();
@@ -74,9 +74,8 @@ describe('DiagnoseCard', () => {
     const cta = screen.getByRole('link', { name: 'অফিসারের সঙ্গে যোগাযোগ' });
     expect(cta.getAttribute('href')).toBe('/app/farms/farm-1');
 
-    expect(mockDiagnose).toHaveBeenCalledWith(
-      expect.objectContaining({ cropKey: 'ধান', language: 'bn' }),
-    );
+    expect(mockDiagnose).toHaveBeenCalledWith(expect.objectContaining({ language: 'bn' }));
+    expect(mockDiagnose.mock.calls[0][0].cropKey).toBeUndefined();
     expect(mockDiagnose.mock.calls[0][0].imageDataUrl).toMatch(/^data:image\/png;base64,/);
   });
 
