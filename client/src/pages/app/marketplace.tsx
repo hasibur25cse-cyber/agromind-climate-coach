@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   HandCoins,
+  Handshake,
   ImagePlus,
   Inbox,
   MapPin,
@@ -798,7 +799,8 @@ export default function MarketplacePage() {
       <PageHeader
         title={t('marketplace.title')}
         description={t('marketplace.subtitle')}
-        icon={Store}
+        icon={Handshake}
+        iconClassName="bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/30"
       />
       <Alert>{t('marketplace.honestyNote')}</Alert>
 

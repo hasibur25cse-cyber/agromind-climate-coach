@@ -8,11 +8,13 @@ import {
   ImagePlus,
   MapPin,
   MessageCircle,
+  PenLine,
   Pin,
   Search,
   Send,
   Trash2,
   Users,
+  UsersRound,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/States';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
@@ -429,9 +431,14 @@ function Composer({ view }: { view: CommunityFeedScope }) {
   };
 
   return (
-    <Card className="mb-5">
+    <Card className="mb-5 border-s-4 border-s-tab-advice">
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">{t('community.composer.title')}</CardTitle>
+        <CardTitle className="flex items-center gap-2.5 text-base">
+          <span className="icon-tile h-8 w-8 bg-tab-advice-soft text-tab-advice ring-1 ring-tab-advice/20">
+            <PenLine className="h-4 w-4" aria-hidden="true" />
+          </span>
+          {t('community.composer.title')}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
@@ -743,7 +750,7 @@ export default function CommunityPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <PageHeader title={t('community.title')} description={t('community.subtitle')} />
+      <PageHeader title={t('community.title')} description={t('community.subtitle')} icon={UsersRound} iconClassName="bg-tab-impact-soft text-tab-impact ring-tab-impact/30" />
 
       <div className="relative mb-5">
         <Search

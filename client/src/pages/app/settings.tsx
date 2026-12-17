@@ -11,6 +11,7 @@ import {
   KeyRound,
   LogOut,
   Moon,
+  Settings as SettingsIcon,
   ShieldCheck,
   Trash2,
   UserRound,
@@ -119,10 +120,10 @@ export default function SettingsPage() {
 
   return (
     <>
-      <PageHeader title={t('settings.title')} description={t('settings.subtitle')} />
+      <PageHeader title={t('settings.title')} description={t('settings.subtitle')} icon={SettingsIcon} iconClassName="bg-tab-rotation-soft text-tab-rotation ring-tab-rotation/30" />
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
+        <Card className="border-s-4 border-s-tab-advice">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <UserRound className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -165,7 +166,7 @@ export default function SettingsPage() {
         </Card>
 
         <div className="space-y-5">
-          <Card>
+          <Card className="border-s-4 border-s-tab-rotation">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Globe2 className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -182,7 +183,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-s-4 border-s-tab-backtest">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Moon className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -197,7 +198,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-s-4 border-s-tab-fertilizer">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -210,7 +211,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="border-s-4 border-s-warning">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <BellRing className="h-4 w-4 text-warning" aria-hidden="true" />
@@ -249,7 +250,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Card>
+        <Card className="border-s-4 border-s-tab-impact">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <Download className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -270,7 +271,7 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="border-s-4 border-s-muted-foreground">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <LogOut className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

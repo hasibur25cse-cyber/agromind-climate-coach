@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Beef, ClipboardList, Egg, CloudSun, ExternalLink, Fish, Send, Sprout } from 'lucide-react';
+import { Beef, ClipboardList, Egg, CloudSun, ExternalLink, Fish, LifeBuoy, MessageSquareText, Send, Sprout } from 'lucide-react';
 import { PageHeader } from '@/components/common/States';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -17,6 +17,11 @@ import { LIVESTOCK_GUIDE } from '@/lib/livestockGuide';
 const BMD_URL = 'https://www.bmd.gov.bd';
 
 const LIVESTOCK_ICONS = { cattle: Beef, poultry: Egg, fish: Fish } as const;
+const LIVESTOCK_TONES = {
+  cattle: 'bg-clay-soft text-clay',
+  poultry: 'bg-tab-fertilizer-soft text-tab-fertilizer',
+  fish: 'bg-water-soft text-water',
+} as const;
 
 /**
  * Livestock & fisheries guide (Round 4 Track D point 10): static,
@@ -28,7 +33,8 @@ function LivestockGuideSection() {
   const lang = i18n.language === 'en' ? 'en' : 'bn';
   return (
     <section aria-labelledby="help-livestock-title" className="mb-8">
-      <h2 id="help-livestock-title" className="mb-1 text-lg font-bold">
+      <h2 id="help-livestock-title" className="mb-1 flex items-center gap-2.5 text-lg font-bold">
+        <span className="h-5 w-1.5 shrink-0 rounded-full bg-tab-impact" aria-hidden="true" />
         {t('help.livestock.title')}
       </h2>
       <p className="mb-4 text-sm text-muted-foreground">{t('help.livestock.subtitle')}</p>
@@ -39,7 +45,7 @@ function LivestockGuideSection() {
             <CollapsibleSection
               key={section.key}
               title={section.title[lang]}
-              icon={<Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+              icon={<span className={`icon-tile h-7 w-7 ${LIVESTOCK_TONES[section.key]}`}><Icon className="h-4 w-4" aria-hidden="true" /></span>}
             >
               <ul className="space-y-3">
                 {section.items.map((item) => (
@@ -100,10 +106,11 @@ export default function HelpPage() {
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      <PageHeader title={t('help.title')} description={t('help.subtitle')} />
+      <PageHeader title={t('help.title')} description={t('help.subtitle')} icon={LifeBuoy} iconClassName="bg-tab-backtest-soft text-tab-backtest ring-tab-backtest/30" />
 
       <section aria-labelledby="help-howto-title" className="mb-8">
-        <h2 id="help-howto-title" className="mb-4 text-lg font-bold">
+        <h2 id="help-howto-title" className="mb-4 flex items-center gap-2.5 text-lg font-bold">
+          <span className="h-5 w-1.5 shrink-0 rounded-full bg-tab-advice" aria-hidden="true" />
           {t('help.howto.title')}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -141,7 +148,8 @@ export default function HelpPage() {
       </section>
 
       <section aria-labelledby="help-faq-title" className="mb-8">
-        <h2 id="help-faq-title" className="mb-4 text-lg font-bold">
+        <h2 id="help-faq-title" className="mb-4 flex items-center gap-2.5 text-lg font-bold">
+          <span className="h-5 w-1.5 shrink-0 rounded-full bg-tab-backtest" aria-hidden="true" />
           {t('help.faq.title')}
         </h2>
         <Accordion type="single" collapsible className="rounded-2xl border border-border/80 bg-card px-5 shadow-premium">
@@ -174,9 +182,12 @@ export default function HelpPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="border-s-4 border-s-clay">
         <CardHeader>
-          <CardTitle>{t('help.report.title')}</CardTitle>
+          <span className="icon-tile h-11 w-11 bg-clay-soft text-clay ring-1 ring-clay/20">
+            <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <CardTitle className="mt-3">{t('help.report.title')}</CardTitle>
           <CardDescription>{t('help.report.subtitle')}</CardDescription>
         </CardHeader>
         <CardContent>

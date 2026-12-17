@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bot, Bug, CalendarCheck, CloudSun, FlaskConical, Send, Sprout, TriangleAlert } from 'lucide-react';
+import { Bot, Bug, CalendarCheck, Camera, CloudSun, FlaskConical, Package, Send, Sprout, TriangleAlert } from 'lucide-react';
 import { QuickActionTiles, type QuickActionTileItem } from '@/components/domain/QuickActionTiles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -57,6 +57,7 @@ export default function AssistantPage() {
   );
   const crops = useMemo(() => (selectedFarm ? displayCrops(selectedFarm) : []), [selectedFarm]);
   const [selectedCrop, setSelectedCrop] = useState<string>('');
+  const [photoTool, setPhotoTool] = useState<'disease' | 'fertilizer'>('disease');
   // A crop picked for a previous farm/list must never be sent as context
   // for a farm that does not grow it (stale-context answers).
   const effectiveCrop = crops.some((crop) => crop.entry.name === selectedCrop) ? selectedCrop : '';
@@ -272,13 +273,61 @@ export default function AssistantPage() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 [&>*:first-child]:mb-2">
       <PageHeader icon={Bot} title={t('assistant.title')} description={t('assistant.subtitle')} />
 
-      <DiagnoseCard
-        officerLink={selectedFarm ? `/app/farms/${selectedFarm.id}` : '/app/help'}
-      />
-
-      <OcrFertilizerCard
-        fertilizerLink={selectedFarm ? `/app/farms/${selectedFarm.id}?tab=fertilizer` : '/app/help'}
-      />
+      <section aria-labelledby="assistant-photo-tools-title" className="flex flex-col gap-3">
+        <div className="flex items-start gap-3">
+          <span className="icon-tile h-11 w-11 shrink-0 bg-tab-backtest-soft text-tab-backtest ring-1 ring-tab-backtest/20">
+            <Camera className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="assistant-photo-tools-title" className="text-lg font-bold">
+              {t('assistant.photoTools.title')}
+            </h2>
+            <p className="text-sm text-muted-foreground">{t('assistant.photoTools.subtitle')}</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3" role="group" aria-label={t('assistant.photoTools.title')}>
+          <button
+            type="button"
+            aria-pressed={photoTool === 'disease'}
+            onClick={() => setPhotoTool('disease')}
+            className={cn(
+              'flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 px-3 py-3 text-base font-bold transition',
+              photoTool === 'disease'
+                ? 'border-tab-risk bg-tab-risk-soft text-tab-risk shadow-xs'
+                : 'border-tab-risk/30 bg-tab-risk-soft/40 text-foreground hover:border-tab-risk/60',
+            )}
+          >
+            <Bug className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {t('assistant.photoTools.disease')}
+          </button>
+          <button
+            type="button"
+            aria-pressed={photoTool === 'fertilizer'}
+            onClick={() => setPhotoTool('fertilizer')}
+            className={cn(
+              'flex min-h-14 items-center justify-center gap-2 rounded-2xl border-2 px-3 py-3 text-base font-bold transition',
+              photoTool === 'fertilizer'
+                ? 'border-tab-fertilizer bg-tab-fertilizer-soft text-tab-fertilizer shadow-xs'
+                : 'border-tab-fertilizer/30 bg-tab-fertilizer-soft/40 text-foreground hover:border-tab-fertilizer/60',
+            )}
+          >
+            <Package className="h-5 w-5 shrink-0" aria-hidden="true" />
+            {t('assistant.photoTools.fertilizer')}
+          </button>
+        </div>
+        {/* Both cards stay mounted (hidden when inactive) so a chosen
+            photo or a finished result survives switching tools. */}
+        <div hidden={photoTool !== 'disease'}>
+          <DiagnoseCard
+            officerLink={selectedFarm ? `/app/farms/${selectedFarm.id}` : '/app/help'}
+          />
+        </div>
+        <div hidden={photoTool !== 'fertilizer'}>
+          <OcrFertilizerCard
+            fertilizerLink={selectedFarm ? `/app/farms/${selectedFarm.id}?tab=fertilizer` : '/app/help'}
+          />
+        </div>
+      </section>
 
       {farms.length === 0 ? (
         <Card>

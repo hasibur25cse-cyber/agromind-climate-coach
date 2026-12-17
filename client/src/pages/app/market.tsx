@@ -13,6 +13,7 @@ import {
   Ship,
   Search,
   Sprout,
+  Tag,
   TrendingUp,
   X,
 } from 'lucide-react';
@@ -725,7 +726,12 @@ export default function MarketPage() {
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <PageHeader title={t('market.tab.title')} description={t('market.tab.subtitle')} />
+      <PageHeader
+        title={t('market.tab.title')}
+        description={t('market.tab.subtitle')}
+        icon={Tag}
+        iconClassName="bg-tab-fertilizer-soft text-tab-fertilizer ring-tab-fertilizer/30"
+      />
 
       {selectedKey === null ? (
         <>
