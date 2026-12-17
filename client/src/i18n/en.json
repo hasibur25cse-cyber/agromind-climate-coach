@@ -108,7 +108,7 @@
     "settings": "Settings",
     "help": "Help",
     "assistant": "AI Assistant",
-    "market": "Crop Market",
+    "market": "Market Prices",
     "community": "Agri Community",
     "officer": "Officer portal",
     "knowledge": "Knowledge base",
@@ -129,7 +129,7 @@
     "menu": "Main menu",
     "accountMenu": "Account menu",
     "mobileNav": "Mobile navigation",
-    "marketplace": "Marketplace",
+    "marketplace": "Buy, Sell & Rent",
     "farmReport": "Farm report",
     "more": "More"
   },
@@ -178,7 +178,7 @@
       "title": "Everything a field decision needs",
       "weatherTitle": "Weather-risk warnings",
       "weatherBody": "Early warnings for heat, heavy rain, drought and cold waves — with actions matched to your crop's age.",
-      "marketTitle": "Crop market",
+      "marketTitle": "Market prices",
       "marketBody": "Dated government-board prices, demand and export scope — check before you sell.",
       "assistantTitle": "AI agriculture assistant",
       "assistantBody": "Ask about fertilizer, irrigation or pests in Bangla — answers come from verified agricultural sources.",
@@ -451,7 +451,7 @@
       "fertilizer": "Fertilizer tools"
     },
     "market": {
-      "title": "Today's market",
+      "title": "Today's market prices",
       "subtitle": "Latest official board prices, with dates — not live",
       "viewAll": "All crop prices",
       "loading": "Loading market prices…"
@@ -846,8 +846,8 @@
     "damLink": "Department of Agricultural Marketing (DAM)",
     "bbsLink": "Bangladesh Bureau of Statistics (BBS)",
     "tab": {
-      "title": "Crop Market",
-      "subtitle": "Current published prices, demand and a clearly-labelled 2–3 month outlook for each crop.",
+      "title": "Market Prices",
+      "subtitle": "Prices only — published DAM/TCB board prices with dates, plus a clearly labelled 2–3 month outlook. No buy/sell listings here.",
       "snapshotNote": "Price snapshot retrieved {{date}} from official boards (DAM, TCB). Every price shows the date printed by its source — boards can lag on weekends and holidays.",
       "viewDetails": "View details",
       "backToList": "All crops",
@@ -1321,7 +1321,7 @@
     "mediaPhoto": "Photo",
     "mediaVideo": "Video",
     "marketTitle": "Market data",
-    "marketSubtitle": "Read-only status of the verified crop-price snapshot used by the Crop Market tab.",
+    "marketSubtitle": "Read-only status of the verified crop-price snapshot used by the Market Prices page.",
     "marketItems": "Crops tracked",
     "marketPriced": "With a published price",
     "marketUnpriced": "No published price",
@@ -1897,6 +1897,12 @@
   "assistant": {
     "title": "AI Agriculture Assistant",
     "subtitle": "Ask about your crops in your own words. Answers come only from verified farming sources.",
+    "photoTools": {
+      "title": "Know from a photo",
+      "subtitle": "Disease/pest or a fertilizer sack — pick what you need, then add a photo",
+      "disease": "Disease / pest",
+      "fertilizer": "Fertilizer sack"
+    },
     "greeting": "Hello! I am your agriculture assistant. Choose a quick action below, or ask me anything about your crops.",
     "farm": "Farm",
     "crop": "Crop",
@@ -2560,7 +2566,7 @@
       "weatherBody": "Heat, heavy-rain, drought, and cold-wave risk from the NASA POWER pipeline, a 7-day forecast card, and a MODIS NDVI chart of the farm's greenness — gaps in satellite data stay gaps.",
       "cropsTitle": "My Crops & ML recommendation",
       "cropsBody": "Per-crop cards with care history, disease/pest risk, and Smart Alerts. Crop recommendation is served as a district + season lookup from SPAS-Dataset-BD — documented behaviour, never fed live weather.",
-      "marketTitle": "Crop market & yield estimate",
+      "marketTitle": "Market prices & yield estimate",
       "marketBody": "Verified, dated DAM/TCB price snapshots with source and unit on every figure, refreshed weekly after human approval. Yield estimates come from BBS statistics and are labelled estimates.",
       "assistantTitle": "AI assistant & photo disease ID",
       "assistantBody": "Bangla agriculture-only assistant (LangGraph pipeline, retrieval over a curated knowledge base, grounding self-check, Gemini). Leaf-photo diagnosis is constrained in code to a verified pest/disease list and says 'unclear' when it is unclear.",
@@ -2814,8 +2820,8 @@
     "truncatedNote": "computed from the most recent stored snapshots (cap reached)"
   },
   "marketplace": {
-    "title": "Marketplace",
-    "subtitle": "Input dealers, crops for sale and equipment rental — listings by AgroMind users",
+    "title": "Buy, Sell & Rent",
+    "subtitle": "Dealer, crops-for-sale and equipment-rental listings — not a price board, a place to connect with people.",
     "honestyNote": "Every listing and price here was entered by the listing owner and approved by an admin. Prices are user-entered, not verified and not government-board prices. AgroMind takes no payment — a request is only a message to the owner; agree the details directly.",
     "tabs": {
       "dealer": "Dealers",
