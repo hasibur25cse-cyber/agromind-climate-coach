@@ -19,7 +19,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sprout,
-  Store,
+  Tag,
   TrendingUp,
   UserCheck,
   Users,
@@ -40,6 +40,8 @@ interface NavItem {
   to: string;
   labelKey: string;
   icon: LucideIcon;
+  /** Optional icon tone so similar destinations stay tellable apart. */
+  iconClassName?: string;
   roles: UserRole[];
   match?: (pathname: string) => boolean;
   end?: boolean;
@@ -142,13 +144,15 @@ const navItems: NavItem[] = [
   {
     to: '/app/market',
     labelKey: 'nav.market',
-    icon: Store,
+    icon: Tag,
+    iconClassName: 'text-tab-fertilizer',
     roles: ['farmer', 'officer', 'admin'],
   },
   {
     to: '/app/marketplace',
     labelKey: 'nav.marketplace',
     icon: Handshake,
+    iconClassName: 'text-tab-rotation',
     roles: ['farmer', 'officer', 'admin'],
   },
   {
@@ -225,7 +229,7 @@ function Sidebar() {
               {active ? (
                 <span className="absolute inset-y-2 start-0 w-0.5 rounded-full bg-primary" aria-hidden="true" />
               ) : null}
-              <Icon className={cn('h-[1.15rem] w-[1.15rem] shrink-0', active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')} aria-hidden="true" />
+              <Icon className={cn('h-[1.15rem] w-[1.15rem] shrink-0', item.iconClassName ?? (active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'))} aria-hidden="true" />
               {t(item.labelKey)}
               {active ? <span className="ms-auto h-1.5 w-1.5 rounded-full bg-primary/70" aria-hidden="true" /> : null}
             </NavLink>
@@ -299,7 +303,7 @@ function MobileTabBar() {
                     active ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted/80',
                   )}
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon className={cn('h-4 w-4 shrink-0', item.iconClassName)} aria-hidden="true" />
                   <span className="truncate">{t(item.labelKey)}</span>
                 </Link>
               </li>
