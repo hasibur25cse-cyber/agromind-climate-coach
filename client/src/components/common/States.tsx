@@ -66,12 +66,15 @@ export function PageHeader({
   actions,
   eyebrow,
   icon: Icon,
+  iconClassName,
 }: {
   title: string;
   description?: string;
   actions?: ReactNode;
   eyebrow?: string;
   icon?: LucideIcon;
+  /** Optional soft tone for the icon tile, e.g. to tell two similar pages apart. */
+  iconClassName?: string;
 }) {
   return (
     <div className="relative mb-5 overflow-hidden rounded-2xl bg-banner text-banner-foreground shadow-sm sm:mb-6">
@@ -94,7 +97,7 @@ export function PageHeader({
           ) : null}
           <h1 className="flex items-center gap-3 text-title">
             {Icon ? (
-              <span className="icon-tile h-10 w-10 shrink-0 rounded-full bg-banner-foreground/10 text-banner-soft ring-1 ring-banner-foreground/20">
+              <span className={cn('icon-tile h-10 w-10 shrink-0 rounded-full bg-banner-foreground/10 text-banner-soft ring-1 ring-banner-foreground/20', iconClassName)}>
                 <Icon className="h-5 w-5" aria-hidden="true" />
               </span>
             ) : null}
