@@ -99,7 +99,8 @@
     "demoLabel": "Interface preview",
     "dataUnavailable": "Data not available yet",
     "naValue": "—",
-    "justNow": "just now"
+    "justNow": "just now",
+    "confirm": "Confirm"
   },
   "nav": {
     "dashboard": "Dashboard",
@@ -131,7 +132,8 @@
     "mobileNav": "Mobile navigation",
     "marketplace": "Buy, Sell & Rent",
     "farmReport": "Farm report",
-    "more": "More"
+    "more": "More",
+    "unreadMessages": "{{count}} unread messages"
   },
   "landing": {
     "nav": {
@@ -311,6 +313,22 @@
       "rights": "All rights reserved.",
       "madeFor": "Made for the fields of Bangladesh",
       "photoCredit": "Photos: Samdani.srabon, Frameofashik, Md.Farhan Nabil, Badal Chandra Sarker, Abdul Momin, Balaram Mahalder, Hopeoflight, Opu2023, G. Hameed, Robert Steam, Tomas Castelazo, Donald Groth, Howard F. Schwartz, Michael Knapp, portioid, Flex, Scot Nelson, USDA — Wikimedia Commons (CC BY / CC BY-SA / public domain)"
+    },
+    "pilot": {
+      "title": "Pilot and proposed pricing",
+      "subtitle": "The core service is free for farmers. Proposed pilot pricing for institutions is below.",
+      "honestNote": "Please note: we have no paying customers yet. The prices below are proposals — a starting point for discussion; nobody has paid them yet.",
+      "farmerTitle": "Farmer (core service)",
+      "farmerPrice": "Free",
+      "farmerBody": "Farms, weather risk, AI advice, market prices and officer contact — planned to stay free for farmers.",
+      "officerTitle": "Officer / institution",
+      "officerPrice": "Proposed ৳1,500 / officer / month",
+      "officerBody": "Officer seat with a district dashboard. Institution packages by discussion.",
+      "apiTitle": "API / MCP licence",
+      "apiPrice": "Proposed from ৳5,000 / month",
+      "apiBody": "Programmatic access to market prices, weather and risk data.",
+      "contact": "Talk about a pilot",
+      "contactBody": "If you want a pilot for your institution or area, log in and write to us through the form on the Help page — we will reply."
     }
   },
   "aboutAi": {
@@ -413,14 +431,21 @@
     "noAccount": "No account yet?",
     "hasAccount": "Already have an account?",
     "forgotPassword": "Forgot your password?",
-    "forgotPasswordNote": "If you forget your password, contact your extension officer or an administrator. They will give you a temporary password; log in with it and then set your own new password.",
+    "forgotPasswordNote": "Enter your account email below and send a request. An administrator will contact you with a temporary password; log in with it and then set your own new password.",
     "officerApprovalNote": "Officer accounts become fully active after an administrator approves them. Until then, only general information is available.",
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "loginSuccess": "Welcome back! Taking you to the dashboard.",
     "registerSuccess": "Account created. Welcome!",
     "backHome": "Back to home",
-    "districtRequiredOfficer": "Officers must select their district so farmers in that area can reach them."
+    "districtRequiredOfficer": "Officers must select their district so farmers in that area can reach them.",
+    "resetRequestTitle": "Request a password reset",
+    "resetRequestBody": "No email is sent. Your request goes to an administrator, who will give you a temporary password.",
+    "resetRequestPhoneLabel": "Contact phone (optional)",
+    "resetRequestPhonePlaceholder": "01XXXXXXXXX",
+    "resetRequestSubmit": "Send request",
+    "resetRequestSent": "Request received. If an account exists for this email, an administrator will contact you with a temporary password.",
+    "resetRequestError": "Could not send the request. Please try again."
   },
   "password": {
     "title": "Change password",
@@ -1475,6 +1500,24 @@
         "rotation_plan": "Rotation plan",
         "scheduler": "Scheduler"
       }
+    },
+    "ops": {
+      "clientErrorsTitle": "Browser errors (client errors)",
+      "clientErrorsNote": "Recent errors reported from users' browsers. No personal data is stored.",
+      "clientErrorsEmpty": "No client errors have been reported yet.",
+      "officerStatsTitle": "Officer response time",
+      "officerStatsNote": "Average time from a farmer's first message to the officer's first reply (from real message timestamps).",
+      "officerStatsEmpty": "No data — no officer reply has been recorded yet.",
+      "officer": "Officer",
+      "district": "District",
+      "avgResponse": "Avg. first response",
+      "threads": "Threads",
+      "answered": "Answered",
+      "unanswered": "Awaiting reply",
+      "noData": "No data",
+      "hours": "{{value}} h",
+      "minutes": "{{value}} min",
+      "byDistrict": "By district"
     }
   },
   "settings": {
@@ -1518,7 +1561,13 @@
     "roleFarmer": "Farmer",
     "roleOfficer": "Extension officer",
     "roleAdmin": "Administrator",
-    "deletePassword": "Enter password to delete account"
+    "deletePassword": "Enter password to delete account",
+    "profileEditTitle": "Edit profile",
+    "profileEmailLocked": "Email cannot be changed — it is your login ID.",
+    "profileDistrictHint": "Changing district also changes which agriculture officer you are matched with.",
+    "profileSave": "Save profile",
+    "profileSaved": "Profile saved.",
+    "profileSaveError": "Could not save the profile. Please check the fields and try again."
   },
   "errors": {
     "genericTitle": "Something went wrong",
@@ -1526,6 +1575,7 @@
     "network": "The server cannot be reached. Check your internet connection.",
     "timeout": "The request timed out. Try again.",
     "server": "The server had a problem. Try again in a moment.",
+    "serverWaking": "The server is waking up, please wait a moment…",
     "validation": "Some information was not filled in correctly.",
     "invalidCredentials": "The email or password is incorrect.",
     "emailExists": "An account with this email already exists.",
@@ -1967,7 +2017,31 @@
       "disclaimer": "This is an estimate — show the plant to an agriculture officer to be sure.",
       "notConfigured": "Photo analysis is not configured on this server yet. Please show the plant to your local agriculture officer."
     },
-    "tryAgain": "Please send it again."
+    "tryAgain": "Please send it again.",
+    "clearHistory": "Clear chat",
+    "feedbackHelpful": "Helpful",
+    "feedbackNotHelpful": "Not helpful",
+    "feedbackThanks": "Thanks for your feedback",
+    "followUpsTitle": "Want to know more?",
+    "chips": {
+      "fertilizerTiming": "When is the best time to apply fertiliser?",
+      "fertilizerRain": "Should I apply fertiliser before rain?",
+      "diseaseNext": "What should I do now to stop the disease?",
+      "diseaseOfficer": "When should I show this to the agriculture officer?",
+      "weatherRain": "What should I do if it rains in the coming days?",
+      "weatherIrrigation": "Do I need to irrigate now?",
+      "marketSell": "When is a good time to sell my crop?",
+      "generalOfficer": "How can I contact my local agriculture officer?",
+      "generalCrop": "Which crop would suit my land?"
+    },
+    "diagnoseHistory": {
+      "title": "Previous photo checks",
+      "subtitle": "Only the date, crop and result are kept — the photo is not stored.",
+      "empty": "No photo check has been done yet.",
+      "unclear": "Could not be confirmed from the photo",
+      "cropUnknown": "Crop not identified",
+      "clear": "Clear history"
+    }
   },
   "help": {
     "title": "Help",
@@ -2033,12 +2107,23 @@
       "messagePlaceholder": "Briefly describe the problem…",
       "submit": "Send",
       "success": "Your message has been received — thank you.",
-      "error": "Could not send, please try again"
+      "error": "Could not send, please try again",
+      "categoryPasswordReset": "Password reset request"
     },
     "livestock": {
       "title": "Livestock, poultry & fish guide",
       "subtitle": "General basic-care and risk guidance — cattle, poultry and fish ponds",
       "disclaimer": "This is general guidance only — not treatment. For illness or emergencies, consult your local livestock / fisheries officer. Do not decide medicine names or doses yourself."
+    },
+    "myReports": {
+      "title": "My reports",
+      "subtitle": "Reports you sent and where they stand",
+      "empty": "You have not sent any report yet.",
+      "error": "Could not load your reports.",
+      "statusOpen": "Open",
+      "statusInProgress": "Being looked at",
+      "statusResolved": "Resolved",
+      "adminNote": "Admin reply"
     }
   },
   "cropTask": {
@@ -3112,5 +3197,181 @@
     "sent": "Announcement sent",
     "sendError": "Could not send announcement",
     "required": "Write both a title and details"
+  },
+  "extras": {
+    "navSaved": "Saved",
+    "onboardingTitle": "Getting started",
+    "onboardingSubtitle": "Finish these three steps to get the most from AgroMind.",
+    "onboardingFarm": "Add a farm",
+    "onboardingCrop": "Add a crop (My Crops)",
+    "onboardingAdvice": "Get your first advice / visit the AI assistant",
+    "onboardingDone": "Done",
+    "onboardingDismiss": "Hide this",
+    "report": "Report",
+    "reportReasonPrompt": "Write the reason for the report (optional). You can send it empty too.",
+    "reportSent": "Report sent. Thank you.",
+    "reportAlready": "You have already reported this post.",
+    "reportError": "Could not send the report.",
+    "save": "Save",
+    "saved": "Saved",
+    "unsave": "Remove from saved",
+    "saveError": "Could not save.",
+    "savedTitle": "Saved",
+    "savedSubtitle": "Your saved advice and community posts. Text is a copy from when you saved it.",
+    "savedEmptyTitle": "Nothing saved yet",
+    "savedEmptyBody": "Press ‘Save’ on advice or a community post and it will stay here.",
+    "savedKindAdvice": "Advice",
+    "savedKindPost": "Community post",
+    "savedOpen": "Open",
+    "savedRemoved": "Removed from saved.",
+    "watch": "Add to favourites",
+    "watching": "In favourites",
+    "watchError": "Could not update favourites.",
+    "watchlistTitle": "My favourite crops",
+    "watchlistHint": "When market prices for starred crops are updated, you will get a bell notification. Prices are a dated snapshot — not live prices.",
+    "watchlistEmpty": "No favourite crops yet. Press the star on a crop card.",
+    "watchlistOnly": "Show favourites only",
+    "adminReportedOnly": "Reported posts only",
+    "adminReportCount": "{{count}} reports",
+    "adminReportsTitle": "Reports",
+    "adminReportReason": "Reason",
+    "adminReportNoReason": "No reason given",
+    "adminDismissReports": "Dismiss reports",
+    "adminDismissed": "Reports dismissed.",
+    "adminHidePost": "Hide post",
+    "adminUnhidePost": "Show post again",
+    "adminHiddenBadge": "Hidden",
+    "adminHideDone": "Post visibility updated.",
+    "adminExportUsersCsv": "Download users CSV",
+    "adminExportFarmsCsv": "Download farms CSV",
+    "adminExportError": "Could not download the CSV.",
+    "adminNotifyWatchers": "Notify farmers watching crops",
+    "adminNotifyWatchersHint": "Press after a market snapshot update. Farmers who favourited a crop get a bell notification with the latest update date and source — with no live-price claim. The same snapshot is never sent twice.",
+    "adminNotifyWatchersDone": "{{count}} farmers notified.",
+    "adminNotifyWatchersError": "Could not send the notice.",
+    "reminderHint": "A bell reminder will arrive as your planned next-task date approaches."
+  },
+  "share": {
+    "whatsapp": "Share on WhatsApp",
+    "copy": "Copy text",
+    "copied": "Copied",
+    "copyFailed": "Could not copy",
+    "aiAnswerTitle": "Answer from the AgroMind AI assistant",
+    "marketTitle": "Market prices",
+    "officerTitle": "Advice from the agriculture officer",
+    "via": "— via AgroMind Climate Coach"
+  },
+  "freshness": {
+    "fetched": "Data fetched {{age}}",
+    "minutesAgo": "{{count}} minutes ago",
+    "hoursAgo": "{{count}} hours ago",
+    "daysAgo": "{{count}} days ago",
+    "stale": "This data may be stale — please check again"
+  },
+  "listen": {
+    "listen": "Listen",
+    "stop": "Stop",
+    "unsupported": "Listening is not supported in this browser"
+  },
+  "alt": {
+    "communityPhoto": "Photo from {{name}}'s post",
+    "photoPreview": "Preview of the chosen photo",
+    "listingPhoto": "{{title}} — listing photo",
+    "planPhoto": "{{title}} — plan photo"
+  },
+  "legal": {
+    "termsTitle": "Terms of Use",
+    "privacyTitle": "Privacy Policy",
+    "lastUpdated": "Last updated: 21 December 2026",
+    "registerNote": "By creating an account you agree to our",
+    "and": "and",
+    "termsIntro": "AgroMind Climate Coach is a free farming-support platform for farmers in Bangladesh. By using it you agree to these terms. Please read them together with the Privacy Policy.",
+    "privacyIntro": "This policy explains, in plain language, what information AgroMind Climate Coach stores, why, who can see it, and the control you have over it. We do not process your data without the explicit consent you give at registration.",
+    "termsSections": [
+      {
+        "heading": "1. What the service is",
+        "body": "AgroMind helps you record your farms and crops, plan cultivation, see weather-based risk warnings, read dated market-price snapshots, ask an AI agriculture assistant, and message your agriculture extension officer. The service is free of charge."
+      },
+      {
+        "heading": "2. Advice is guidance, not a guarantee",
+        "body": "Weather forecasts, risk warnings, yield figures and AI answers are estimates built from public data sources (such as BMD, NASA POWER, Open-Meteo, DAM/TCB price boards and BBS statistics). They can be wrong or incomplete. Always check critical decisions — sowing, irrigation, fertilizer, pest control, harvesting and selling — against local conditions and, where possible, your extension officer. AgroMind never invents pesticide names or doses; follow the product label and officer guidance for any chemical use."
+      },
+      {
+        "heading": "3. Market prices",
+        "body": "Prices shown are a dated snapshot from official boards, not a live feed. The source and date are shown with the prices. The price you actually get at your market may differ."
+      },
+      {
+        "heading": "4. Your account",
+        "body": "Keep your password to yourself. Your email is your login ID and cannot be changed in the app. If you forget your password, send a reset request from the login page; an administrator will give you a temporary password, which you must replace after logging in. Officer accounts need administrator approval before officer features open. Give true information about yourself and your farm — advice quality depends on it."
+      },
+      {
+        "heading": "5. Acceptable use",
+        "body": "Do not post false, harmful or illegal content in the community or marketplace, do not impersonate another person or officer, do not try to access another user’s account or data, and do not overload or attack the service. We may remove content or suspend accounts that break these rules."
+      },
+      {
+        "heading": "6. Your content",
+        "body": "Farm records, photos, posts and listings you add remain yours. You allow AgroMind to store and display them as needed to run the service (for example, showing your farm to your district officer, or your listing to other farmers)."
+      },
+      {
+        "heading": "7. Availability",
+        "body": "We try to keep the service running, but it may be slow or unavailable at times, including because it runs on free hosting. Features may change or be removed as the platform improves."
+      },
+      {
+        "heading": "8. Changes to these terms",
+        "body": "If these terms change in an important way, the updated version will be published on this page with a new date. Continuing to use AgroMind after a change means you accept the updated terms."
+      },
+      {
+        "heading": "9. Contact",
+        "body": "Questions about these terms can be sent from the Help page inside the app (Report a problem)."
+      }
+    ],
+    "privacySections": [
+      {
+        "heading": "1. What we store",
+        "body": "Account information (name, email, phone if you give it, district, role and language), your farms and crops (location, district/upazila, size, soil and crop details), care logs, ledger entries, notes, messages with your officer, community posts and marketplace listings, support reports, and technical records needed to run the service safely (such as login sessions and audit logs). Your password is stored only as a secure hash — nobody, including administrators, can see it."
+      },
+      {
+        "heading": "2. Why we store it",
+        "body": "To produce weather-based risk warnings and guidance for your farm, match you with the agriculture officer of your district, show market and community features, and keep the service secure. We do not sell your data and we do not use it for advertising."
+      },
+      {
+        "heading": "3. Who can see your information",
+        "body": "You can see all of your own data. Approved agriculture officers can view farms in their own district or assigned to them, so they can advise you. Administrators can view accounts, farms, messages and support reports to run and safeguard the platform. Other farmers only see what you choose to share publicly, such as community posts and marketplace listings (including any phone number you put on a listing)."
+      },
+      {
+        "heading": "4. AI assistant and photos",
+        "body": "Questions and photos you send to the AI assistant (for example a leaf photo for disease identification) are processed by an external AI provider to generate the answer. Do not send photos or text containing other people’s private information. AI answers are guidance only — see the Terms of Use."
+      },
+      {
+        "heading": "5. Weather and location",
+        "body": "Farm coordinates and district are used to fetch weather and risk data from public sources (NASA POWER, Open-Meteo, MODIS). Only the location needed for the forecast is sent to those services, not your name or account details."
+      },
+      {
+        "heading": "6. Notifications",
+        "body": "In-app notifications (the bell) are part of the service. Browser push notifications are optional: they work only if you turn them on in Settings, and you can turn them off at any time."
+      },
+      {
+        "heading": "7. Cookies and on-device storage",
+        "body": "AgroMind uses a login cookie to keep you signed in, and stores your language, theme and notification preferences on your device. There are no advertising or tracking cookies."
+      },
+      {
+        "heading": "8. Your control: export and deletion",
+        "body": "From Settings you can download all of your data at any time, and you can delete your account permanently — deletion removes your farms, records, posts, listings and messages. Deletion cannot be undone, so export first if you want a copy."
+      },
+      {
+        "heading": "9. Password reset",
+        "body": "AgroMind does not send email. If you request a password reset from the login page, an administrator sees the request (with the phone number you optionally give) and provides a temporary password. You must set your own new password after logging in with it."
+      },
+      {
+        "heading": "10. Changes and contact",
+        "body": "If this policy changes in an important way, the updated version will be published on this page with a new date. Questions can be sent from the Help page inside the app (Report a problem)."
+      }
+    ]
+  },
+  "pwa": {
+    "installTitle": "Install AgroMind",
+    "installBody": "Add AgroMind to your home screen for quick access, like an app.",
+    "installButton": "Install",
+    "installDismiss": "Not now"
   }
 }
