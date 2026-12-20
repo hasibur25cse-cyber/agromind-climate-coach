@@ -3089,5 +3089,28 @@
     "researchHint": "One link per line",
     "overdue": "Overdue",
     "noDeadline": "No deadline"
+  },
+  "notifications": {
+    "title": "Notifications",
+    "unread": "{{count}} unread notifications",
+    "markAllRead": "Mark all read",
+    "empty": "No notifications yet",
+    "emptyHint": "National announcements, officer replies and risk alerts will appear here.",
+    "loading": "Loading notifications…",
+    "error": "Could not load notifications",
+    "announceTitle": "Send announcement",
+    "announceHintAdmin": "The announcement goes to all farmers or to one district.",
+    "announceHintOfficer": "The announcement goes to farmers in your district.",
+    "audienceAll": "Whole country (everyone)",
+    "audienceDistrict": "One district",
+    "districtLabel": "District",
+    "districtPlaceholder": "District name (e.g. Bogura)",
+    "titleLabel": "Title",
+    "bodyLabel": "Details",
+    "send": "Send announcement",
+    "sending": "Sending…",
+    "sent": "Announcement sent",
+    "sendError": "Could not send announcement",
+    "required": "Write both a title and details"
   }
 }
