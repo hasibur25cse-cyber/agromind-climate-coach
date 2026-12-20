@@ -23,6 +23,12 @@ import { RotationPlan } from '../src/models/RotationPlan.js';
 import { RotationEvaluation } from '../src/models/RotationEvaluation.js';
 import { SupportReport } from '../src/models/SupportReport.js';
 import { Webhook, WebhookDelivery } from '../src/models/Webhook.js';
+import { SavedItem } from '../src/models/SavedItem.js';
+import { MarketWatch } from '../src/models/MarketWatch.js';
+import { AssistantFeedback } from '../src/models/AssistantFeedback.js';
+import { ClientErrorReport } from '../src/models/ClientErrorReport.js';
+import { CommunityPostReport } from '../src/models/CommunityPostReport.js';
+import { Notification } from '../src/models/Notification.js';
 import { env } from '../src/config/env.js';
 
 const USER_ID = '65f1a2b3c4d5e6f7a8b9c0d1';
@@ -37,7 +43,8 @@ const ownedModels = [
   RiskSnapshot, AdviceRecord, BacktestRun, LedgerEntry, CropCareLog,
   FarmerNote, OfficerNote, OfficerMessage, CommunityComment,
   MarketplaceRequest, CoopGroup, RotationPlan, RotationEvaluation,
-  SupportReport, PushSubscription,
+  SupportReport, PushSubscription, SavedItem, MarketWatch,
+  AssistantFeedback, ClientErrorReport, CommunityPostReport, Notification,
 ] as const;
 
 describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
@@ -96,7 +103,9 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
         'officerMessages', 'communityPosts', 'communityComments',
         'marketplaceListings', 'marketplaceRequests', 'coopGroups',
         'rotationPlans', 'rotationEvaluations', 'supportReports',
-        'pushSubscriptions', 'webhooks',
+        'pushSubscriptions', 'webhooks', 'savedItems', 'marketWatches',
+        'assistantFeedback', 'clientErrorReports', 'communityPostReports',
+        'notifications',
       ]) {
         expect(res.body[key], key).toHaveLength(1);
       }
@@ -124,7 +133,8 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
         CropCareLog, FarmerNote, OfficerNote, OfficerMessage, CommunityComment,
         CommunityPost, MarketplaceRequest, MarketplaceListing, PushSubscription,
         RotationEvaluation, RotationPlan, SupportReport, WebhookDelivery,
-        Webhook, CoopGroup, Farm,
+        Webhook, CoopGroup, Farm, SavedItem, MarketWatch, AssistantFeedback,
+        ClientErrorReport, CommunityPostReport, Notification,
       ] as const;
       for (const model of allDeleteModels) {
         deleteSpies.set(
@@ -136,6 +146,7 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
       const farmUpdate = vi.spyOn(Farm, 'updateMany').mockResolvedValue({} as never);
       const postUpdate = vi.spyOn(CommunityPost, 'updateMany').mockResolvedValue({} as never);
       const supportUpdate = vi.spyOn(SupportReport, 'updateMany').mockResolvedValue({} as never);
+      const notificationUpdate = vi.spyOn(Notification, 'updateMany').mockResolvedValue({} as never);
       const deleteUserSpy = vi
         .spyOn(User, 'findByIdAndDelete')
         .mockResolvedValue(farmerUser as never);
@@ -171,6 +182,10 @@ describe('Farmer Data Sovereignty Endpoints (/api/me) - Rule 6', () => {
         marketplaceListings: 1,
         pushSubscriptions: 1,
       });
+      expect(notificationUpdate).toHaveBeenCalledWith(
+        { readBy: USER_ID },
+        { $pull: { readBy: USER_ID } },
+      );
       expect(res.headers['set-cookie'][0]).toContain('token=;');
     });
   });
