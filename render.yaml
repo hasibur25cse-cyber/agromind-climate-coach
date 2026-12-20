@@ -5,7 +5,7 @@ services:
     name: agromind-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev && npm run build --workspace=server
+    buildCommand: npm ci --include=dev && npm run build --workspace=@agromind/shared && npm run build --workspace=server
     startCommand: node server/dist/src/server.js
     healthCheckPath: /api/health
     envVars:
