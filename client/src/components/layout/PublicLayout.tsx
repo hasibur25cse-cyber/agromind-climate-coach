@@ -171,13 +171,13 @@ export function PublicFooter() {
               <li><Link className="hover:text-primary-foreground hover:underline" to="/pitch">{t('showcase.navPitch')}</Link></li>
               <li><Link className="hover:text-primary-foreground hover:underline" to="/#sources">{t('landing.nav.sources')}</Link></li>
               <li><Link className="hover:text-primary-foreground hover:underline" to="/#faq">{t('landing.nav.faq')}</Link></li>
-              <li><Link className="hover:text-primary-foreground hover:underline" to="/design">{t('landing.footer.design')}</Link></li>
             </ul>
           </div>
           <div>
             <h3 className="text-sm font-semibold">{t('landing.footer.legal')}</h3>
             <ul className="mt-3 space-y-2 text-sm text-primary-foreground/75">
-              <li><Link className="hover:text-primary-foreground hover:underline" to="/about-ai#privacy">{t('landing.footer.privacy')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/terms">{t('legal.termsTitle')}</Link></li>
+              <li><Link className="hover:text-primary-foreground hover:underline" to="/privacy">{t('landing.footer.privacy')}</Link></li>
             </ul>
           </div>
         </div>

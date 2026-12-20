@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   BookOpenCheck,
+  Bookmark,
   Bot,
   ClipboardList,
   Handshake,
@@ -34,6 +35,7 @@ import { NotificationBell } from './NotificationBell';
 import { SkipLink } from './PublicLayout';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
+import { api } from '@/api/endpoints';
 import { cn, initials } from '@/lib/utils';
 import type { UserRole } from '@/api/types';
 
@@ -163,6 +165,12 @@ const navItems: NavItem[] = [
     roles: ['farmer', 'officer', 'admin'],
   },
   {
+    to: '/app/saved',
+    labelKey: 'extras.navSaved',
+    icon: Bookmark,
+    roles: ['farmer', 'officer', 'admin'],
+  },
+  {
     to: '/app/help',
     labelKey: 'nav.help',
     icon: LifeBuoy,
@@ -189,6 +197,71 @@ function isItemActive(item: NavItem, pathname: string): boolean {
   return pathname === item.to || pathname.startsWith(`${item.to}/`);
 }
 
+/**
+ * Unread officer-message badge target: farmers read officer replies from
+ * their farm pages (reached via the dashboard), officers from the officer
+ * inbox. Admins are not thread participants, so they get no badge.
+ */
+function messageBadgeTarget(role: UserRole | undefined): string | null {
+  if (role === 'farmer') return '/app';
+  if (role === 'officer') return '/officer';
+  return null;
+}
+
+function UnreadBadge({ count, className }: { count: number; className?: string }) {
+  const { t } = useTranslation();
+  if (count <= 0) return null;
+  return (
+    <span
+      className={cn(
+        'grid min-h-5 min-w-5 shrink-0 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] font-bold leading-none text-destructive-foreground',
+        className,
+      )}
+      aria-label={t('nav.unreadMessages', { count })}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  );
+}
+
+/**
+ * Unread count for the badge, fetched like the notification bell
+ * (mount + 60 s poll + window focus, silent on failure) so the shell
+ * never depends on a query provider. Opening a thread marks messages
+ * read server-side; the next poll/focus clears the badge.
+ */
+function useMessageBadge() {
+  const { user } = useAuth();
+  const target = messageBadgeTarget(user?.role);
+  const [count, setCount] = useState(0);
+
+  useEffect(() => {
+    if (!target) {
+      setCount(0);
+      return undefined;
+    }
+    let cancelled = false;
+    const refresh = () => {
+      api.farms
+        .unreadMessageCount()
+        .then((value) => {
+          if (!cancelled) setCount(value);
+        })
+        .catch(() => undefined);
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [target]);
+
+  return { target, count: target ? count : 0 };
+}
+
 function Sidebar() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
@@ -196,6 +269,7 @@ function Sidebar() {
   const navigate = useNavigate();
   const location = useLocation();
   const items = useVisibleNav();
+  const messageBadge = useMessageBadge();
 
   const handleLogout = async () => {
     await logout();
@@ -232,7 +306,11 @@ function Sidebar() {
               ) : null}
               <Icon className={cn('h-[1.15rem] w-[1.15rem] shrink-0', item.iconClassName ?? (active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'))} aria-hidden="true" />
               {t(item.labelKey)}
-              {active ? <span className="ms-auto h-1.5 w-1.5 rounded-full bg-primary/70" aria-hidden="true" /> : null}
+              {item.to === messageBadge.target ? (
+                <UnreadBadge count={messageBadge.count} className="ms-auto" />
+              ) : active ? (
+                <span className="ms-auto h-1.5 w-1.5 rounded-full bg-primary/70" aria-hidden="true" />
+              ) : null}
             </NavLink>
           );
         })}
@@ -264,6 +342,7 @@ function MobileTabBar() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const location = useLocation();
+  const messageBadge = useMessageBadge();
   // Explicit per-role tabs: settings must always be reachable on mobile
   // (previously slice(0, 4) silently dropped it for farmers).
   const wanted =
@@ -306,6 +385,9 @@ function MobileTabBar() {
                 >
                   <Icon className={cn('h-4 w-4 shrink-0', item.iconClassName)} aria-hidden="true" />
                   <span className="truncate">{t(item.labelKey)}</span>
+                  {item.to === messageBadge.target ? (
+                    <UnreadBadge count={messageBadge.count} className="ms-auto" />
+                  ) : null}
                 </Link>
               </li>
             );
@@ -328,11 +410,14 @@ function MobileTabBar() {
               >
                 <span
                   className={cn(
-                    'grid h-8 w-12 place-items-center rounded-full transition-all',
+                    'relative grid h-8 w-12 place-items-center rounded-full transition-all',
                     active && 'bg-primary-soft shadow-xs ring-1 ring-primary/10',
                   )}
                 >
                   <Icon className="h-[1.2rem] w-[1.2rem]" aria-hidden="true" />
+                  {item.to === messageBadge.target ? (
+                    <UnreadBadge count={messageBadge.count} className="absolute -end-1 -top-1" />
+                  ) : null}
                 </span>
                 <span className="max-w-full truncate">{t(item.labelKey)}</span>
               </Link>

@@ -5,7 +5,7 @@ import { Bell } from 'lucide-react';
 import { api } from '@/api/endpoints';
 import type { AppNotification } from '@/api/types';
 import { useEventStream } from '@/lib/useEventStream';
-import { cn } from '@/lib/utils';
+import { cn, safeInternalPath } from '@/lib/utils';
 
 /**
  * Navbar notification bell: national announcements, officer replies,
@@ -94,9 +94,10 @@ export function NotificationBell() {
         void refresh();
       }
     }
-    if (item.link) {
+    const target = safeInternalPath(item.link);
+    if (target) {
       setOpen(false);
-      navigate(item.link);
+      navigate(target);
     }
   };
 
