@@ -19,8 +19,17 @@ const supportReportSchema = new Schema<ISupportReportDocument>(
     },
     category: {
       type: String,
-      enum: ['app', 'advice', 'weather', 'other'],
+      enum: ['app', 'advice', 'weather', 'other', 'password_reset'],
       required: [true, 'Report category is required'],
+    },
+    // Account email on password-reset requests (login page, unauthenticated):
+    // lets the admin match the ticket to the account at a glance. Only ever
+    // set when the account exists, so it confirms nothing to the requester.
+    email: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: [254, 'Email cannot exceed 254 characters'],
     },
     message: {
       type: String,

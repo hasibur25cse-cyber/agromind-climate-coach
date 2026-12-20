@@ -29,3 +29,8 @@ export * from './PushSubscription.js';
 export * from './SupportReport.js';
 export * from './AdminPlan.js';
 export * from './Notification.js';
+export * from './CommunityPostReport.js';
+export * from './SavedItem.js';
+export * from './MarketWatch.js';
+export * from './AssistantFeedback.js';
+export * from './ClientErrorReport.js';

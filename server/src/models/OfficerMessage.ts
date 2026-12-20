@@ -40,6 +40,12 @@ const officerMessageSchema = new Schema<IOfficerMessageDocument>(
       minlength: [1, 'Message cannot be empty'],
       maxlength: [2000, 'Message cannot exceed 2000 characters'],
     },
+    // Set when the recipient opens the thread (GET .../messages);
+    // null/absent = unread. Drives the unread-count nav badge.
+    readAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -56,6 +62,9 @@ const officerMessageSchema = new Schema<IOfficerMessageDocument>(
 
 officerMessageSchema.index({ farm: 1, createdAt: 1 });
 officerMessageSchema.index({ officer: 1, createdAt: -1 });
+// Unread-count lookups for the nav badge (farmer and officer sides).
+officerMessageSchema.index({ farmer: 1, senderRole: 1, readAt: 1 });
+officerMessageSchema.index({ officer: 1, senderRole: 1, readAt: 1 });
 
 export const OfficerMessage = mongoose.model<IOfficerMessageDocument>(
   'OfficerMessage',

@@ -8,6 +8,7 @@ export interface ICommunityPostDocument
   author: Types.ObjectId;
   pinnedBy?: Types.ObjectId | null;
   pinnedAt?: Date | null;
+  hidden?: boolean;
 }
 
 const communityMediaSchema = new Schema(
@@ -98,6 +99,13 @@ const communityPostSchema = new Schema<ICommunityPostDocument>(
     pinnedAt: {
       type: Date,
       default: null,
+    },
+    // Hidden by admin moderation (reported posts). Hidden posts leave the
+    // public listings; the author/admin can still see them in admin list.
+    hidden: {
+      type: Boolean,
+      default: false,
+      index: true,
     },
   },
   {

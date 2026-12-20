@@ -17,6 +17,8 @@ export type NotificationType =
   | 'officer_reply'
   | 'officer_advice'
   | 'risk_alert'
+  | 'crop_task'
+  | 'market_update'
   | 'system';
 
 export interface INotificationDocument extends Document {
@@ -29,6 +31,8 @@ export interface INotificationDocument extends Document {
   body: string;
   link?: string;
   readBy: Types.ObjectId[];
+  /** Optional idempotency key (crop-task reminders, market notices). */
+  dedupeKey?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -58,6 +62,8 @@ const notificationSchema = new Schema<INotificationDocument>(
         'officer_reply',
         'officer_advice',
         'risk_alert',
+        'crop_task',
+        'market_update',
         'system',
       ] as NotificationType[],
       required: [true, 'Notification type is required'],
@@ -81,6 +87,11 @@ const notificationSchema = new Schema<INotificationDocument>(
       trim: true,
       maxlength: [300, 'Notification link cannot exceed 300 characters'],
     },
+    dedupeKey: {
+      type: String,
+      trim: true,
+      maxlength: 200,
+    },
     readBy: [
       {
         type: Schema.Types.ObjectId,
@@ -97,6 +108,7 @@ const notificationSchema = new Schema<INotificationDocument>(
         delete ret._id;
         delete ret.__v;
         delete ret.readBy;
+        delete ret.dedupeKey;
         return ret;
       },
     },
@@ -106,6 +118,7 @@ const notificationSchema = new Schema<INotificationDocument>(
 notificationSchema.index({ audience: 1, createdAt: -1 });
 notificationSchema.index({ userId: 1, createdAt: -1 });
 notificationSchema.index({ district: 1, createdAt: -1 });
+notificationSchema.index({ dedupeKey: 1 }, { unique: true, sparse: true });
 
 export const Notification = mongoose.model<INotificationDocument>(
   'Notification',
