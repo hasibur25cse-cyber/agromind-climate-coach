@@ -284,3 +284,12 @@ export const marketplaceWriteRateLimiter = makeLimiter({
   keyGenerator: ipTokenKey,
   handler: tooManyHandler('Too many marketplace requests. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
+
+/** Announcement creation (admin/officer broadcast): tight per-user cap so
+ * a compromised account cannot flood every farmer's bell. */
+export const announcementWriteRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many announcements. Please try again after 15 minutes.', 15 * 60 * 1000),
+});
