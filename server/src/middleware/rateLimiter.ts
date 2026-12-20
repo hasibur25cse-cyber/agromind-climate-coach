@@ -195,6 +195,41 @@ export function createDeleteAccountRateLimiter(overrides: LimiterOverrides = {})
   });
 }
 
+/**
+ * Password-reset request (public, login page): creates an admin-visible
+ * support ticket, so abuse means ticket spam against one account or from
+ * one network. Per account + IP (3 / 15 min — a locked-out user needs one
+ * request, retries are harmless) plus a per-IP cap (20 / 15 min) so one
+ * network cannot flood the inbox with many accounts' tickets.
+ */
+export function createPasswordResetRequestRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 3,
+    keyGenerator: accountIpKey,
+    handler: tooManyHandler(
+      'Too many password reset requests for this account. Please try again after 15 minutes.',
+      15 * 60 * 1000,
+    ),
+    ...overrides,
+  });
+}
+
+export function createPasswordResetRequestIpRateLimiter(overrides: LimiterOverrides = {}) {
+  return makeLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    keyGenerator: ipKey,
+    handler: tooManyHandler(
+      'Too many password reset requests from this network. Please try again after 15 minutes.',
+      15 * 60 * 1000,
+    ),
+    ...overrides,
+  });
+}
+
+export const passwordResetRequestRateLimiter = createPasswordResetRequestRateLimiter();
+export const passwordResetRequestIpRateLimiter = createPasswordResetRequestIpRateLimiter();
 export const changePasswordRateLimiter = createChangePasswordRateLimiter();
 export const deleteAccountRateLimiter = createDeleteAccountRateLimiter();
 export const loginRateLimiter = createLoginRateLimiter();
@@ -292,4 +327,22 @@ export const announcementWriteRateLimiter = makeLimiter({
   max: 10,
   keyGenerator: ipTokenKey,
   handler: tooManyHandler('Too many announcements. Please try again after 15 minutes.', 15 * 60 * 1000),
+});
+
+/** Client error reports + AI-answer feedback: small writes, tight cap so
+ * an error loop or script cannot flood the collections. */
+/** Small per-user writes added overnight (saved items, market watchlist,
+ * profile edit): generous for real use, stops scripted flooding. */
+export const userWriteRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many changes. Please try again after 15 minutes.', 15 * 60 * 1000),
+});
+
+export const clientReportRateLimiter = makeLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  keyGenerator: ipTokenKey,
+  handler: tooManyHandler('Too many reports. Please try again after 15 minutes.', 15 * 60 * 1000),
 });
