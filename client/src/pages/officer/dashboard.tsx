@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Alert } from '@/components/ui/alert';
 import { OfficerInbox } from './OfficerInbox';
 import { OfficerAssistantCard } from './OfficerAssistantCard';
+import { AnnouncementForm } from '@/components/domain/AnnouncementForm';
 import {
   Table,
   TableBody,
@@ -209,6 +210,9 @@ export default function OfficerDashboardPage() {
       </div>
       <div className="mb-5">
         <OfficerAssistantCard />
+      </div>
+      <div className="mb-5">
+        <AnnouncementForm role="officer" />
       </div>
       {/* Stat cards: always numeric (0 included, never blank) and clickable
           to the matching section below (fixes #20/#23). */}
