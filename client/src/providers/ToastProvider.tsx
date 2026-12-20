@@ -11,6 +11,7 @@ import {
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
+import { setSlowRequestHandler } from '@/lib/api';
 
 type ToastVariant = 'default' | 'success' | 'error' | 'warning' | 'info';
 
@@ -79,6 +80,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => timers.forEach((timer) => window.clearTimeout(timer));
   }, [toasts, dismiss]);
 
+  // Cold-start notice: a request pending >6s (free-tier API waking)
+  // shows one localized toast, throttled so parallel slow requests do
+  // not stack repeats.
+  const lastWakingNoticeAt = useRef(0);
+  useEffect(() => {
+    setSlowRequestHandler(() => {
+      const now = Date.now();
+      if (now - lastWakingNoticeAt.current < 30_000) return;
+      lastWakingNoticeAt.current = now;
+      toast({ description: t('errors.serverWaking'), variant: 'info', duration: 8_000 });
+    });
+    return () => setSlowRequestHandler(null);
+  }, [toast, t]);
+
   const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
 
   return (
@@ -130,4 +145,10 @@ export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
   if (!context) throw new Error('useToast must be used within ToastProvider');
   return context;
+}
+
+/** Non-throwing variant for leaf components (share/listen buttons)
+ *  that may render outside the toast tree in tests or previews. */
+export function useOptionalToast(): ToastContextValue | null {
+  return useContext(ToastContext);
 }

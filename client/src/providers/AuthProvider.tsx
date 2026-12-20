@@ -19,7 +19,7 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const publicMarketingRoutes = ['/', '/about-ai', '/403', '/offline', '/design'];
+const publicMarketingRoutes = ['/', '/about-ai', '/terms', '/privacy', '/403', '/offline'];
 const sessionHintKey = 'agromind-session';
 
 function hasSessionHint() {
@@ -110,4 +110,10 @@ export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used within AuthProvider');
   return context;
+}
+
+/** Non-throwing variant for components that also render outside the
+ *  auth tree (tests, public previews); null when no provider/user. */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
 }
