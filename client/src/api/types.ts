@@ -2280,3 +2280,36 @@ export interface AdminPlanInput {
   costAmount?: number | null;
   researchLinks?: { label: string; url: string }[];
 }
+
+/* In-app notifications (navbar bell). */
+export type NotificationType =
+  | 'announcement'
+  | 'officer_reply'
+  | 'officer_advice'
+  | 'risk_alert'
+  | 'system';
+
+export interface AppNotification {
+  id: string;
+  audience: 'user' | 'all' | 'district';
+  type: NotificationType;
+  title: string;
+  body: string;
+  link?: string;
+  district?: string;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationFeed {
+  items: AppNotification[];
+  unreadCount: number;
+}
+
+export interface AnnouncementInput {
+  audience: 'all' | 'district';
+  district?: string;
+  title: string;
+  body: string;
+  link?: string;
+}

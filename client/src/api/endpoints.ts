@@ -107,6 +107,8 @@ import type {
   YieldList,
   PushPublicKey,
   PushTestResult,
+  AnnouncementInput,
+  NotificationFeed,
 } from './types';
 
 export const api = {
@@ -633,6 +635,15 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         body: { endpoint },
       }),
     test: () => apiRequest<PushTestResult>('/push/test', { method: 'POST' }),
+  },
+  notifications: {
+    list: () => apiRequest<NotificationFeed>('/notifications'),
+    markRead: (id: string) =>
+      apiRequest<{ read: boolean }>(`/notifications/${id}/read`, { method: 'POST' }),
+    markAllRead: () =>
+      apiRequest<{ updated: number }>('/notifications/read-all', { method: 'POST' }),
+    announce: (input: AnnouncementInput) =>
+      apiRequest<{ id: string }>('/notifications', { method: 'POST', body: input }),
   },
   me: {
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),
