@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MarketPage from '@/pages/app/market';
+import { ToastProvider } from '@/providers/ToastProvider';
 import { changeAppLanguage } from '@/i18n';
 import type { MarketCropDetail, MarketCropSummary } from '@/api/types';
 
@@ -152,6 +153,8 @@ vi.mock('@/api/hooks', () => ({
     isLoading: false,
     isError: false,
   }),
+  useMarketWatchlist: () => ({ data: { cropKeys: [] }, isLoading: false, isError: false }),
+  useToggleWatch: () => ({ mutateAsync: async () => ({ cropKeys: [] }), isPending: false }),
 }));
 
 describe('Market price history (improvement track B)', () => {
@@ -161,8 +164,8 @@ describe('Market price history (improvement track B)', () => {
 
   it('shows the history card with the honest single-point note for a priced crop', async () => {
     const user = userEvent.setup();
-    render(<MarketPage />);
-    await user.click(screen.getByRole('button', { name: /Rice \(milled\)/ }));
+    render(<ToastProvider><MarketPage /></ToastProvider>);
+    await user.click(screen.getByRole('button', { name: /^Rice \(milled\) —/ }));
     expect(await screen.findByText('Price history')).toBeTruthy();
     expect(screen.getByText(/Only one published point so far/)).toBeTruthy();
     expect(screen.getByText(/Each point is a published DAM\/TCB board price/)).toBeTruthy();
@@ -170,7 +173,7 @@ describe('Market price history (improvement track B)', () => {
 
   it('shows retail and wholesale labelled on the card; missing = price unavailable (Issue 17)', async () => {
     const user = userEvent.setup();
-    render(<MarketPage />);
+    render(<ToastProvider><MarketPage /></ToastProvider>);
     // Rice card: both levels labelled with their DAM board ranges.
     expect(screen.getAllByText('Retail').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Wholesale').length).toBeGreaterThan(0);
@@ -185,7 +188,7 @@ describe('Market price history (improvement track B)', () => {
 
   it('hides the history card for a crop with no published board price', async () => {
     const user = userEvent.setup();
-    render(<MarketPage />);
+    render(<ToastProvider><MarketPage /></ToastProvider>);
     await user.click(screen.getByRole('button', { name: /^Paddy/ }));
     // Detail view is open (back button present) but there is no history card.
     expect(await screen.findByRole('button', { name: /All crops/ })).toBeTruthy();

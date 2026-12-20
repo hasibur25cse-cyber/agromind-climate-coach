@@ -29,7 +29,13 @@ vi.mock('@/api/endpoints', () => ({
       revokeOfficer: vi.fn(),
       changeUserRole: vi.fn(),
     },
-    me: { exportData: vi.fn(), deleteAccount: vi.fn() },
+    me: { exportData: vi.fn(), deleteAccount: vi.fn(), updateProfile: vi.fn() },
+    // Settings profile-edit district select loads the district list.
+    geo: {
+      districts: vi.fn().mockResolvedValue({
+        districts: [{ district: 'Bogura', districtBn: 'বগুড়া', upazilas: [] }],
+      }),
+    },
     push: { test: vi.fn() },
   },
 }));

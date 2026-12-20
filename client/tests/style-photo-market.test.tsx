@@ -18,6 +18,10 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 vi.mock('@/api/hooks', () => ({ useFarms: mockFarms }));
+vi.mock('@/providers/AuthProvider', () => ({
+  useAuth: () => ({ user: { id: 'test-user' } }),
+  useOptionalAuth: () => ({ user: { id: 'test-user' } }),
+}));
 
 beforeEach(async () => {
   mockFarms.mockReturnValue({ data: { data: [] }, isPending: false, error: null, refetch: vi.fn() });

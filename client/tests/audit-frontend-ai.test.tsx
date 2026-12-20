@@ -19,6 +19,10 @@ vi.mock('@/api/endpoints', () => ({
   },
 }));
 vi.mock('@/api/hooks', () => ({ useFarms: mockFarms }));
+vi.mock('@/providers/AuthProvider', () => ({
+  useAuth: () => ({ user: { id: 'test-user' } }),
+  useOptionalAuth: () => ({ user: { id: 'test-user' } }),
+}));
 
 function renderPage() {
   return render(
