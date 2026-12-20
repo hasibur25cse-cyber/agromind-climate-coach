@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BellRing,
@@ -34,6 +34,8 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/common/States';
+import { DistrictSelect } from '@/components/common/SearchableSelect';
+import { queryKeys } from '@/api/hooks';
 import { ChangePasswordForm } from '@/components/domain/ChangePasswordForm';
 import { PushToggle } from './PushToggle';
 import { LanguageSwitcher, ThemeToggle } from '@/components/layout/Controls';
@@ -42,6 +44,111 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { downloadJson, formatDate, formatDateTime } from '@/lib/utils';
+
+/**
+ * Profile edit form (name, phone, district). Email is shown read-only —
+ * it is the login identity and the server rejects email changes.
+ * District uses the searchable 64-district select; the server stores the
+ * canonical name, so officer matching follows the change immediately.
+ */
+function ProfileEditForm() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState(user?.name ?? '');
+  const [phone, setPhone] = useState(user?.phone ?? '');
+  const [district, setDistrict] = useState(user?.district ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  // Keep the form in sync when the account loads/changes elsewhere.
+  useEffect(() => {
+    setName(user?.name ?? '');
+    setPhone(user?.phone ?? '');
+    setDistrict(user?.district ?? '');
+  }, [user?.name, user?.phone, user?.district]);
+
+  const saveMutation = useMutation({
+    mutationFn: () =>
+      api.me.updateProfile({
+        name: name.trim(),
+        phone: phone.trim(),
+        district: district.trim(),
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.me, updated);
+      setError(null);
+      toast({ description: t('settings.profileSaved'), variant: 'success' });
+    },
+    onError: () => setError(t('settings.profileSaveError')),
+  });
+
+  if (!user) return null;
+  const dirty =
+    name.trim() !== user.name ||
+    phone.trim() !== (user.phone ?? '') ||
+    district.trim() !== (user.district ?? '');
+
+  return (
+    <form
+      className="mt-4 space-y-3 border-t border-border pt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!dirty || saveMutation.isPending) return;
+        saveMutation.mutate();
+      }}
+    >
+      <h3 className="text-sm font-semibold">{t('settings.profileEditTitle')}</h3>
+      <div>
+        <Label htmlFor="profile-name">{t('common.name')}</Label>
+        <Input
+          id="profile-name"
+          className="mt-1.5"
+          autoComplete="name"
+          value={name}
+          maxLength={100}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <div>
+        <Label htmlFor="profile-phone">{t('common.phone')}</Label>
+        <Input
+          id="profile-phone"
+          className="mt-1.5"
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          placeholder={t('auth.phonePlaceholder')}
+          value={phone}
+          maxLength={30}
+          onChange={(event) => setPhone(event.target.value)}
+        />
+      </div>
+      <div>
+        <Label htmlFor="profile-district">{t('common.district')}</Label>
+        <DistrictSelect
+          id="profile-district"
+          className="mt-1.5"
+          value={district}
+          onChange={setDistrict}
+          allowClear={user.role !== 'officer'}
+          placeholder={t('auth.districtPlaceholder')}
+        />
+        <p className="mt-1.5 text-xs text-muted-foreground">{t('settings.profileDistrictHint')}</p>
+      </div>
+      <p className="text-xs text-muted-foreground">{t('settings.profileEmailLocked')}</p>
+      {error ? <Alert variant="danger">{error}</Alert> : null}
+      <Button
+        type="submit"
+        disabled={!dirty || name.trim().length < 2}
+        loading={saveMutation.isPending}
+        loadingLabel={t('common.saving')}
+      >
+        {t('settings.profileSave')}
+      </Button>
+    </form>
+  );
+}
 
 const notificationKey = 'agromind-notifications';
 
@@ -162,6 +269,7 @@ export default function SettingsPage() {
                 {t('settings.accountCreated')}: {formatDate(user.createdAt, i18n.language)}
               </p>
             </div>
+            <ProfileEditForm />
           </CardContent>
         </Card>
 

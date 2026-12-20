@@ -24,6 +24,7 @@ import { Label, FieldError, FieldHint, RequiredMark } from '@/components/ui/labe
 import { Checkbox } from '@/components/ui/checkbox';
 import { Alert } from '@/components/ui/alert';
 import { PageHeader } from '@/components/common/States';
+import { applyServerFieldErrors, getApiErrorMessage } from '@/lib/errors';
 import {
   DistrictSelect,
   SearchableSelect,
@@ -454,8 +455,27 @@ export default function NewFarmPage() {
       const farm = await createFarm.mutateAsync(payload);
       setCreatedId(farm.id);
       toast({ description: t('wizard.successTitle'), variant: 'success' });
-    } catch {
-      form.setError('root.server', { message: t('wizard.saveError') });
+    } catch (error) {
+      // Field-level server validation (details[]) under the exact
+      // input; nested server paths map to wizard field names.
+      const applied = applyServerFieldErrors(
+        error,
+        (field, message) => form.setError(field as keyof WizardValues, { message }),
+        [
+          'name', 'district', 'upazila', 'sizeInDecimal', 'cropName', 'variety',
+          'plantingDate', 'stage', 'ownerName', 'ownerPhone', 'soilType',
+          'waterSource', 'notes',
+        ],
+        {
+          'crop.name': 'cropName',
+          'crop.variety': 'variety',
+          'crop.plantingDate': 'plantingDate',
+          'crop.stage': 'stage',
+        },
+      );
+      form.setError('root.server', {
+        message: applied ? getApiErrorMessage(error, t) : t('wizard.saveError'),
+      });
     }
   });
 

@@ -11,6 +11,7 @@ import { RiskTrajectoryStrip } from '@/components/domain/viz/InsightsCards';
 import { WindImpactCard } from '@/components/domain/WindImpactCard';
 import { Button } from '@/components/ui/button';
 import { DistrictSelect } from '@/components/common/SearchableSelect';
+import { FreshnessBadge } from '@/components/common/FreshnessBadge';
 
 /**
  * Dashboard "আগামী ৭ দিনের আবহাওয়া" (next 7 days) forecast card.
@@ -74,7 +75,7 @@ function ForecastDayCell({
       <Icon
         className={cn(
           'mt-0.5 h-5 w-5',
-          (day.precipMm ?? 0) >= 1 ? 'text-tab-risk' : 'text-amber-600 dark:text-amber-400',
+          (day.precipMm ?? 0) >= 1 ? 'text-tab-risk' : 'text-tab-fertilizer',
         )}
         aria-hidden="true"
       />
@@ -270,7 +271,10 @@ export function DashboardForecastCard({
             only fetch it when the server path worked, so a blocked
             server does not trigger a second doomed request chain. */}
         {query.data ? <RiskTrajectoryStrip district={district} /> : null}
-        <p className="mt-3 text-2xs text-muted-foreground">{t('forecast.source')}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <p className="text-2xs text-muted-foreground">{t('forecast.source')}</p>
+          {query.data?.retrievedAt ? <FreshnessBadge fetchedAt={query.data.retrievedAt} /> : null}
+        </div>
       </CardContent>
     </Card>
   );

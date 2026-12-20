@@ -8,6 +8,7 @@ import { InlineSkeleton } from '@/components/common/States';
 import { useFarmMessages, useOfficerContact, useSendFarmMessage } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { cn } from '@/lib/utils';
+import { ShareButtons } from '@/components/common/ShareButtons';
 
 /**
  * Officer contact card on the farm page (Phase 4, package D): the farmer
@@ -103,6 +104,11 @@ export function OfficerContactCard({ farmId }: { farmId: string }) {
                   {message.senderRole === 'farmer' ? t('officerContact.you') : t('officerContact.officer')}
                 </p>
                 <p className="whitespace-pre-line break-words">{message.body}</p>
+                {message.senderRole === 'officer' ? (
+                  <div className="mt-2 border-t border-border/60 pt-2">
+                    <ShareButtons title={t('share.officerTitle')} body={message.body} />
+                  </div>
+                ) : null}
               </div>
             ))}
           </div>

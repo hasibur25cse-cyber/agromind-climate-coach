@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { MAX_PHOTO_BYTES } from '@agromind/shared';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { AccentDot } from '@/components/common/AccentTile';
 import { useTranslation } from 'react-i18next';
 import {
@@ -7,6 +9,7 @@ import {
   ExternalLink,
   ImagePlus,
   MapPin,
+  Flag,
   MessageCircle,
   PenLine,
   Pin,
@@ -43,10 +46,12 @@ import type { CommunityAuthor, CommunityFeedScope, CommunityPost, CoopGroup, Use
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
+import { SaveButton } from '@/components/domain/SaveButton';
+import { api } from '@/api/endpoints';
+import { ApiError } from '@/lib/api';
 import { safeExternalUrl, safeImageSrc } from '@/lib/utils';
 
-/** Mirrors the server-side photo cap (~2 MB of decoded image data). */
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
 
 function youtubeId(url: string): string | null {
   const match = /(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
@@ -213,6 +218,7 @@ function PostCard({ post }: { post: CommunityPost }) {
   const { toast } = useToast();
   const { user } = useAuth();
   const [commentsOpen, setCommentsOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const incentiveMutation = useSetIncentiveStatus();
   const pinMutation = useTogglePinPost();
   const deleteMutation = useDeleteCommunityPost();
@@ -235,12 +241,34 @@ function PostCard({ post }: { post: CommunityPost }) {
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(t('community.post.deleteConfirm'))) return;
     try {
       await deleteMutation.mutateAsync(post.id);
       toast({ description: t('community.post.deleted'), variant: 'success' });
     } catch {
       toast({ description: t('community.post.deleteError'), variant: 'error' });
+    }
+  };
+
+  const [reported, setReported] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState('');
+  const [reportBusy, setReportBusy] = useState(false);
+  const handleReport = async () => {
+    setReportBusy(true);
+    try {
+      await api.community.reportPost(post.id, reportReason.trim() || undefined);
+      setReportOpen(false);
+      setReported(true);
+      toast({ description: t('extras.reportSent'), variant: 'success' });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setReported(true);
+        toast({ description: t('extras.reportAlready'), variant: 'warning' });
+      } else {
+        toast({ description: t('extras.reportError'), variant: 'warning' });
+      }
+    } finally {
+      setReportBusy(false);
     }
   };
 
@@ -254,6 +282,14 @@ function PostCard({ post }: { post: CommunityPost }) {
 
   return (
     <Card>
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('community.post.deleteConfirm')}
+        confirmLabel={t('common.delete')}
+        busy={deleteMutation.isPending}
+        onConfirm={() => void handleDelete()}
+        onOpenChange={setConfirmDelete}
+      />
       <CardContent className="flex flex-col gap-3 pt-5">
         <AuthorLine post={post} />
 
@@ -272,7 +308,7 @@ function PostCard({ post }: { post: CommunityPost }) {
         {post.media?.type === 'photo' && safeImageSrc(post.media.url ?? post.media.dataUrl) ? (
           <img
             src={safeImageSrc(post.media.url ?? post.media.dataUrl) ?? undefined}
-            alt=""
+            alt={t('alt.communityPhoto', { name: post.author?.name ?? '' })}
             className="max-h-96 w-full rounded-xl object-cover"
             loading="lazy"
           />
@@ -341,10 +377,25 @@ function PostCard({ post }: { post: CommunityPost }) {
                 size="sm"
                 className="text-destructive"
                 disabled={deleteMutation.isPending}
-                onClick={handleDelete}
+                onClick={() => setConfirmDelete(true)}
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 {t('community.post.delete')}
+              </Button>
+            ) : null}
+            <SaveButton kind="post" refId={post.id} />
+            {!isOwnPost ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground"
+                disabled={reported}
+                aria-expanded={reportOpen}
+                onClick={() => setReportOpen((open) => !open)}
+              >
+                <Flag className="h-4 w-4" aria-hidden="true" />
+                {t('extras.report')}
               </Button>
             ) : null}
             {canPin ? (
@@ -362,6 +413,35 @@ function PostCard({ post }: { post: CommunityPost }) {
               </Button>
             ) : null}
           </div>
+          {reportOpen && !reported ? (
+            <div className="mt-3 rounded-xl border border-border bg-muted/40 p-3">
+              <label htmlFor={`report-reason-${post.id}`} className="text-xs font-semibold">
+                {t('extras.reportReasonPrompt')}
+              </label>
+              <Textarea
+                id={`report-reason-${post.id}`}
+                value={reportReason}
+                onChange={(event) => setReportReason(event.target.value)}
+                maxLength={500}
+                rows={2}
+                className="mt-2"
+              />
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" size="sm" disabled={reportBusy} onClick={() => void handleReport()}>
+                  {t('extras.report')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={reportBusy}
+                  onClick={() => setReportOpen(false)}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {commentsOpen ? <CommentsSection postId={post.id} /> : null}
         </div>
       </CardContent>
@@ -453,7 +533,7 @@ function Composer({ view }: { view: CommunityFeedScope }) {
 
           {photo ? (
             <div className="relative">
-              <img src={photo} alt="" className="max-h-64 w-full rounded-xl object-cover" />
+              <img src={photo} alt={t('alt.photoPreview')} className="max-h-64 w-full rounded-xl object-cover" />
               <Button
                 type="button"
                 variant="danger"

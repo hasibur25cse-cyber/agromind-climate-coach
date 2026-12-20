@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { MAX_PHOTO_BYTES } from '@agromind/shared';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -59,7 +61,6 @@ import { formatDate, formatNumber, safeImageSrc } from '@/lib/utils';
  * live over the existing SSE stream for the listing owner.
  */
 
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const TYPES: MarketplaceType[] = ['dealer', 'sale', 'equipment'];
 
 function ownerId(listing: MarketplaceListing): string {
@@ -371,7 +372,7 @@ function ListingForm({
             className="hidden"
             onChange={handlePhoto}
           />
-          {photo ? <img src={photo} alt="" className="h-14 w-14 rounded-lg object-cover" /> : null}
+          {photo ? <img src={photo} alt={t('alt.photoPreview')} className="h-14 w-14 rounded-lg object-cover" /> : null}
         </div>
       </div>
 
@@ -485,6 +486,7 @@ function ListingCard({
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const isOwner = user?.id === ownerId(listing);
   const language = i18n.language;
 
@@ -511,6 +513,14 @@ function ListingCard({
 
   return (
     <Card>
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('marketplace.toast.deleteConfirm')}
+        confirmLabel={t('common.delete')}
+        busy={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+        onOpenChange={setConfirmDelete}
+      />
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <CardTitle className="text-base">{listing.title}</CardTitle>
@@ -542,7 +552,7 @@ function ListingCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {photoUrl ? (
-          <img src={photoUrl} alt="" className="max-h-56 w-full rounded-xl object-cover" loading="lazy" />
+          <img src={photoUrl} alt={t('alt.listingPhoto', { title: listing.title })} className="max-h-56 w-full rounded-xl object-cover" loading="lazy" />
         ) : null}
         {listing.description ? <p className="text-sm leading-6">{listing.description}</p> : null}
 
@@ -620,9 +630,7 @@ function ListingCard({
                   size="sm"
                   className="min-h-11 text-destructive"
                   disabled={deleteMutation.isPending}
-                  onClick={() => {
-                    if (window.confirm(t('marketplace.toast.deleteConfirm'))) deleteMutation.mutate();
-                  }}
+                  onClick={() => setConfirmDelete(true)}
                 >
                   <Trash2 className="me-1 h-4 w-4" aria-hidden="true" />
                   {t('common.delete')}

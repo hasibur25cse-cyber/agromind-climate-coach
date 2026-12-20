@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Bot, Bug, CalendarCheck, Camera, CloudSun, FlaskConical, Package, Send, Sprout, TriangleAlert } from 'lucide-react';
+import { Bot, Bug, CalendarCheck, Camera, CloudSun, FlaskConical, Package, Send, Sprout, ThumbsDown, ThumbsUp, Trash2, TriangleAlert } from 'lucide-react';
 import { QuickActionTiles, type QuickActionTileItem } from '@/components/domain/QuickActionTiles';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label';
 import { ErrorState, PageHeader, PageSkeleton } from '@/components/common/States';
 import { api } from '@/api/endpoints';
 import { useFarms } from '@/api/hooks';
+import { useAuth } from '@/providers/AuthProvider';
+import { assistantVisitedKey } from './OnboardingChecklist';
 import type { AdvisorSource, Farm, FertilizerDoseSeason, FertilizerSoilLevel } from '@/api/types';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useToast } from '@/providers/ToastProvider';
@@ -28,6 +30,10 @@ import { VoiceQuestionButton } from './VoiceQuestionButton';
 import { mergeTranscript } from '@/lib/speech';
 import { cn } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
+import { useOptionalAuth } from '@/providers/AuthProvider';
+import { clearChatHistory, loadChatHistory, saveChatHistory } from '@/lib/chatHistory';
+import { ShareButtons } from '@/components/common/ShareButtons';
+import { followUpChipKeys } from '@/lib/followUps';
 
 interface ChatMessage {
   id: number;
@@ -37,6 +43,8 @@ interface ChatMessage {
   link?: { label: string; to: string };
   /** Inline failure notice — excluded from history sent to the server. */
   failed?: boolean;
+  /** The farmer question this answer responds to (for 👍/👎 feedback). */
+  question?: string;
 }
 
 type QuickAction = 'cropAdvice' | 'fertilizer' | 'disease' | 'weatherRisk' | 'careSchedule';
@@ -46,7 +54,16 @@ let nextMessageId = 1;
 export default function AssistantPage() {
   const { t, i18n } = useTranslation();
   const { toast } = useToast();
+  const { user } = useAuth();
   usePageTitle(t('assistant.title'));
+  useEffect(() => {
+    if (!user?.id) return;
+    try {
+      window.localStorage.setItem(assistantVisitedKey(user.id), '1');
+    } catch {
+      /* onboarding flag only */
+    }
+  }, [user?.id]);
 
   const farmsQuery = useFarms(1, 50);
   const farms = useMemo(() => farmsQuery.data?.data ?? [], [farmsQuery.data]);
@@ -62,9 +79,58 @@ export default function AssistantPage() {
   // for a farm that does not grow it (stale-context answers).
   const effectiveCrop = crops.some((crop) => crop.entry.name === selectedCrop) ? selectedCrop : '';
 
+  const auth = useOptionalAuth();
+  const userId = auth?.user?.id ?? null;
   const [messages, setMessages] = useState<ChatMessage[]>([
     { id: 0, role: 'assistant', text: t('assistant.greeting') },
   ]);
+  const [ratings, setRatings] = useState<Record<number, 'up' | 'down'>>({});
+  const historyLoadedForRef = useRef<string | null>(null);
+
+  // Restore this user's saved conversation (localStorage, per-user key).
+  useEffect(() => {
+    if (!userId || historyLoadedForRef.current === userId) return;
+    historyLoadedForRef.current = userId;
+    const stored = loadChatHistory(userId);
+    if (stored.length > 0) {
+      setMessages([
+        { id: 0, role: 'assistant', text: '' },
+        ...stored.map((message) => ({ ...message, id: nextMessageId++ })),
+      ]);
+    }
+  }, [userId]);
+
+  // Persist after every change (greeting + failure notices excluded).
+  useEffect(() => {
+    if (!userId || historyLoadedForRef.current !== userId) return;
+    saveChatHistory(
+      userId,
+      messages
+        .filter((message) => message.id !== 0 && !message.failed)
+        .map((message) => ({ role: message.role, text: message.text, link: message.link })),
+    );
+  }, [messages, userId]);
+
+  const clearHistory = () => {
+    clearChatHistory(userId);
+    setRatings({});
+    setMessages([{ id: 0, role: 'assistant', text: '' }]);
+  };
+
+  const rateAnswer = async (message: ChatMessage, rating: 'up' | 'down') => {
+    if (ratings[message.id]) return;
+    setRatings((previous) => ({ ...previous, [message.id]: rating }));
+    try {
+      await api.advisor.feedback?.({
+        rating,
+        question: (message.question ?? '').slice(0, 1000),
+        answerExcerpt: message.text.slice(0, 2000),
+      });
+      toast({ description: t('assistant.feedbackThanks'), variant: 'success' });
+    } catch {
+      // Keep the local mark; feedback is best-effort, never block chat.
+    }
+  };
   const [input, setInput] = useState('');
   // Voice questions: transcript fills the box (editable before send) and
   // is labelled voice_transcript; no audio is uploaded or stored.
@@ -113,7 +179,7 @@ export default function AssistantPage() {
         history: history.length > 0 ? history : undefined,
       });
       if (!result.answer?.trim()) throw new Error('empty_answer');
-      push({ role: 'assistant', text: result.answer, sources: result.sources });
+      push({ role: 'assistant', text: result.answer, sources: result.sources, question });
       return true;
     } catch (error) {
       // Inline, persistent failure in the chat (a toast alone disappears
@@ -235,12 +301,10 @@ export default function AssistantPage() {
     }
   };
 
-  const handleSend = async (event: FormEvent) => {
-    event.preventDefault();
+  const sendQuestion = async (rawQuestion: string, source: 'typed' | 'voice_transcript' = 'typed') => {
     // Server accepts up to 4000 chars.
-    const question = input.trim().slice(0, 4000);
+    const question = rawQuestion.trim().slice(0, 4000);
     if (question.length < 3 || busyAction) return;
-    const source = inputSource;
     setInput('');
     setInputSource('typed');
     push({ role: 'user', text: question });
@@ -253,6 +317,11 @@ export default function AssistantPage() {
     }
     // Put the question back so one tap retries instead of retyping.
     if (!answered) setInput((current) => current || question);
+  };
+
+  const handleSend = async (event: FormEvent) => {
+    event.preventDefault();
+    await sendQuestion(input, inputSource);
   };
 
   if (farmsQuery.isPending) return <PageSkeleton />;
@@ -387,6 +456,14 @@ export default function AssistantPage() {
         </>
       ) : null}
 
+          {messages.length > 1 ? (
+            <div className="flex justify-end">
+              <Button type="button" variant="ghost" size="sm" onClick={clearHistory}>
+                <Trash2 className="me-1.5 h-4 w-4" aria-hidden="true" />
+                {t('assistant.clearHistory')}
+              </Button>
+            </div>
+          ) : null}
           <Card>
             <CardContent className="flex flex-col gap-3 p-4">
               {messages.map((message) => (
@@ -415,8 +492,61 @@ export default function AssistantPage() {
                       <Link to={message.link.to}>{message.link.label}</Link>
                     </Button>
                   ) : null}
+                  {message.role === 'assistant' && message.id !== 0 && !message.failed ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2">
+                      <ShareButtons title={t('share.aiAnswerTitle')} body={message.text} />
+                      <Button
+                        type="button"
+                        variant={ratings[message.id] === 'up' ? 'default' : 'ghost'}
+                        size="sm"
+                        className="min-h-9"
+                        aria-label={t('assistant.feedbackHelpful')}
+                        aria-pressed={ratings[message.id] === 'up'}
+                        onClick={() => void rateAnswer(message, 'up')}
+                      >
+                        <ThumbsUp className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant={ratings[message.id] === 'down' ? 'danger' : 'ghost'}
+                        size="sm"
+                        className="min-h-9"
+                        aria-label={t('assistant.feedbackNotHelpful')}
+                        aria-pressed={ratings[message.id] === 'down'}
+                        onClick={() => void rateAnswer(message, 'down')}
+                      >
+                        <ThumbsDown className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ))}
+              {(() => {
+                const last = messages[messages.length - 1];
+                const lastQuestion = [...messages].reverse().find((m) => m.role === 'user');
+                if (!last || last.role !== 'assistant' || last.id === 0 || last.failed || busyAction || !lastQuestion) {
+                  return null;
+                }
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground">
+                      {t('assistant.followUpsTitle')}
+                    </span>
+                    {followUpChipKeys(lastQuestion.text).map((key) => (
+                      <Button
+                        key={key}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9 rounded-full"
+                        onClick={() => void sendQuestion(t(`assistant.chips.${key}`))}
+                      >
+                        {t(`assistant.chips.${key}`)}
+                      </Button>
+                    ))}
+                  </div>
+                );
+              })()}
               {busyAction ? (
                 <p className="self-start text-sm text-muted-foreground">{t('assistant.thinking')}</p>
               ) : null}

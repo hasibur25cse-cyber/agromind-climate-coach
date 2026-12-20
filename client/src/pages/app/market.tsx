@@ -13,6 +13,7 @@ import {
   Ship,
   Search,
   Sprout,
+  Star,
   Tag,
   TrendingUp,
   X,
@@ -36,7 +37,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useMarketCrop, useMarketCrops } from '@/api/hooks';
+import { useMarketCrop, useMarketCrops, useMarketWatchlist, useToggleWatch } from '@/api/hooks';
+import { useToast } from '@/providers/ToastProvider';
 import type {
   MarketBilingualText,
   MarketCropDetail,
@@ -48,6 +50,8 @@ import type {
 import { cn, formatDate, formatNumber } from '@/lib/utils';
 import { MarketForecastCard } from '@/components/domain/viz/InsightsCards';
 import { EXPORT_CHECKLIST, EXPORT_CHECKLIST_STORAGE_KEY } from '@/lib/exportChecklist';
+import { ShareButtons } from '@/components/common/ShareButtons';
+import { ListenButton } from '@/components/common/ListenButton';
 
 /**
  * Crop Market tab (Round 2, Phase B1 — plan point 1).
@@ -278,14 +282,31 @@ function PriceHistoryChart({
 function CropCard({
   crop,
   onSelect,
+  watching,
+  onToggleWatch,
 }: {
   crop: MarketCropSummary;
   onSelect: (key: string) => void;
+  watching: boolean;
+  onToggleWatch: (cropKey: string, watching: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
   return (
-    <Card className="overflow-hidden">
+    <Card className="relative overflow-hidden">
+      <button
+        type="button"
+        aria-pressed={watching}
+        aria-label={`${watching ? t('extras.watching') : t('extras.watch')}: ${cropName(crop, language)}`}
+        title={watching ? t('extras.watching') : t('extras.watch')}
+        onClick={() => onToggleWatch(crop.key, watching)}
+        className="absolute end-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-card/90 shadow-sm ring-1 ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Star
+          className={watching ? 'h-5 w-5 fill-primary text-primary' : 'h-5 w-5 text-muted-foreground'}
+          aria-hidden="true"
+        />
+      </button>
       <button
         type="button"
         onClick={() => onSelect(crop.key)}
@@ -350,6 +371,17 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
         ) : null}
         <div>
           <h2 className="text-2xl font-bold">{cropName(detail, language)}</h2>
+          {price ? (
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <ShareButtons
+                title={`${t('share.marketTitle')}: ${cropName(detail, language)}`}
+                body={`${price.low === price.high ? price.low : `${price.low}–${price.high}`} ৳/${price.unit} · ${price.market} · ${t('market.tab.priceAsOf')}: ${formatDate(price.priceDate, language)} · ${t('common.source')}: ${price.source}`}
+              />
+              <ListenButton
+                text={`${cropName(detail, language)}. ${price.low === price.high ? price.low : `${price.low} ${price.high}`} ৳/${price.unit}. ${price.market}. ${t('market.tab.priceAsOf')}: ${formatDate(price.priceDate, language)}. ${t('common.source')}: ${price.source}.`}
+              />
+            </div>
+          ) : null}
           <div className="mt-2 flex flex-wrap gap-2">
             <DemandBadge level={detail.demandNow.level} />
             {estimate ? (
@@ -710,10 +742,23 @@ function ExportChecklistSection() {
 
 export default function MarketPage() {
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [cropSearch, setCropSearch] = useState('');
+  const [favouritesOnly, setFavouritesOnly] = useState(false);
   const listQuery = useMarketCrops();
+  const watchlistQuery = useMarketWatchlist();
+  const toggleWatch = useToggleWatch();
+  const watchedKeys = new Set(watchlistQuery.data?.cropKeys ?? []);
+  const handleToggleWatch = async (cropKey: string, watching: boolean) => {
+    try {
+      await toggleWatch.mutateAsync({ cropKey, watching });
+    } catch {
+      toast({ description: t('extras.watchError'), variant: 'warning' });
+    }
+  };
   const visibleCrops = (listQuery.data?.crops ?? []).filter((crop) => {
+    if (favouritesOnly && !watchedKeys.has(crop.key)) return false;
     const needle = cropSearch.trim().toLowerCase();
     return (
       !needle ||
@@ -776,14 +821,37 @@ export default function MarketPage() {
                   </button>
                 ) : null}
               </div>
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  variant={favouritesOnly ? 'default' : 'outline'}
+                  size="sm"
+                  aria-pressed={favouritesOnly}
+                  onClick={() => setFavouritesOnly((value) => !value)}
+                >
+                  <Star className="h-4 w-4" aria-hidden="true" />
+                  {t('extras.watchlistOnly')}
+                </Button>
+                <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
+                  {t('extras.watchlistHint')}
+                </p>
+              </div>
               {visibleCrops.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  {t('market.tab.searchNoMatch')}
+                  {favouritesOnly && !cropSearch
+                    ? t('extras.watchlistEmpty')
+                    : t('market.tab.searchNoMatch')}
                 </p>
               ) : (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleCrops.map((crop) => (
-                    <CropCard key={crop.key} crop={crop} onSelect={setSelectedKey} />
+                    <CropCard
+                      key={crop.key}
+                      crop={crop}
+                      onSelect={setSelectedKey}
+                      watching={watchedKeys.has(crop.key)}
+                      onToggleWatch={handleToggleWatch}
+                    />
                   ))}
                 </div>
               )}

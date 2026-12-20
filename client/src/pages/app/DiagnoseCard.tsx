@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Camera, ImagePlus, TriangleAlert, X } from 'lucide-react';
@@ -10,6 +10,14 @@ import type { DiagnoseResult } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
 import { photoToDataUrl } from '@/lib/photoDataUrl';
 import { getApiErrorMessage } from '@/lib/errors';
+import { useOptionalAuth } from '@/providers/AuthProvider';
+import {
+  addDiagnosisHistory,
+  clearDiagnosisHistory,
+  loadDiagnosisHistory,
+  type DiagnosisHistoryEntry,
+} from '@/lib/diagnosisHistory';
+import { formatDateTime } from '@/lib/utils';
 
 
 interface DiagnoseCardProps {
@@ -31,6 +39,13 @@ export function DiagnoseCard({ officerLink }: DiagnoseCardProps) {
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DiagnoseResult | null>(null);
+  const auth = useOptionalAuth();
+  const userId = auth?.user?.id ?? null;
+  const [history, setHistory] = useState<DiagnosisHistoryEntry[]>([]);
+
+  useEffect(() => {
+    setHistory(loadDiagnosisHistory(userId));
+  }, [userId]);
 
   const handleFile = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -72,6 +87,17 @@ export function DiagnoseCard({ officerLink }: DiagnoseCardProps) {
         language,
       });
       setResult(diagnosis);
+      // History keeps date + crop + result only — never the photo.
+      const top = diagnosis.possibleCauses[0];
+      if (userId) setHistory(
+        addDiagnosisHistory(userId, {
+          at: new Date().toISOString(),
+          crop: diagnosis.cropKey,
+          resultBn: top?.nameBn ?? null,
+          resultEn: top?.nameEn ?? null,
+          unclear: diagnosis.unclear,
+        }),
+      );
     } catch (error) {
       toast({ description: getApiErrorMessage(error, t), variant: 'error' });
     } finally {
@@ -138,6 +164,44 @@ export function DiagnoseCard({ officerLink }: DiagnoseCardProps) {
         <Button type="button" onClick={submit} disabled={!photoDataUrl || busy} className="min-h-11">
           {busy ? t('assistant.diagnose.analyzing') : t('assistant.diagnose.submit')}
         </Button>
+
+        {history.length > 0 ? (
+          <div className="rounded-xl border border-border/70 p-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold">{t('assistant.diagnoseHistory.title')}</p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  clearDiagnosisHistory(userId);
+                  setHistory([]);
+                }}
+              >
+                {t('assistant.diagnoseHistory.clear')}
+              </Button>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t('assistant.diagnoseHistory.subtitle')}
+            </p>
+            <ul className="mt-2 flex flex-col gap-1.5 text-sm">
+              {history.map((entry, index) => (
+                <li key={`${entry.at}-${index}`} className="flex flex-wrap gap-x-2">
+                  <span className="text-muted-foreground">{formatDateTime(entry.at, language)}</span>
+                  <span className="font-medium">
+                    {entry.unclear
+                      ? t('assistant.diagnoseHistory.unclear')
+                      : ((language === 'bn' ? entry.resultBn : entry.resultEn) ??
+                        t('assistant.diagnoseHistory.unclear'))}
+                  </span>
+                  <span className="text-muted-foreground">
+                    {entry.crop ?? t('assistant.diagnoseHistory.cropUnknown')}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
 
         {result ? (
           <div className="flex flex-col gap-3 rounded-xl bg-muted/60 p-3.5" aria-live="polite">

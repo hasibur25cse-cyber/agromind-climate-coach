@@ -35,6 +35,8 @@ import { MyCropsSection, TodayActivitiesSection } from './MyCropsSections';
 import { DashboardMarketCard } from './DashboardMarketCard';
 import { FarmerCard, FloodRiskCard, ImpactDashboardCard } from './ShowcaseCards';
 import { DashboardForecastCard } from './DashboardForecastCard';
+import { OnboardingChecklist } from './OnboardingChecklist';
+import { SaveButton } from '@/components/domain/SaveButton';
 import { cn } from '@/lib/utils';
 
 function BmdWarningBanner() {
@@ -144,6 +146,7 @@ export default function DashboardPage() {
           description={t('dashboard.subtitle')}
           eyebrow={user ? `${t('dashboard.greeting')}, ${user.name}` : undefined}
         />
+        <OnboardingChecklist userId={user?.id} farms={farms} hasAdvice={false} />
         <BmdWarningBanner />
         <EmptyState
           icon={Sprout}
@@ -208,6 +211,11 @@ export default function DashboardPage() {
             </Button>
           </>
         }
+      />
+      <OnboardingChecklist
+        userId={user?.id}
+        farms={farms}
+        hasAdvice={Boolean(latestAdvice)}
       />
       <BmdWarningBanner />
       <DashboardForecastCard
@@ -377,9 +385,12 @@ export default function DashboardPage() {
                   <p className="text-2xs text-muted-foreground">
                     {relativeTime(latestAdvice.createdAt, i18n.language, t)}
                   </p>
-                  <Button asChild variant="outline" size="sm" className="w-full">
-                    <Link to={`/app/farms/${selectedFarm!.id}?tab=advice`}>{t('common.viewDetails')}</Link>
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button asChild variant="outline" size="sm" className="flex-1">
+                      <Link to={`/app/farms/${selectedFarm!.id}?tab=advice`}>{t('common.viewDetails')}</Link>
+                    </Button>
+                    <SaveButton kind="advice" refId={latestAdvice.id} />
+                  </div>
                 </div>
               ) : (
                 <div className="text-center">

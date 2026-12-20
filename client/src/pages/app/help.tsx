@@ -7,8 +7,10 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Button } from '@/components/ui/button';
 import { Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useSubmitSupportReport } from '@/api/hooks';
-import type { SupportReportCategory } from '@/api/types';
+import { useMySupportReports, useSubmitSupportReport } from '@/api/hooks';
+import type { SupportReport, SupportReportCategory } from '@/api/types';
+import { Badge } from '@/components/ui/badge';
+import { formatDateTime } from '@/lib/utils';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
@@ -69,6 +71,79 @@ function LivestockGuideSection() {
         {t('help.livestock.disclaimer')}
       </p>
     </section>
+  );
+}
+
+const REPORT_STATUS_KEYS: Record<SupportReport['status'], string> = {
+  open: 'help.myReports.statusOpen',
+  in_progress: 'help.myReports.statusInProgress',
+  resolved: 'help.myReports.statusResolved',
+};
+
+const REPORT_CATEGORY_KEYS: Record<SupportReportCategory, string> = {
+  app: 'help.report.categoryApp',
+  advice: 'help.report.categoryAdvice',
+  weather: 'help.report.categoryWeather',
+  other: 'help.report.categoryOther',
+  password_reset: 'help.report.categoryPasswordReset',
+};
+
+function reportStatusVariant(status: SupportReport['status']): 'warning' | 'secondary' | 'success' {
+  if (status === 'open') return 'warning';
+  if (status === 'in_progress') return 'secondary';
+  return 'success';
+}
+
+/** "আমার রিপোর্ট" — the user's own support reports with live status. */
+function MyReportsSection() {
+  const { t, i18n } = useTranslation();
+  const reportsQuery = useMySupportReports();
+  const reports = reportsQuery.data ?? [];
+
+  return (
+    <Card className="mt-8 border-s-4 border-s-tab-advice">
+      <CardHeader>
+        <span className="icon-tile h-11 w-11 bg-tab-advice-soft text-tab-advice ring-1 ring-tab-advice/15">
+          <ClipboardList className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <CardTitle className="mt-3">{t('help.myReports.title')}</CardTitle>
+        <CardDescription>{t('help.myReports.subtitle')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {reportsQuery.isPending ? (
+          <p className="text-sm text-muted-foreground">{t('common.loading')}</p>
+        ) : reportsQuery.isError ? (
+          <p className="text-sm text-destructive">{t('help.myReports.error')}</p>
+        ) : reports.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('help.myReports.empty')}</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {reports.map((report) => (
+              <li key={report.id} className="py-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={reportStatusVariant(report.status)}>
+                    {t(REPORT_STATUS_KEYS[report.status])}
+                  </Badge>
+                  <Badge variant="outline">{t(REPORT_CATEGORY_KEYS[report.category])}</Badge>
+                  <span className="text-xs text-muted-foreground">
+                    {formatDateTime(report.createdAt, i18n.language)}
+                  </span>
+                </div>
+                <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-6">
+                  {report.message}
+                </p>
+                {report.adminNote ? (
+                  <p className="mt-1.5 rounded-lg bg-muted/60 px-3 py-2 text-sm leading-6">
+                    <span className="font-semibold">{t('help.myReports.adminNote')}:</span>{' '}
+                    {report.adminNote}
+                  </p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -224,6 +299,8 @@ export default function HelpPage() {
           </form>
         </CardContent>
       </Card>
+
+      <MyReportsSection />
     </div>
   );
 }

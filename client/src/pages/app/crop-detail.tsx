@@ -230,6 +230,7 @@ export default function CropDetailPage() {
             {entry.nextTask.note ? (
               <p className="mt-1 text-sm text-muted-foreground">{entry.nextTask.note}</p>
             ) : null}
+            <p className="mt-2 text-xs text-muted-foreground">{t('extras.reminderHint')}</p>
           </CardContent>
         </Card>
       ) : null}
