@@ -19,9 +19,16 @@ import { BacktestRun } from '../models/BacktestRun.js';
 import { WeatherCache } from '../models/WeatherCache.js';
 import { SupportReport } from '../models/SupportReport.js';
 import { OfficerMessage } from '../models/OfficerMessage.js';
+import { ClientErrorReport } from '../models/ClientErrorReport.js';
+import { computeOfficerResponseStats } from '../services/officerResponseStats.js';
 import { CommunityPost } from '../models/CommunityPost.js';
 import { CommunityComment } from '../models/CommunityComment.js';
 import { CropCareLog } from '../models/CropCareLog.js';
+import { CommunityPostReport } from '../models/CommunityPostReport.js';
+import { MarketWatch } from '../models/MarketWatch.js';
+import { Notification } from '../models/Notification.js';
+import { createNotification } from '../services/notifications.js';
+import { toCsv } from '../services/csv.js';
 import {
   MARKET_CROPS,
   MARKET_DATA_SOURCE,
@@ -33,6 +40,7 @@ import { activeLlmModel, isLlmConfigured } from '../services/llm.js';
 import { resolveMediaForRead } from '../services/objectStorage.js';
 import { logger } from '../config/logger.js';
 import { districtMatchClauses } from '../services/districtScope.js';
+import { announcementWriteRateLimiter } from '../middleware/rateLimiter.js';
 
 const httpUrlSchema = z
   .string()
@@ -1462,7 +1470,8 @@ router.get(
         category === 'app' ||
         category === 'advice' ||
         category === 'weather' ||
-        category === 'other'
+        category === 'other' ||
+        category === 'password_reset'
       ) {
         filter.category = category;
       }
@@ -1513,6 +1522,7 @@ router.patch(
         throw new AppError('Support report not found', 404, 'NOT_FOUND');
       }
 
+      const previousStatus = report.status;
       if (body.status !== undefined && body.status !== report.status) {
         report.status = body.status;
         report.handledBy = req.user!._id;
@@ -1522,6 +1532,22 @@ router.patch(
         report.adminNote = body.adminNote;
       }
       await report.save();
+
+      // Bell notification to the reporter when the report is resolved
+      // (transition only, so re-saving a resolved report does not
+      // re-notify). Best-effort: createNotification never throws.
+      if (report.status === 'resolved' && previousStatus !== 'resolved') {
+        void createNotification({
+          audience: 'user',
+          userId: String(report.user),
+          type: 'system',
+          title: 'আপনার রিপোর্টের সমাধান হয়েছে',
+          body: report.adminNote
+            ? report.adminNote
+            : 'আপনার পাঠানো সমস্যার রিপোর্টটি দেখা হয়েছে এবং সমাধান করা হয়েছে। বিস্তারিত সাহায্য পেজে দেখুন।',
+          link: '/app/help',
+        });
+      }
 
       await AuditLog.create({
         actor: req.user!.id,
@@ -1552,6 +1578,10 @@ router.get(
       const filter: Record<string, unknown> = {};
 
       if (req.query.disasterOnly === 'true') filter.isDisasterReport = true;
+      if (req.query.reportedOnly === 'true') {
+        const reportedIds = await CommunityPostReport.distinct('post', { status: 'open' });
+        filter._id = { $in: reportedIds };
+      }
       const section = typeof req.query.section === 'string' ? req.query.section : '';
       if (section === 'general' || section === 'officer-advice') filter.section = section;
       const scope = typeof req.query.scope === 'string' ? req.query.scope : '';
@@ -1585,6 +1615,19 @@ router.get(
         commentRows.map((row) => [String(row._id), row.count]),
       );
 
+      const reportRows =
+        postIds.length > 0
+          ? await CommunityPostReport.find({ post: { $in: postIds } })
+              .populate('reporter', 'name email')
+              .sort({ createdAt: -1 })
+              .lean()
+          : [];
+      const reportsByPost = new Map<string, typeof reportRows>();
+      for (const row of reportRows) {
+        const key = String(row.post);
+        reportsByPost.set(key, [...(reportsByPost.get(key) ?? []), row]);
+      }
+
       const data = await Promise.all(posts.map(async (post) => {
         const lean = post as unknown as LeanRecord;
         const base = withId(lean);
@@ -1601,6 +1644,24 @@ router.get(
           author: refUser(lean.author),
           media,
           commentCount: commentCountByPost.get(String(post._id)) ?? 0,
+          hidden: Boolean((post as { hidden?: boolean }).hidden),
+          reportCount: (reportsByPost.get(String(post._id)) ?? []).filter(
+            (r) => r.status === 'open',
+          ).length,
+          reports: (reportsByPost.get(String(post._id)) ?? []).map((r) => ({
+            id: String(r._id),
+            reporter:
+              r.reporter && typeof r.reporter === 'object'
+                ? {
+                    id: String((r.reporter as { _id?: unknown })._id ?? ''),
+                    name: (r.reporter as { name?: string }).name ?? '',
+                    email: (r.reporter as { email?: string }).email ?? '',
+                  }
+                : null,
+            reason: r.reason ?? null,
+            status: r.status,
+            createdAt: r.createdAt,
+          })),
         };
       }));
 
@@ -1634,6 +1695,7 @@ router.delete(
       }
 
       const deletedComments = await CommunityComment.deleteMany({ post: post._id });
+      await CommunityPostReport.deleteMany({ post: post._id });
 
       await AuditLog.create({
         actor: req.user!.id,
@@ -1698,6 +1760,308 @@ router.get(
             nameBn: crop.nameBn,
             priced: crop.priceEntries.length > 0,
             entries: crop.priceEntries.length,
+          })),
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+
+// --- Reported-post moderation: dismiss reports / hide-unhide -------------
+router.patch(
+  '/community/posts/:id/reports/dismiss',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const post = await CommunityPost.findById(req.params.id).select('_id');
+      if (!post) throw new AppError('Community post not found', 404, 'NOT_FOUND');
+      const result = await CommunityPostReport.updateMany(
+        { post: post._id, status: 'open' },
+        { $set: { status: 'dismissed' } },
+      );
+      await writeAuditLog({
+        actor: req.user!.id,
+        action: 'community_reports_dismiss',
+        entity: 'community_post',
+        entityId: String(post._id),
+        meta: { dismissed: result.modifiedCount ?? 0 },
+      });
+      res.json({ success: true, data: { dismissed: result.modifiedCount ?? 0 } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+const hideSchema = z.object({ hidden: z.boolean() });
+
+router.patch(
+  '/community/posts/:id/hide',
+  authenticate,
+  roleGuard('admin'),
+  validateObjectId('id'),
+  validate({ body: hideSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { hidden } = req.body as z.infer<typeof hideSchema>;
+      const post = await CommunityPost.findByIdAndUpdate(
+        req.params.id,
+        { $set: { hidden } },
+        { new: true },
+      );
+      if (!post) throw new AppError('Community post not found', 404, 'NOT_FOUND');
+      if (hidden) {
+        await CommunityPostReport.updateMany(
+          { post: post._id, status: 'open' },
+          { $set: { status: 'actioned' } },
+        );
+      }
+      await writeAuditLog({
+        actor: req.user!.id,
+        action: hidden ? 'community_post_hide' : 'community_post_unhide',
+        entity: 'community_post',
+        entityId: post.id,
+      });
+      res.json({ success: true, data: { id: post.id, hidden: Boolean(post.hidden) } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// --- CSV export (admin only; never password hashes or secrets) -----------
+function sendCsv(res: Response, filename: string, csv: string): void {
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+  res.status(200).send(csv);
+}
+
+router.get(
+  '/export/users.csv',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const users = await User.find()
+        .select('name email role language phone district officerApproved createdAt')
+        .sort({ createdAt: 1 })
+        .lean();
+      const csv = toCsv(
+        ['id', 'name', 'email', 'role', 'language', 'phone', 'district', 'officerApproved', 'createdAt'],
+        users.map((u) => [
+          String(u._id),
+          u.name,
+          u.email,
+          u.role,
+          u.language,
+          u.phone ?? '',
+          u.district ?? '',
+          u.officerApproved ? 'yes' : 'no',
+          u.createdAt ? new Date(u.createdAt).toISOString() : '',
+        ]),
+      );
+      await writeAuditLog({
+        actor: req.user!.id,
+        action: 'admin_export_users_csv',
+        entity: 'user',
+        entityId: 'all',
+        meta: { rows: users.length },
+      });
+      sendCsv(res, 'agromind-users.csv', csv);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  '/export/farms.csv',
+  authenticate,
+  roleGuard('admin'),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const farms = await Farm.find()
+        .select('name district upazila sizeInDecimal crop crops ownerName ownerPhone owner createdAt')
+        .populate('owner', 'name email')
+        .sort({ createdAt: 1 })
+        .lean();
+      const csv = toCsv(
+        ['id', 'name', 'district', 'upazila', 'sizeInDecimal', 'mainCrop', 'cropStage', 'crops', 'ownerName', 'ownerEmail', 'ownerPhone', 'createdAt'],
+        farms.map((f) => {
+          const owner = f.owner as unknown as { name?: string; email?: string } | null;
+          return [
+            String(f._id),
+            f.name,
+            f.district,
+            f.upazila,
+            f.sizeInDecimal ?? '',
+            f.crop?.name ?? '',
+            f.crop?.stage ?? '',
+            (f.crops ?? []).map((c) => c.name).join('; '),
+            owner?.name ?? f.ownerName ?? '',
+            owner?.email ?? '',
+            f.ownerPhone ?? '',
+            f.createdAt ? new Date(f.createdAt).toISOString() : '',
+          ];
+        }),
+      );
+      await writeAuditLog({
+        actor: req.user!.id,
+        action: 'admin_export_farms_csv',
+        entity: 'farm',
+        entityId: 'all',
+        meta: { rows: farms.length },
+      });
+      sendCsv(res, 'agromind-farms.csv', csv);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// --- Market watchlist notice ----------------------------------------------
+// Market data is a verified dated snapshot updated by approved refresh +
+// deploy (there is no live price write route). After such an update the
+// admin presses this to bell-notify watchers. The notice states the
+// snapshot's সর্বশেষ হালনাগাদ (retrieved) date and source — never a live
+// claim — and dedupes per watcher per snapshot date + crop set.
+const notifyWatchersSchema = z.object({
+  cropKeys: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
+});
+
+router.post(
+  '/market/notify-watchers',
+  authenticate,
+  roleGuard('admin'),
+  announcementWriteRateLimiter,
+  validate({ body: notifyWatchersSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const requested = (req.body as z.infer<typeof notifyWatchersSchema>).cropKeys;
+      const known = new Map(MARKET_CROPS.map((c) => [c.key, c]));
+      if (requested) {
+        for (const key of requested) {
+          if (!known.has(key)) throw new AppError(`Unknown market crop: ${key}`, 400, 'VALIDATION_ERROR');
+        }
+      }
+      const filter = requested && requested.length > 0 ? { cropKey: { $in: requested } } : {};
+      const watches = await MarketWatch.find(filter).lean();
+      const byUser = new Map<string, string[]>();
+      for (const w of watches) {
+        const uid = String(w.user);
+        byUser.set(uid, [...(byUser.get(uid) ?? []), w.cropKey]);
+      }
+      let notified = 0;
+      let skipped = 0;
+      for (const [userId, keys] of byUser) {
+        const sorted = [...new Set(keys)].sort();
+        const dedupeKey = `market-update:${userId}:${MARKET_SNAPSHOT_RETRIEVED_AT}:${sorted.join(',')}`;
+        if (await Notification.exists({ dedupeKey })) {
+          skipped += 1;
+          continue;
+        }
+        const names = sorted.map((k) => known.get(k)?.nameBn ?? k).join(', ');
+        const doc = await createNotification({
+          audience: 'user',
+          userId,
+          type: 'market_update',
+          title: 'বাজারদর হালনাগাদ: আপনার পছন্দের ফসল',
+          body:
+            `${names} — সর্বশেষ হালনাগাদ: ${MARKET_SNAPSHOT_RETRIEVED_AT}। ` +
+            `এটি তারিখসহ যাচাই করা স্ন্যাপশট, সরাসরি (লাইভ) দাম নয়। উৎস: ${MARKET_DATA_SOURCE}`,
+          link: '/app/market',
+          dedupeKey,
+        });
+        if (doc) notified += 1;
+        else skipped += 1;
+      }
+      await writeAuditLog({
+        actor: req.user!.id,
+        action: 'market_notify_watchers',
+        entity: 'market',
+        entityId: MARKET_SNAPSHOT_RETRIEVED_AT,
+        meta: { notified, skipped, cropKeys: requested ?? 'all' },
+      });
+      res.json({
+        success: true,
+        data: { notified, skipped, retrievedAt: MARKET_SNAPSHOT_RETRIEVED_AT },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// GET /api/admin/client-errors — latest browser error reports.
+router.get(
+  '/client-errors',
+  authenticate,
+  roleGuard('admin'),
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const reports = await ClientErrorReport.find()
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean();
+      res.status(200).json({
+        success: true,
+        data: reports.map((report) => ({
+          id: report._id.toString(),
+          kind: report.kind,
+          message: report.message,
+          stack: report.stack ?? null,
+          url: report.url,
+          createdAt: report.createdAt,
+        })),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// GET /api/admin/officer-response-stats — avg first response per
+// officer/district from real message timestamps (null average when a
+// bucket has no answered thread; never a fabricated number).
+router.get(
+  '/officer-response-stats',
+  authenticate,
+  roleGuard('admin'),
+  async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const messages = await OfficerMessage.find()
+        .select('farm senderRole officer createdAt')
+        .sort({ createdAt: 1 })
+        .lean();
+      const farmIds = [...new Set(messages.map((message) => message.farm.toString()))];
+      const farms = await Farm.find({ _id: { $in: farmIds } }).select('district').lean();
+      const districtByFarm = new Map(farms.map((farm) => [farm._id.toString(), farm.district]));
+      const stats = computeOfficerResponseStats(
+        messages.map((message) => ({
+          farmId: message.farm.toString(),
+          district: districtByFarm.get(message.farm.toString()) ?? null,
+          senderRole: message.senderRole,
+          officerId: message.officer ? message.officer.toString() : null,
+          createdAt: new Date(message.createdAt ?? 0),
+        })),
+      );
+      const officerIds = stats.byOfficer.map((entry) => entry.officerId);
+      const officers = await User.find({ _id: { $in: officerIds } }).select('name district').lean();
+      const officerById = new Map(officers.map((officer) => [officer._id.toString(), officer]));
+      res.status(200).json({
+        success: true,
+        data: {
+          overall: stats.overall,
+          byDistrict: stats.byDistrict,
+          byOfficer: stats.byOfficer.map((entry) => ({
+            ...entry,
+            name: officerById.get(entry.officerId)?.name ?? null,
+            district: officerById.get(entry.officerId)?.district ?? null,
           })),
         },
       });

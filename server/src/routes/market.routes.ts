@@ -1,6 +1,12 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
+import { authenticate } from '../middleware/auth.js';
+import { validate } from '../middleware/validate.js';
+import { MarketWatch } from '../models/MarketWatch.js';
+import { userWriteRateLimiter } from '../middleware/rateLimiter.js';
 import { AppError } from '../middleware/AppError.js';
 import {
+  MARKET_CROPS,
   MARKET_DATA_SOURCE,
   MARKET_SNAPSHOT_RETRIEVED_AT,
   getMarketCropDetail,
@@ -39,7 +45,7 @@ async function sendCached(
   try {
     cached = await cacheGetJson<MarketResponseBody>(cacheKey);
   } catch {
-    cached = null;
+    // Fall through to the direct build below.
   }
   if (cached && cached.success === true) {
     res.status(200).json(cached);
@@ -136,5 +142,75 @@ router.get('/crops/:key/forecast', (req: Request, res: Response, next: NextFunct
     };
   }).catch(next);
 });
+
+
+// --- Market watchlist (favourite crops) ----------------------------------
+// Keys must exist in the verified snapshot; unknown keys are rejected so a
+// watch can never point at an invented crop/price.
+
+const watchSchema = z.object({ cropKey: z.string().trim().min(1).max(60) });
+
+function assertKnownCrop(cropKey: string): void {
+  if (!MARKET_CROPS.some((crop) => crop.key === cropKey)) {
+    throw new AppError('Market crop not found', 404, 'NOT_FOUND');
+  }
+}
+
+router.get(
+  '/watchlist',
+  authenticate,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const watches = await MarketWatch.find({ user: req.user!.id }).sort({ createdAt: 1 });
+      res.json({
+        success: true,
+        data: {
+          cropKeys: watches.map((w) => w.cropKey),
+          retrievedAt: MARKET_SNAPSHOT_RETRIEVED_AT,
+          source: MARKET_DATA_SOURCE,
+        },
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  '/watchlist',
+  authenticate,
+  userWriteRateLimiter,
+  validate({ body: watchSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { cropKey } = req.body as z.infer<typeof watchSchema>;
+      assertKnownCrop(cropKey);
+      await MarketWatch.updateOne(
+        { user: req.user!.id, cropKey },
+        { $setOnInsert: { user: req.user!.id, cropKey } },
+        { upsert: true },
+      );
+      const watches = await MarketWatch.find({ user: req.user!.id }).sort({ createdAt: 1 });
+      res.status(201).json({ success: true, data: { cropKeys: watches.map((w) => w.cropKey) } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.delete(
+  '/watchlist/:cropKey',
+  authenticate,
+  userWriteRateLimiter,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      await MarketWatch.deleteOne({ user: req.user!.id, cropKey: req.params.cropKey });
+      const watches = await MarketWatch.find({ user: req.user!.id }).sort({ createdAt: 1 });
+      res.json({ success: true, data: { cropKeys: watches.map((w) => w.cropKey) } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 export const marketRoutes = router;

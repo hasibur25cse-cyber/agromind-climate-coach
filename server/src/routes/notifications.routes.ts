@@ -11,6 +11,7 @@ import {
   markRead,
 } from '../services/notifications.js';
 import { districtsMatch, resolveDistrict } from '../services/districtScope.js';
+import { generateCropTaskReminders } from '../services/cropTaskReminders.js';
 
 const router = Router();
 
@@ -36,6 +37,7 @@ router.get(
   authenticate,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
+      await generateCropTaskReminders(req.user!.id);
       const data = await listForUser({ id: req.user!.id, district: req.user!.district });
       res.json({ success: true, data });
     } catch (error) {

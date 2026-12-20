@@ -12,9 +12,30 @@ const supportReportSchema = z.object({
   message: z.string().trim().min(1, 'Message is required').max(2000),
 });
 
+// GET /api/support/reports/mine — the signed-in user's own reports with
+// status, newest first (Help page "আমার রিপোর্ট" list). Scoped to the
+// caller only; other users' reports are never returned.
+router.get(
+  '/reports/mine',
+  authenticate,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const reports = await SupportReport.find({ user: req.user!.id })
+        .sort({ createdAt: -1 })
+        .limit(50);
+      res.status(200).json({
+        success: true,
+        data: reports.map((report) => report.toJSON()),
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 // POST /api/support/reports — in-app problem report from the Help page.
-// Any authenticated role may file a report; reports are stored for admins
-// to review in the database (no admin UI yet).
+// Any authenticated role may file a report; admins review them in the
+// support inbox.
 router.post(
   '/reports',
   authenticate,

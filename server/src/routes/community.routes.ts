@@ -1,9 +1,10 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import mongoose from 'mongoose';
 import { z } from 'zod';
-import type { ICommunityMedia } from '@agromind/shared';
+import { MAX_PHOTO_BYTES, type ICommunityMedia } from '@agromind/shared';
 import { CommunityPost, ICommunityPostDocument } from '../models/CommunityPost.js';
 import { CommunityComment } from '../models/CommunityComment.js';
+import { CommunityPostReport } from '../models/CommunityPostReport.js';
 import { CoopGroup, ICoopGroupDocument } from '../models/CoopGroup.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { authenticate } from '../middleware/auth.js';
@@ -21,8 +22,8 @@ import { imageBytesMatchClaimedType } from '../services/imageSignature.js';
 
 const router = Router();
 
-/** Hard cap for a photo post: ~2 MB of decoded image data. */
-export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+/** Re-exported for existing imports; canonical value lives in @agromind/shared. */
+export { MAX_PHOTO_BYTES };
 
 /**
  * Author fields exposed with posts/comments. `officerApproved` is the live
@@ -121,6 +122,7 @@ async function serializePost(
 ): Promise<Record<string, unknown>> {
   const json = post.toJSON() as unknown as Record<string, unknown>;
   json.pinned = Boolean(json.pinned);
+  json.hidden = Boolean(json.hidden);
   json.commentCount = commentCount;
   // B2 photos persist only the object key (private bucket); attach a
   // fresh presigned display URL for this response.
@@ -163,6 +165,7 @@ async function serializeAggregatedPost(
     ...rest,
     id: String(_id),
     pinned: Boolean(rest.pinned),
+    hidden: Boolean(rest.hidden),
     pinnedBy: rest.pinnedBy ? String(rest.pinnedBy) : null,
     pinnedAt: rest.pinnedAt ?? null,
     commentCount,
@@ -176,9 +179,12 @@ async function serializeAggregatedPost(
  * could read and join another district's regional thread.
  */
 function assertPostVisible(post: ICommunityPostDocument, user: NonNullable<Request['user']>): void {
+  if (post.hidden && user.role !== 'admin' && String(post.author?._id ?? post.author) !== user.id) {
+    throw new AppError('Community post not found', 404, 'NOT_FOUND');
+  }
   if (post.scope !== 'region') return;
   if (user.role === 'admin') return;
-  if (String(post.author) === user.id) return;
+  if (String((post.author as { _id?: unknown })?._id ?? post.author) === user.id) return;
   if (districtsMatch(post.district, user.district)) return;
   throw new AppError('This post belongs to another district', 403, 'FORBIDDEN');
 }
@@ -221,6 +227,7 @@ router.get(
         filter = { section: 'general', scope: 'all' };
       }
 
+      filter = { ...filter, hidden: { $ne: true } };
       if (query) {
         filter = { ...filter, text: { $regex: escapeRegex(query), $options: 'i' } };
       }
@@ -712,6 +719,52 @@ router.patch(
       await group.save();
       publishGroupEvent(group, 'plan_updated');
       res.status(200).json({ success: true, data: serializeGroup(group, req.user!.id) });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+
+const reportSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
+});
+
+// POST /api/community/posts/:id/report — one report per user per post;
+// a second report is a 409 (unique index is the backstop).
+router.post(
+  '/posts/:id/report',
+  authenticate,
+  communityWriteRateLimiter,
+  validateObjectId('id'),
+  validate({ body: reportSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const post = await findPostOr404(req.params.id);
+      assertPostVisible(post, req.user!);
+      if (String(post.author?._id ?? post.author) === req.user!.id) {
+        throw new AppError('You cannot report your own post', 400, 'OWN_POST');
+      }
+      const existing = await CommunityPostReport.findOne({
+        post: post._id,
+        reporter: req.user!.id,
+      });
+      if (existing) {
+        throw new AppError('You have already reported this post', 409, 'ALREADY_REPORTED');
+      }
+      const report = await CommunityPostReport.create({
+        post: post._id,
+        reporter: req.user!.id,
+        reason: (req.body as z.infer<typeof reportSchema>).reason || undefined,
+      });
+      const reportCount = await CommunityPostReport.countDocuments({
+        post: post._id,
+        status: 'open',
+      });
+      res.status(201).json({
+        success: true,
+        data: { id: report.id, postId: post.id, reportCount },
+      });
     } catch (error) {
       next(error);
     }

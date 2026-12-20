@@ -10,6 +10,8 @@ import { AppError } from '../middleware/AppError.js';
 import { getAccessibleFarm } from '../services/farmAccess.js';
 import { districtMatchClauses, districtsMatch } from '../services/districtScope.js';
 import { notifyOfficerMessage } from '../services/push.js';
+import { isDbConnected } from '../config/db.js';
+import { logger } from '../config/logger.js';
 
 const router = Router();
 
@@ -46,6 +48,38 @@ async function districtOfficers(district: string): Promise<OfficerCandidate[]> {
       district: officer.district,
     }));
 }
+
+// GET /api/farms/messages/unread-count — unread officer-message count for
+// the nav badge. Defined BEFORE the /:farmId routes so "messages" is not
+// captured as a farm id. Farmers count unread officer replies addressed
+// to them; officers count unread farmer messages addressed to them.
+// Admins are not thread participants, so their count is 0.
+router.get(
+  '/messages/unread-count',
+  authenticate,
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { id, role } = req.user!;
+      let unreadCount = 0;
+      if (role === 'farmer') {
+        unreadCount = await OfficerMessage.countDocuments({
+          farmer: id,
+          senderRole: 'officer',
+          readAt: null,
+        });
+      } else if (role === 'officer') {
+        unreadCount = await OfficerMessage.countDocuments({
+          officer: id,
+          senderRole: 'farmer',
+          readAt: null,
+        });
+      }
+      res.status(200).json({ success: true, data: { unreadCount } });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 // GET /api/farms/:farmId/officer-contact — the agriculture officer(s) a
 // farmer can call or message about this farm: the assigned officer first,
@@ -88,6 +122,10 @@ router.get(
 );
 
 // GET /api/farms/:farmId/messages — the farmer ↔ officer thread for a farm.
+// Opening the thread marks the other side's messages read (readAt) for
+// the caller: a farmer opening it reads officer replies; an officer
+// opening it reads farmer messages addressed to them (or unassigned).
+// Admin oversight reads mark nothing.
 router.get(
   '/:farmId/messages',
   authenticate,
@@ -95,6 +133,24 @@ router.get(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const farm = await getAccessibleFarm(req, req.params.farmId);
+      const { id, role } = req.user!;
+      if (isDbConnected() && (role === 'farmer' || role === 'officer')) {
+        const filter =
+          role === 'farmer'
+            ? { farm: farm._id, senderRole: 'officer', farmer: id, readAt: null }
+            : {
+                farm: farm._id,
+                senderRole: 'farmer',
+                readAt: null,
+                $or: [{ officer: id }, { officer: null }],
+              };
+        try {
+          await OfficerMessage.updateMany(filter, { $set: { readAt: new Date() } });
+        } catch (error) {
+          // Read-marking must never break opening the thread.
+          logger.warn({ err: error }, 'Message readAt update failed');
+        }
+      }
       // Latest 200 in chronological order (ascending+cap hid new replies).
       const messages = await OfficerMessage.find({ farm: farm._id })
         .sort({ createdAt: -1 })

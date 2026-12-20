@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { AuditLog } from '../models/AuditLog.js';
 import { authenticate } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { advisorRateLimiter } from '../middleware/rateLimiter.js';
+import { advisorRateLimiter, clientReportRateLimiter } from '../middleware/rateLimiter.js';
+import { AssistantFeedback } from '../models/AssistantFeedback.js';
 import { askAdvisor } from '../services/advisorQa.js';
 
 const router = Router();
@@ -76,6 +77,35 @@ router.post(
       });
 
       res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+const feedbackSchema = z.object({
+  rating: z.enum(['up', 'down']),
+  question: z.string().trim().max(1000).default(''),
+  answerExcerpt: z.string().trim().max(2000).default(''),
+});
+
+// POST /api/advisor/feedback — 👍/👎 on an assistant answer.
+// (Advice-record follow-up feedback stays at /api/advice/:id/feedback.)
+router.post(
+  '/feedback',
+  authenticate,
+  clientReportRateLimiter,
+  validate({ body: feedbackSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = req.body as z.infer<typeof feedbackSchema>;
+      const feedback = await AssistantFeedback.create({
+        user: req.user!.id,
+        rating: body.rating,
+        question: body.question,
+        answerExcerpt: body.answerExcerpt,
+      });
+      res.status(201).json({ success: true, data: { id: feedback.id, rating: feedback.rating } });
     } catch (error) {
       next(error);
     }

@@ -4,11 +4,14 @@ import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import { User } from '../models/User.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { SupportReport } from '../models/SupportReport.js';
 import { env } from '../config/env.js';
 import { authenticate, JwtPayload } from '../middleware/auth.js';
 import {
   changePasswordRateLimiter,
   loginIpRateLimiter,
+  passwordResetRequestIpRateLimiter,
+  passwordResetRequestRateLimiter,
   loginRateLimiter,
   registerIpRateLimiter,
   registerRateLimiter,
@@ -66,7 +69,14 @@ const registerSchema = z.object({
   password: newPasswordSchema,
   role: z.enum(['farmer', 'officer'] as [UserRole, ...UserRole[]]).default('farmer'),
   language: z.enum(['bn', 'en'] as [SupportedLanguage, ...SupportedLanguage[]]).default('bn'),
-  phone: z.string().trim().max(30).optional(),
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((value) => value === '' || /^[+\d][\d\s-]{5,29}$/.test(value), {
+      message: 'Please enter a valid phone number',
+    })
+    .optional(),
   district: z.string().trim().max(100).optional(),
   consent: z.object({
     dataProcessing: z
@@ -353,6 +363,71 @@ router.post(
           token,
         },
         message: 'Password changed successfully',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+const passwordResetRequestSchema = z.object({
+  email: z.string().trim().email('Valid email is required').max(254).toLowerCase(),
+  // Optional contact number so the admin can reach the user with the
+  // temporary password (there is no email sending in this flow).
+  phone: z
+    .string()
+    .trim()
+    .max(30)
+    .refine((value) => value === '' || /^[+\d][\d\s-]{5,29}$/.test(value), {
+      message: 'Please enter a valid phone number',
+    })
+    .optional(),
+});
+
+// POST /api/auth/password-reset-request
+// Public "forgot password" request from the login page. There is no email
+// sending or email verification: the request becomes an admin-visible
+// support ticket (category 'password_reset') and an admin sets a temporary
+// password with the existing PATCH /api/admin/users/:id/reset-password,
+// then passes it to the user (phone if given).
+//
+// No account enumeration: the response is identical whether or not the
+// email belongs to an account. A ticket is created only when the account
+// exists (unknown emails would only spam the admin inbox), and an already
+// open/in-progress request for the account is reused instead of piling up
+// duplicates from repeated taps.
+router.post(
+  '/password-reset-request',
+  passwordResetRequestIpRateLimiter,
+  passwordResetRequestRateLimiter,
+  validate({ body: passwordResetRequestSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { email, phone } = req.body as z.infer<typeof passwordResetRequestSchema>;
+
+      const user = await User.findOne({ email }).select('_id email');
+      if (user) {
+        const existing = await SupportReport.findOne({
+          user: user._id,
+          category: 'password_reset',
+          status: { $in: ['open', 'in_progress'] },
+        }).select('_id');
+        if (!existing) {
+          await SupportReport.create({
+            user: user._id,
+            category: 'password_reset',
+            email: user.email,
+            message: phone
+              ? `Password reset requested from the login page. Contact phone: ${phone}`
+              : 'Password reset requested from the login page.',
+          });
+        }
+      }
+
+      res.status(202).json({
+        success: true,
+        message:
+          'If an account exists for this email, the request has been received. An administrator will contact you with a temporary password.',
       });
     } catch (error) {
       next(error);

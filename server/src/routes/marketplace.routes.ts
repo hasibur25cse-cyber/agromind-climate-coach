@@ -1,6 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import type { ICommunityMedia } from '@agromind/shared';
+import { MAX_PHOTO_BYTES, type ICommunityMedia } from '@agromind/shared';
 import {
   MarketplaceListing,
   MarketplaceRequest,
@@ -53,7 +53,6 @@ const router = Router();
 
 const OWNER_SELECT = 'name role district';
 const LIST_CACHE_TTL_SECONDS = 60;
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 const phoneSchema = z
   .string()

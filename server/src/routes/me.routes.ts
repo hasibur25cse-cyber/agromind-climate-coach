@@ -1,4 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { User } from '../models/User.js';
 import { Farm } from '../models/Farm.js';
 import { RiskSnapshot } from '../models/RiskSnapshot.js';
@@ -20,9 +21,18 @@ import { RotationPlan } from '../models/RotationPlan.js';
 import { RotationEvaluation } from '../models/RotationEvaluation.js';
 import { SupportReport } from '../models/SupportReport.js';
 import { Webhook, WebhookDelivery } from '../models/Webhook.js';
+import { SavedItem } from '../models/SavedItem.js';
+import { MarketWatch } from '../models/MarketWatch.js';
+import { AssistantFeedback } from '../models/AssistantFeedback.js';
+import { ClientErrorReport } from '../models/ClientErrorReport.js';
+import { CommunityPostReport } from '../models/CommunityPostReport.js';
+import { Notification } from '../models/Notification.js';
 import { authenticate } from '../middleware/auth.js';
-import { deleteAccountRateLimiter } from '../middleware/rateLimiter.js';
+import { validate } from '../middleware/validate.js';
+import { deleteAccountRateLimiter, userWriteRateLimiter } from '../middleware/rateLimiter.js';
 import { AppError } from '../middleware/AppError.js';
+import { resolveDistrict } from '../services/districtScope.js';
+import { logger } from '../config/logger.js';
 import { env } from '../config/env.js';
 
 const router = Router();
@@ -49,6 +59,107 @@ function withoutSecrets(docs: Array<{ toJSON: () => unknown }>, fields: string[]
     return json;
   });
 }
+
+// PATCH /api/me — profile edit (name, phone, district).
+// Email is NOT editable (it is the login identity; there is no email
+// verification flow to confirm a new address), and role/language/consent
+// are not editable here either — the strict schema rejects any other key
+// instead of silently ignoring it. District must resolve against the
+// 64-district list (English, Bangla or legacy spelling) and is stored
+// canonical, so officer matching (districtScope) picks the change up
+// immediately. Empty phone/district clears the field, except officers
+// must keep a district (it defines their area).
+const profileUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100).optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine((value) => value === '' || /^[+\d][\d\s-]{5,29}$/.test(value), {
+        message: 'Please enter a valid phone number',
+      })
+      .optional(),
+    district: z.string().trim().max(100).optional(),
+  })
+  .strict()
+  .refine(
+    (body) => body.name !== undefined || body.phone !== undefined || body.district !== undefined,
+    { message: 'Provide at least one of: name, phone, district' },
+  );
+
+router.patch(
+  '/',
+  authenticate,
+  userWriteRateLimiter,
+  validate({ body: profileUpdateSchema }),
+  async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const body = req.body as z.infer<typeof profileUpdateSchema>;
+      const set: Record<string, unknown> = {};
+      const unset: Record<string, 1> = {};
+
+      if (body.name !== undefined) set.name = body.name;
+      if (body.phone !== undefined) {
+        if (body.phone === '') unset.phone = 1;
+        else set.phone = body.phone;
+      }
+      if (body.district !== undefined) {
+        if (body.district === '') {
+          if (req.user!.role === 'officer') {
+            throw new AppError(
+              'Officers must keep a district — it defines your area',
+              400,
+              'DISTRICT_REQUIRED',
+            );
+          }
+          unset.district = 1;
+        } else {
+          const resolved = resolveDistrict(body.district);
+          if (!resolved?.matched) {
+            throw new AppError(
+              'District must be selected from the district list',
+              400,
+              'INVALID_DISTRICT',
+            );
+          }
+          set.district = resolved.canonical;
+        }
+      }
+
+      const update: Record<string, unknown> = {};
+      if (Object.keys(set).length) update.$set = set;
+      if (Object.keys(unset).length) update.$unset = unset;
+      // Targeted update, NOT save(): legacy account shapes must not fail
+      // a profile edit by re-validating the whole document.
+      const updated = await User.findByIdAndUpdate(req.user!.id, update, { new: true });
+      if (!updated) {
+        throw new AppError('User not found', 404, 'NOT_FOUND');
+      }
+
+      try {
+        await AuditLog.create({
+          actor: req.user!.id,
+          action: 'profile_update',
+          entity: 'user',
+          entityId: req.user!.id,
+          // Field names only — no phone/name values in the audit log.
+          meta: { fields: [...Object.keys(set), ...Object.keys(unset)] },
+        });
+      } catch (error) {
+        logger.error({ err: error }, 'Profile-update audit log write failed');
+      }
+
+      res.status(200).json({
+        success: true,
+        data: { user: updated.toJSON() },
+        message: 'Profile updated',
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 // GET /api/me/data-export
 // Rule 6: Complete data sovereignty and export capability
@@ -94,6 +205,12 @@ router.get(
         supportReports,
         pushSubscriptions,
         webhooks,
+        savedItems,
+        marketWatches,
+        assistantFeedback,
+        clientErrorReports,
+        communityPostReports,
+        notifications,
       ] = await Promise.all([
         RiskSnapshot.find({ farm: { $in: farmIds } }),
         AdviceRecord.find({ farm: { $in: farmIds } }),
@@ -115,6 +232,12 @@ router.get(
         SupportReport.find({ user: userId }),
         PushSubscription.find({ user: userId }),
         Webhook.find({ owner: userId }),
+        SavedItem.find({ user: userId }),
+        MarketWatch.find({ user: userId }),
+        AssistantFeedback.find({ user: userId }),
+        ClientErrorReport.find({ user: userId }),
+        CommunityPostReport.find({ reporter: userId }),
+        Notification.find({ audience: 'user', userId }),
       ]);
 
       res.status(200).json({
@@ -143,6 +266,12 @@ router.get(
         // not data the export file should carry.
         pushSubscriptions: withoutSecrets(pushSubscriptions, ['keys']),
         webhooks: withoutSecrets(webhooks, ['secret']),
+        savedItems: toJsonAll(savedItems),
+        marketWatches: toJsonAll(marketWatches),
+        assistantFeedback: toJsonAll(assistantFeedback),
+        clientErrorReports: toJsonAll(clientErrorReports),
+        communityPostReports: toJsonAll(communityPostReports),
+        notifications: toJsonAll(notifications),
       });
     } catch (error) {
       next(error);
@@ -212,6 +341,13 @@ router.delete(
           { $set: { pinned: false, pinnedBy: null, pinnedAt: null } },
         ),
         SupportReport.updateMany({ handledBy: userId }, { $set: { handledBy: null } }),
+        SavedItem.deleteMany({ user: userId }),
+        MarketWatch.deleteMany({ user: userId }),
+        AssistantFeedback.deleteMany({ user: userId }),
+        ClientErrorReport.deleteMany({ user: userId }),
+        CommunityPostReport.deleteMany({ reporter: userId }),
+        Notification.deleteMany({ audience: 'user', userId }),
+        Notification.updateMany({ readBy: userId }, { $pull: { readBy: userId } }),
         Farm.deleteMany({ owner: userId }),
         User.findByIdAndDelete(userId),
       ]);
@@ -269,6 +405,12 @@ router.delete(
           webhooks: webhookRes.deletedCount,
           webhookDeliveries: webhookDeliveryRes.deletedCount,
           coopGroups: coopGroupRes.deletedCount,
+          savedItems: (results[results.length - 9] as { deletedCount: number }).deletedCount,
+          marketWatches: (results[results.length - 8] as { deletedCount: number }).deletedCount,
+          assistantFeedback: (results[results.length - 7] as { deletedCount: number }).deletedCount,
+          clientErrorReports: (results[results.length - 6] as { deletedCount: number }).deletedCount,
+          communityPostReports: (results[results.length - 5] as { deletedCount: number }).deletedCount,
+          notifications: (results[results.length - 4] as { deletedCount: number }).deletedCount,
         },
       });
     } catch (error) {

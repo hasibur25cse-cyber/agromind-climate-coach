@@ -1,5 +1,6 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
+import { MAX_PHOTO_BYTES } from '@agromind/shared';
 import { AdminPlan, type IAdminPlanDocument } from '../models/AdminPlan.js';
 import { authenticate } from '../middleware/auth.js';
 import { roleGuard } from '../middleware/roleGuard.js';
@@ -20,7 +21,6 @@ import type { ICommunityMedia } from '@agromind/shared';
 const router = Router();
 router.use(authenticate, roleGuard('admin'));
 
-const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 const httpUrlSchema = z
   .string()
