@@ -37,6 +37,10 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="AgroMind" />
+    <!-- Warm the API connection early: the Render free-tier origin is
+         cross-origin, so DNS+TLS would otherwise start on first fetch. -->
+    <link rel="preconnect" href="https://agromind-api-ngj2.onrender.com" crossorigin />
+    <link rel="dns-prefetch" href="https://agromind-api-ngj2.onrender.com" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
