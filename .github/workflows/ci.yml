@@ -1,0 +1,67 @@
+name: CI
+
+# Free GitHub Actions checks for every push and pull request.
+# Client: typecheck + tests + production build.
+# Server: build + tests (in-memory MongoDB needs a writable TMPDIR and a
+# longer per-test timeout, same as local runs on the dev VM).
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  client:
+    name: Client (typecheck, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Build shared package
+        run: npm run build --workspace=@agromind/shared
+      - name: Typecheck
+        run: npm run lint --workspace=@agromind/client
+      - name: Test
+        run: npm run test --workspace=@agromind/client
+      - name: ESLint (warnings allowed, errors fail)
+        run: npx eslint client/src server/src shared/src
+      - name: Build
+        run: npm run build --workspace=@agromind/client
+
+  server:
+    name: Server (build, test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TMPDIR: ${{ github.workspace }}/.tmp-mongo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Prepare temp dir for in-memory MongoDB
+        run: mkdir -p "$TMPDIR"
+      - name: Build shared package
+        run: npm run build --workspace=@agromind/shared
+      - name: Typecheck
+        run: npm run lint --workspace=@agromind/server
+      - name: Build
+        run: npm run build --workspace=@agromind/server
+      - name: Test
+        working-directory: server
+        run: npx vitest run --testTimeout=60000 --hookTimeout=60000
