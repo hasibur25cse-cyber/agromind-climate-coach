@@ -52,6 +52,7 @@ import { farmReportMarkdownRoutes, formatsRoutes } from './routes/formats.routes
 import { embeddingsRoutes } from './routes/embeddings.routes.js';
 import { webhooksRoutes } from './routes/webhooks.routes.js';
 import { eventsRoutes } from './routes/events.routes.js';
+import { notificationRoutes } from './routes/notifications.routes.js';
 
 interface CreateAppOptions {
   serveClient?: boolean;
@@ -285,6 +286,7 @@ app.use('/api/farms', noteRoutes);
   app.use('/api/embeddings', embeddingsRoutes);
   app.use('/api/webhooks', webhooksRoutes);
   app.use('/api/events', eventsRoutes);
+  app.use('/api/notifications', notificationRoutes);
 
   // MCP server (Streamable HTTP, stateless, read-only public agriculture
   // data — see src/mcp/README.md). Mounted outside /api so MCP clients
