@@ -34,6 +34,7 @@ import { StatCard } from '@/components/common/StatCard';
 import { AdminStatsChartCard } from '@/components/domain/viz/VizCards';
 import { OfficerAnalyticsCard, WeatherIndexCard } from '@/components/domain/viz/AnalyticsCards';
 import { AiStatusCard } from '@/components/domain/AiStatusCard';
+import { AnnouncementForm } from '@/components/domain/AnnouncementForm';
 import {
   useAdminAuditLog,
   useAdminStats,
@@ -524,6 +525,10 @@ export default function AdminDashboardPage() {
           )}
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <AnnouncementForm role="admin" />
+      </div>
 
       <Card className="mt-6">
         <CardHeader>
