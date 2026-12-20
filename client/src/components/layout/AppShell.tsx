@@ -30,6 +30,7 @@ import { Logo, LogoMark } from '@/components/common/Logo';
 import { OfflineBanner } from '@/components/common/OfflineBanner';
 import { Button } from '@/components/ui/button';
 import { LanguageSwitcher, ThemeToggle } from './Controls';
+import { NotificationBell } from './NotificationBell';
 import { SkipLink } from './PublicLayout';
 import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
@@ -410,6 +411,7 @@ export function AppShell() {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <NotificationBell />
               <LanguageSwitcher />
               <ThemeToggle />
               <Link
