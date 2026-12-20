@@ -2,6 +2,7 @@ import * as webpush from 'web-push';
 import { PushSubscription } from '../models/PushSubscription.js';
 import { User } from '../models/User.js';
 import { districtMatchClauses } from './districtScope.js';
+import { createNotification } from './notifications.js';
 import { isSafeWebhookUrl } from './webhooks.js';
 import { logger } from '../config/logger.js';
 
@@ -145,12 +146,26 @@ export async function notifyOfficerMessage(input: {
   officerName?: string;
   preview: string;
 }): Promise<PushSendResult> {
+  const title = input.officerName
+    ? `কৃষি অফিসার ${input.officerName} উত্তর দিয়েছেন`
+    : 'কৃষি অফিসার উত্তর দিয়েছেন';
+  const body = truncatePreview(input.preview);
+  const url = `/app/farms/${input.farmId}`;
+  // Persist to the in-app bell too (best-effort, never throws, not
+  // awaited so a slow DB can never delay the message route) so the
+  // farmer sees it even without Web Push configured.
+  void createNotification({
+    audience: 'user',
+    userId: input.farmerId,
+    type: 'officer_reply',
+    title,
+    body,
+    link: url,
+  });
   return sendPushToUser(input.farmerId, {
-    title: input.officerName
-      ? `কৃষি অফিসার ${input.officerName} উত্তর দিয়েছেন`
-      : 'কৃষি অফিসার উত্তর দিয়েছেন',
-    body: truncatePreview(input.preview),
-    url: `/app/farms/${input.farmId}`,
+    title,
+    body,
+    url,
     tag: `officer-message-${input.farmId}`,
   });
 }
@@ -177,11 +192,26 @@ export async function notifyOfficerAdvice(input: {
     const recipientIds = farmers
       .map((farmer) => String(farmer._id))
       .filter((id) => id !== input.authorId);
+    const title = input.officerName
+      ? `অফিসারের পরামর্শ — ${input.officerName}`
+      : 'অফিসারের নতুন পরামর্শ';
+    const body =
+      truncatePreview(input.preview) || 'কমিউনিটিতে অফিসারের নতুন পরামর্শ দেখুন';
+    // One district-audience bell row (author already read it); matches
+    // the push recipient rule above (farmers of the officer's district).
+    // Not awaited: persistence must never delay the advice post.
+    void createNotification({
+      audience: 'district',
+      district: input.district,
+      type: 'officer_advice',
+      title,
+      body,
+      link: '/app/community',
+      readBy: [input.authorId],
+    });
     return await sendPushToUsers(recipientIds, {
-      title: input.officerName
-        ? `অফিসারের পরামর্শ — ${input.officerName}`
-        : 'অফিসারের নতুন পরামর্শ',
-      body: truncatePreview(input.preview) || 'কমিউনিটিতে অফিসারের নতুন পরামর্শ দেখুন',
+      title,
+      body,
       url: '/app/community',
       tag: 'officer-advice',
     });

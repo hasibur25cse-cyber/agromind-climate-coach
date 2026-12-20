@@ -7,6 +7,7 @@ import { evaluateLatestRisks } from '../risk/engine.js';
 import { MARKET_SNAPSHOT_RETRIEVED_AT, listMarketCrops } from '../data/marketData.js';
 import { addDays, getWeatherRange, toIsoDate } from './nasaPower.js';
 import { sendPushToUser, type PushSendResult } from './push.js';
+import { createNotification } from './notifications.js';
 import { appendEvalLog } from './evalLog.js';
 import { parseYamlSubset, stringifyYamlSubset, type YamlMap } from './formats.js';
 
@@ -322,6 +323,14 @@ export interface RiskAlertJobDeps {
   /** True when this farm+riskType already alerted inside the cooldown. */
   recentlyAlerted: (farmId: string, riskType: string, since: Date) => Promise<boolean>;
   sendPush: (userId: string, payload: { title: string; body: string; url: string; tag: string }) => Promise<PushSendResult>;
+  /** Persist the alert to the in-app bell. Optional so injected test
+   * deps stay DB-free; production wiring supplies it. Never throws. */
+  persistNotification?: (input: {
+    userId: string;
+    title: string;
+    body: string;
+    link: string;
+  }) => Promise<void>;
   audit: (action: string, entityId: string | undefined, meta: Record<string, unknown>) => Promise<void>;
   now?: () => Date;
 }
@@ -375,11 +384,22 @@ export async function runRiskAlertJob(
         continue;
       }
       const label = RISK_LABEL_BN[assessment.riskType] ?? assessment.riskType;
+      const alertTitle = `উচ্চ ঝুঁকির সতর্কতা — ${farm.name}`;
+      const alertBody = `${label}: ${assessment.explanation}`.slice(0, 240);
+      const alertUrl = `/app/farms/${farm.id}?tab=risk`;
       const push = await deps.sendPush(farm.ownerId, {
-        title: `উচ্চ ঝুঁকির সতর্কতা — ${farm.name}`,
-        body: `${label}: ${assessment.explanation}`.slice(0, 240),
-        url: `/app/farms/${farm.id}?tab=risk`,
+        title: alertTitle,
+        body: alertBody,
+        url: alertUrl,
         tag: `risk-alert-${farm.id}-${assessment.riskType}`,
+      });
+      // Same alert in the navbar bell (best-effort; createNotification
+      // never throws, and the optional dep keeps unit tests DB-free).
+      await deps.persistNotification?.({
+        userId: farm.ownerId,
+        title: alertTitle,
+        body: alertBody,
+        link: alertUrl,
       });
       result.alertsSent += 1;
       await deps.audit('scheduler_risk_alert', farm.id, {
@@ -514,6 +534,16 @@ export function defaultRiskAlertDeps(): RiskAlertJobDeps {
       return Boolean(existing);
     },
     sendPush: sendPushToUser,
+    persistNotification: async ({ userId, title, body, link }) => {
+      await createNotification({
+        audience: 'user',
+        userId,
+        type: 'risk_alert',
+        title,
+        body,
+        link,
+      });
+    },
     audit: auditToDb,
   };
 }
