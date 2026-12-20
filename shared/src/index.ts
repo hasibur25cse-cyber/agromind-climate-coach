@@ -1,5 +1,11 @@
 // Shared domain definitions for AgroMind Climate Coach
 
+/** Hard cap for an uploaded photo: ~2 MB of decoded image data.
+ *  Single source of truth for client downscaling and every server
+ *  route that accepts a photo (community, marketplace, admin plans,
+ *  diagnosis/OCR). */
+export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
 export type UserRole = 'farmer' | 'officer' | 'admin';
 export type SupportedLanguage = 'bn' | 'en';
 export type RiskLevel = 'low' | 'moderate' | 'high' | 'unknown';
@@ -215,7 +221,7 @@ export interface IFarmCropEntry { id?: string; _id?: string; name: string; varie
 export interface IArchivedCrop { name: string; variety?: string; areaValue?: number; areaUnit?: CropAreaUnit; plantingDate?: string | Date; harvestDate: string | Date; season: CropSeason; year: number; }
 export interface ICropCareLog { id?: string; _id?: string; farm: string; cropId: string; cropName: string; author: string; type: CareLogType; date: string | Date; note?: string; createdAt?: Date | string; updatedAt?: Date | string; }
 
-export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other';
+export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other' | 'password_reset';
 
 export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
 
@@ -224,6 +230,8 @@ export interface ISupportReport {
   _id?: string;
   user: string;
   category: SupportReportCategory;
+  /** Account email, set on password-reset requests from the login page. */
+  email?: string;
   message: string;
   status: SupportReportStatus;
   adminNote?: string;
@@ -243,6 +251,8 @@ export interface IOfficerMessage {
   officer?: string | null;
   senderRole: OfficerMessageSender;
   body: string;
+  /** When the recipient opened the thread; null while unread. */
+  readAt?: Date | string | null;
   createdAt?: Date | string;
   updatedAt?: Date | string;
 }
