@@ -6,10 +6,17 @@ import { RequireAuth, AuthLoading } from '@/guards/RequireAuth';
 import { RequireRole } from '@/guards/RequireRole';
 import { useAuth } from '@/providers/AuthProvider';
 import { ForcedPasswordChange } from '@/components/domain/ForcedPasswordChange';
+import { InstallPrompt } from '@/components/common/InstallPrompt';
 import LandingPage from '@/pages/landing';
 
 
 const AboutAiPage = lazy(() => import('@/pages/about-ai'));
+const TermsPage = lazy(() =>
+  import('@/pages/legal').then((module) => ({ default: module.TermsPage })),
+);
+const PrivacyPage = lazy(() =>
+  import('@/pages/legal').then((module) => ({ default: module.PrivacyPage })),
+);
 const DocsPage = lazy(() => import('@/pages/docs'));
 const DemoPage = lazy(() => import('@/pages/demo'));
 const PitchPage = lazy(() => import('@/pages/pitch'));
@@ -26,6 +33,7 @@ const AssistantPage = lazy(() => import('@/pages/app/assistant'));
 const MarketPage = lazy(() => import('@/pages/app/market'));
 const MarketplacePage = lazy(() => import('@/pages/app/marketplace'));
 const CommunityPage = lazy(() => import('@/pages/app/community'));
+const SavedPage = lazy(() => import('@/pages/app/saved'));
 const OfficerDashboardPage = lazy(() => import('@/pages/officer/dashboard'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/dashboard'));
 const AdminKnowledgePage = lazy(() => import('@/pages/admin/knowledge'));
@@ -77,6 +85,8 @@ function AppRoutes() {
         <Route element={<PublicLayout />}>
           <Route index element={<LandingPage />} />
           <Route path="about-ai" element={<AboutAiPage />} />
+          <Route path="terms" element={<TermsPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
           <Route path="docs" element={<DocsPage />} />
           <Route path="demo" element={<DemoPage />} />
           <Route path="pitch" element={<PitchPage />} />
@@ -87,7 +97,6 @@ function AppRoutes() {
 
         <Route path="login" element={isAuthenticated ? <Navigate to={home} replace /> : <LoginPage />} />
         <Route path="register" element={isAuthenticated ? <Navigate to={home} replace /> : <RegisterPage />} />
-        <Route path="design" element={<DesignPage />} />
 
         <Route element={<RequireAuth />}>
           <Route element={<AppShell />}>
@@ -102,6 +111,7 @@ function AppRoutes() {
             <Route path="app/market" element={<MarketPage />} />
             <Route path="app/marketplace" element={<MarketplacePage />} />
             <Route path="app/community" element={<CommunityPage />} />
+            <Route path="app/saved" element={<SavedPage />} />
             <Route element={<RequireRole roles={['officer', 'admin']} />}>
               <Route path="officer" element={<OfficerDashboardPage />} />
             </Route>
@@ -119,6 +129,7 @@ function AppRoutes() {
               <Route path="admin/community" element={<AdminCommunityPage />} />
               <Route path="admin/market" element={<AdminMarketPage />} />
               <Route path="admin/my-plans" element={<AdminMyPlansPage />} />
+              <Route path="design" element={<DesignPage />} />
             </Route>
           </Route>
         </Route>
@@ -132,6 +143,7 @@ export default function App() {
     <>
       <ScrollToTop />
       <AppRoutes />
+      <InstallPrompt />
     </>
   );
 }

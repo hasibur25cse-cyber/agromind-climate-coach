@@ -22,6 +22,9 @@ import '@fontsource/plus-jakarta-sans/latin-700.css';
 import '@fontsource/plus-jakarta-sans/latin-800.css';
 import '@/styles/globals.css';
 import '@/i18n';
+import { installClientErrorReporter } from '@/lib/clientErrorReporter';
+
+installClientErrorReporter();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
