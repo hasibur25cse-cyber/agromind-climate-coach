@@ -7,7 +7,7 @@ This document details the engineering, agronomic, data provenance, and architect
 ## 1. Domain & Agronomic Assumptions
 
 1. **Geographic Coverage & Administrative Hierarchy:**
-   - Primary scope is Bangladesh (8 Divisions, 64 Districts, ~495 Upazilas).
+   - Primary scope is Bangladesh (8 Divisions, 64 Districts, 503 Upazilas).
    - District and Upazila administrative lists are sourced from official Bangladesh government administrative hierarchies (BBS / National Web Portal). Centroids and bounds are derived from open administrative geo-data.
    - Farm coordinates are stored as GeoJSON `Point` (`[longitude, latitude]`) with MongoDB `2dsphere` spatial indexing.
 
