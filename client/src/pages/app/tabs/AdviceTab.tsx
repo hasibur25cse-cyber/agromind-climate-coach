@@ -42,7 +42,9 @@ import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { EmptyState, ErrorState } from '@/components/common/States';
 import { SourceLinkBadge } from '@/components/common/SourceCitation';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { ConfidenceBadge } from '@/components/common/RiskBadge';
+import { SaveButton } from '@/components/domain/SaveButton';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDateTime, relativeTime } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
@@ -280,6 +282,7 @@ function FarmerNotesSection({ farmId }: { farmId: string }) {
   const [body, setBody] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
   const submit = async () => {
     const trimmed = body.trim();
@@ -306,8 +309,7 @@ function FarmerNotesSection({ farmId }: { farmId: string }) {
   };
 
   const remove = (noteId: string) => {
-    if (!window.confirm(t('advice.notes.deleteConfirm'))) return;
-    deleteNote.mutate(noteId);
+    setPendingDeleteId(noteId);
   };
 
   const notes = notesQuery.data ?? [];
@@ -315,6 +317,19 @@ function FarmerNotesSection({ farmId }: { farmId: string }) {
 
   return (
     <div className="space-y-4">
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        title={t('advice.notes.deleteConfirm')}
+        confirmLabel={t('common.delete')}
+        busy={deleteNote.isPending}
+        onConfirm={() => {
+          if (pendingDeleteId) deleteNote.mutate(pendingDeleteId);
+          setPendingDeleteId(null);
+        }}
+        onOpenChange={(open) => {
+          if (!open) setPendingDeleteId(null);
+        }}
+      />
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -621,6 +636,7 @@ export function AdviceTab({ farm }: { farm: Farm }) {
               <div className="flex flex-wrap items-center gap-2">
                 <ConfidenceBadge level={latest.confidence} />
                 <Badge variant="outline">{relativeTime(latest.createdAt, i18n.language, t)}</Badge>
+                <SaveButton kind="advice" refId={latest.id} />
                 {latest.escalatedToOfficer ? (
                   <Badge variant="success" className="gap-1.5">
                     <CheckCheck className="h-3 w-3" aria-hidden="true" />
@@ -745,6 +761,9 @@ export function AdviceTab({ farm }: { farm: Farm }) {
                           ))}
                         </ol>
                         <p className="mt-3 text-xs">{record.whyThisAdvice}</p>
+                        <div className="mt-2">
+                          <SaveButton kind="advice" refId={record.id} />
+                        </div>
                       </AccordionContent>
                     </AccordionItem>
                   ))}

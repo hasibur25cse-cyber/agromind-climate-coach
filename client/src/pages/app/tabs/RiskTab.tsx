@@ -22,6 +22,8 @@ import { ErrorState } from '@/components/common/States';
 import { SourceCitation } from '@/components/common/SourceCitation';
 import { CollapsibleSection } from '@/components/common/CollapsibleSection';
 import { SummaryBanner } from '@/components/common/SummaryBanner';
+import { ListenButton } from '@/components/common/ListenButton';
+import { FreshnessBadge } from '@/components/common/FreshnessBadge';
 import { useToast } from '@/providers/ToastProvider';
 import { formatDate, formatDateTime } from '@/lib/utils';
 
@@ -152,10 +154,22 @@ export function RiskTab({ farm }: { farm: Farm }) {
             {t('nav.aboutAi')}
           </Link>
         </div>
-        <Button variant="outline" size="sm" onClick={handleRefresh} loading={refresh.isPending} loadingLabel={t('risk.refreshing')}>
-          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-          {t('risk.refresh')}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {riskQuery.data ? (
+            <ListenButton
+              text={[
+                riskSummary,
+                ...riskQuery.data.risks.map(
+                  (risk) => `${t(`riskType.${risk.riskType}`)}: ${t(`riskLevel.${risk.level}`)}. ${risk.explanation}`,
+                ),
+              ].join(' ')}
+            />
+          ) : null}
+          <Button variant="outline" size="sm" onClick={handleRefresh} loading={refresh.isPending} loadingLabel={t('risk.refreshing')}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('risk.refresh')}
+          </Button>
+        </div>
       </div>
 
       {riskQuery.error ? (
@@ -210,6 +224,7 @@ export function RiskTab({ farm }: { farm: Farm }) {
                       <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
                       {t('risk.dataThrough')}: {formatDate(weather.lastValidDate, i18n.language)}
                     </span>
+                    <FreshnessBadge fetchedAt={weather.retrievedAt} />
                     <span className="inline-flex items-center gap-1.5">
                       <Database className="h-3.5 w-3.5" aria-hidden="true" />
                       {weather.cacheStatus === 'stale'
