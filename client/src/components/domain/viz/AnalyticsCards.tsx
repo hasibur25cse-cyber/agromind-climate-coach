@@ -12,29 +12,42 @@ import { formatDate, formatDateTime, formatNumber } from '@/lib/utils';
  * Round-4 Track B — collapsed officer/admin cards:
  * (12) district + programme analytics, (3) weather-index illustration.
  * Both fetch their own officer/admin endpoint locally (same pattern as
- * InsightsCards) so a failure hides the card instead of breaking the
- * host dashboard. Every figure is a real stored-data aggregate; empty
+ * InsightsCards) so a failure shows a small error notice instead of breaking
+ * the host dashboard. Every figure is a real stored-data aggregate; empty
  * scopes show an honest empty state. ECharts loads lazily on expand.
  */
 const AnalyticsEChart = lazy(() => import('./AnalyticsEChart'));
 
-function useLocalData<T>(load: () => Promise<T>): T | null {
-  const [data, setData] = useState<T | null>(null);
+function useLocalData<T>(load: () => Promise<T>): { data: T | null; failed: boolean } {
+  const [state, setState] = useState<{ data: T | null; failed: boolean }>({
+    data: null,
+    failed: false,
+  });
   useEffect(() => {
     let cancelled = false;
     load()
       .then((result) => {
-        if (!cancelled) setData(result);
+        if (!cancelled) setState({ data: result, failed: false });
       })
       .catch(() => {
-        if (!cancelled) setData(null);
+        // Honest error state below instead of the card silently vanishing.
+        if (!cancelled) setState({ data: null, failed: true });
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  return data;
+  return state;
+}
+
+function LoadFailedNotice() {
+  const { t } = useTranslation();
+  return (
+    <Alert variant="warning" className="mt-5">
+      <p className="text-sm leading-6">{t('errors.server')}</p>
+    </Alert>
+  );
 }
 
 function ChartFallback() {
@@ -52,7 +65,8 @@ const PERILS = ['heavy_rain', 'heat', 'drought', 'cold_wave'] as const;
 export function OfficerAnalyticsCard() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const data = useLocalData<OfficerAnalytics>(() => api.officer.analytics());
+  const { data, failed } = useLocalData<OfficerAnalytics>(() => api.officer.analytics());
+  if (failed) return <LoadFailedNotice />;
   if (!data) return null;
   const top = data.districts.slice(0, 12);
   const programRows: Array<[string, number]> = [
@@ -136,7 +150,8 @@ export function OfficerAnalyticsCard() {
 export function WeatherIndexCard() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const data = useLocalData<WeatherIndex>(() => api.officer.weatherIndex());
+  const { data, failed } = useLocalData<WeatherIndex>(() => api.officer.weatherIndex());
+  if (failed) return <LoadFailedNotice />;
   if (!data) return null;
   const top = data.districts.slice(0, 12);
 
