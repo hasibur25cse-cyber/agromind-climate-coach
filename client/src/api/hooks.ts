@@ -129,8 +129,10 @@ export const queryKeys = {
   adminThread: (farmId: string) => ['admin', 'messages', 'thread', farmId] as const,
   adminSupport: (page = 1, status = '', category = '') =>
     ['admin', 'support', page, status, category] as const,
-  adminCommunity: (page = 1, disasterOnly = false) =>
-    ['admin', 'community', page, disasterOnly ? 'disaster' : 'all'] as const,
+  adminCommunity: (page = 1, disasterOnly = false, reportedOnly = false) =>
+    ['admin', 'community', page, disasterOnly ? 'disaster' : 'all', reportedOnly ? 'reported' : 'all'] as const,
+  savedItems: ['saved-items'] as const,
+  marketWatchlist: ['market', 'watchlist'] as const,
   adminMarket: ['admin', 'market-overview'] as const,
   communityPosts: (scope: string, q = '') => ['community', 'posts', scope, q] as const,
   communityComments: (postId: string) => ['community', 'comments', postId] as const,
@@ -428,10 +430,10 @@ export function useAdminSupportReports(
   });
 }
 
-export function useAdminCommunityPosts(page = 1, limit = 20, disasterOnly = false) {
+export function useAdminCommunityPosts(page = 1, limit = 20, disasterOnly = false, reportedOnly = false) {
   return useQuery<Paginated<AdminCommunityPost>>({
-    queryKey: queryKeys.adminCommunity(page, disasterOnly),
-    queryFn: () => api.admin.communityPosts({ page, limit, disasterOnly }),
+    queryKey: queryKeys.adminCommunity(page, disasterOnly, reportedOnly),
+    queryFn: () => api.admin.communityPosts({ page, limit, disasterOnly, reportedOnly }),
     ...queryDefaults,
     placeholderData: (previous) => previous,
   });
@@ -847,8 +849,20 @@ export function useDeleteFarmerNote(farmId: string) {
 
 
 export function useSubmitSupportReport() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: SupportReportInput) => api.support.report(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['support', 'mine'] });
+    },
+  });
+}
+
+export function useMySupportReports() {
+  return useQuery({
+    queryKey: ['support', 'mine'] as const,
+    queryFn: api.support.mine,
+    ...queryDefaults,
   });
 }
 
@@ -1071,5 +1085,46 @@ export function useTogglePinPost() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['community', 'posts'] });
     },
+  });
+}
+
+export function useSavedItems(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.savedItems,
+    queryFn: api.saved.list,
+    enabled,
+    ...queryDefaults,
+  });
+}
+
+export function useToggleSaved() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { kind: 'advice' | 'post'; refId: string; savedId?: string }) => {
+      if (input.savedId) {
+        await api.saved.remove(input.savedId);
+        return null;
+      }
+      return api.saved.save(input.kind, input.refId);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.savedItems }),
+  });
+}
+
+export function useMarketWatchlist(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.marketWatchlist,
+    queryFn: api.market.watchlist,
+    enabled,
+    ...queryDefaults,
+  });
+}
+
+export function useToggleWatch() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { cropKey: string; watching: boolean }) =>
+      input.watching ? api.market.unwatch(input.cropKey) : api.market.watch(input.cropKey),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.marketWatchlist }),
   });
 }

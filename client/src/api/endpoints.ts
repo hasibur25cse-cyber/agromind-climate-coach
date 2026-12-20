@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import type {
   AdminAdviceRecord,
   AdminAuditEntry,
@@ -14,6 +14,7 @@ import type {
   AdminUserOverview,
   MarketCropDetail,
   MarketCropSummary,
+  AdminClientError,
   AdminStats,
   AdminSystemHealth,
   AiStatus,
@@ -78,6 +79,7 @@ import type {
   KnowledgeRecord,
   LoginInput,
   OfficerFarmer,
+  OfficerResponseStats,
   OfficerContact,
   OfficerMessage,
   OfficerMessageThread,
@@ -109,6 +111,8 @@ import type {
   PushTestResult,
   AnnouncementInput,
   NotificationFeed,
+  SavedItem,
+  MarketWatchlist,
 } from './types';
 
 export const api = {
@@ -120,6 +124,14 @@ export const api = {
     logout: () => apiRequest<undefined>('/auth/logout', { method: 'POST' }),
     changePassword: (input: ChangePasswordInput) =>
       apiRequest<ChangePasswordResult>('/auth/change-password', { method: 'POST', body: input }),
+    // Public forgot-password request: same response whether or not the
+    // account exists; an admin handles it from the support inbox.
+    requestPasswordReset: (input: { email: string; phone?: string }) =>
+      apiRequest<{ message: string }>('/auth/password-reset-request', {
+        method: 'POST',
+        body: input,
+        unwrap: false,
+      }),
   },
   farms: {
     list: (params: { page?: number; limit?: number; district?: string } = {}) => {
@@ -229,6 +241,10 @@ export const api = {
       );
     },
     officerContact: (id: string) => apiRequest<OfficerContact[]>(`/farms/${id}/officer-contact`),
+    unreadMessageCount: () =>
+      apiRequest<{ unreadCount: number }>('/farms/messages/unread-count').then(
+        (r) => r.unreadCount,
+      ),
     messages: (id: string) => apiRequest<OfficerMessage[]>(`/farms/${id}/messages`),
     sendMessage: (id: string, body: string) =>
       apiRequest<OfficerMessage>(`/farms/${id}/messages`, { method: 'POST', body: { body } }),
@@ -268,6 +284,7 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     support: {
     report: (input: SupportReportInput) =>
       apiRequest<SupportReport>('/support/reports', { method: 'POST', body: input }),
+    mine: () => apiRequest<SupportReport[]>('/support/reports/mine'),
   },
   marketplace: {
     listings: (params: { type?: MarketplaceType; district?: string; mine?: boolean; all?: boolean } = {}) => {
@@ -328,6 +345,11 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       }),
     togglePin: (postId: string) =>
       apiRequest<CommunityPost>(`/community/posts/${postId}/pin`, { method: 'PATCH' }),
+    reportPost: (postId: string, reason?: string) =>
+      apiRequest<{ id: string; postId: string; reportCount: number }>(
+        `/community/posts/${postId}/report`,
+        { method: 'POST', body: reason ? { reason } : {} },
+      ),
     deletePost: (postId: string) =>
       apiRequest<{ id: string; deletedComments: number }>(`/community/posts/${postId}`, {
         method: 'DELETE',
@@ -354,6 +376,11 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         // may generate twice (grounding self-check retry); 60s aborted
         // answers the server was about to return (audit track E).
         timeoutMs: 180_000,
+      }),
+    feedback: (input: { rating: 'up' | 'down'; question: string; answerExcerpt: string }) =>
+      apiRequest<{ id: string; rating: 'up' | 'down' }>('/advisor/feedback', {
+        method: 'POST',
+        body: input,
       }),
   },
   assistant: {
@@ -403,6 +430,9 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
   },
   admin: {
     stats: () => apiRequest<AdminStats>('/admin/stats'),
+    clientErrors: () => apiRequest<AdminClientError[]>('/admin/client-errors'),
+    officerResponseStats: () =>
+      apiRequest<OfficerResponseStats>('/admin/officer-response-stats'),
     systemHealth: () => apiRequest<AdminSystemHealth>('/admin/system-health'),
     auditLog: (params: { page?: number; limit?: number; action?: string; entity?: string } = {}) => {
       const search = new URLSearchParams();
@@ -506,6 +536,7 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         page?: number;
         limit?: number;
         disasterOnly?: boolean;
+        reportedOnly?: boolean;
         section?: string;
         scope?: string;
         district?: string;
@@ -516,6 +547,7 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
       if (params.page) search.set('page', String(params.page));
       if (params.limit) search.set('limit', String(params.limit));
       if (params.disasterOnly) search.set('disasterOnly', 'true');
+      if (params.reportedOnly) search.set('reportedOnly', 'true');
       if (params.section) search.set('section', params.section);
       if (params.scope) search.set('scope', params.scope);
       if (params.district) search.set('district', params.district);
@@ -531,6 +563,22 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         method: 'DELETE',
       }),
     marketOverview: () => apiRequest<AdminMarketOverview>('/admin/market/overview'),
+    dismissReports: (postId: string) =>
+      apiRequest<{ dismissed: number }>(`/admin/community/posts/${postId}/reports/dismiss`, {
+        method: 'PATCH',
+      }),
+    hideCommunityPost: (postId: string, hidden: boolean) =>
+      apiRequest<{ id: string; hidden: boolean }>(`/admin/community/posts/${postId}/hide`, {
+        method: 'PATCH',
+        body: { hidden },
+      }),
+    exportUsersCsv: () => apiDownload('/admin/export/users.csv', 'agromind-users.csv'),
+    exportFarmsCsv: () => apiDownload('/admin/export/farms.csv', 'agromind-farms.csv'),
+    notifyMarketWatchers: (cropKeys?: string[]) =>
+      apiRequest<{ notified: number; skipped: number; retrievedAt: string }>(
+        '/admin/market/notify-watchers',
+        { method: 'POST', body: cropKeys ? { cropKeys } : {} },
+      ),
     myPlans: (status?: string) =>
       apiRequest<AdminPlan[]>(`/admin/my-plans${status ? `?status=${status}` : ''}`),
     createMyPlan: (input: AdminPlanInput) =>
@@ -580,6 +628,16 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
         `/market/crops/${encodeURIComponent(key)}`,
         { unwrap: false },
       ).then((res) => res.data),
+    watchlist: () => apiRequest<MarketWatchlist>('/market/watchlist'),
+    watch: (cropKey: string) =>
+      apiRequest<{ cropKeys: string[] }>('/market/watchlist', {
+        method: 'POST',
+        body: { cropKey },
+      }),
+    unwatch: (cropKey: string) =>
+      apiRequest<{ cropKeys: string[] }>(`/market/watchlist/${encodeURIComponent(cropKey)}`, {
+        method: 'DELETE',
+      }),
     forecast: (key: string) =>
       apiRequest<{ source: string; retrievedAt: string; data: MarketPriceForecast }>(
         `/market/crops/${encodeURIComponent(key)}/forecast`,
@@ -645,7 +703,15 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     announce: (input: AnnouncementInput) =>
       apiRequest<{ id: string }>('/notifications', { method: 'POST', body: input }),
   },
+  saved: {
+    list: () => apiRequest<SavedItem[]>('/saved'),
+    save: (kind: 'advice' | 'post', refId: string) =>
+      apiRequest<SavedItem>('/saved', { method: 'POST', body: { kind, refId } }),
+    remove: (id: string) => apiRequest<{ id: string }>(`/saved/${id}`, { method: 'DELETE' }),
+  },
   me: {
+    updateProfile: (input: { name?: string; phone?: string; district?: string }) =>
+      apiRequest<{ user: User }>('/me', { method: 'PATCH', body: input }).then((r) => r.user),
     exportData: () => apiRequest<DataExport>('/me/data-export', { unwrap: false }),
     deleteAccount: (password: string) =>
       apiRequest<DeleteAccountResult>('/me', { method: 'DELETE', body: { password }, unwrap: false }),

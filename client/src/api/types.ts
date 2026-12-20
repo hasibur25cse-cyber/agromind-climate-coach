@@ -266,7 +266,7 @@ export interface FarmerNote {
   updatedAt: string;
 }
 
-export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other';
+export type SupportReportCategory = 'app' | 'advice' | 'weather' | 'other' | 'password_reset';
 
 export interface SupportReportInput {
   category: SupportReportCategory;
@@ -277,8 +277,12 @@ export interface SupportReport {
   id: string;
   user: string;
   category: SupportReportCategory;
+  /** Account email, set on password-reset requests. */
+  email?: string;
   message: string;
-  status: 'open';
+  status: 'open' | 'in_progress' | 'resolved';
+  adminNote?: string;
+  handledAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -298,6 +302,8 @@ export interface OfficerMessage {
   officer?: string | null;
   senderRole: 'farmer' | 'officer';
   body: string;
+  /** When the recipient opened the thread; null while unread. */
+  readAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -345,6 +351,7 @@ export interface CommunityPost {
   pinned: boolean;
   pinnedAt?: string | null;
   commentCount: number;
+  hidden?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -920,7 +927,9 @@ export type SupportReportStatus = 'open' | 'in_progress' | 'resolved';
 export interface AdminSupportReport {
   id: string;
   user: AdminRefUser | null;
-  category: 'app' | 'advice' | 'weather' | 'other';
+  category: SupportReportCategory;
+  /** Account email on password-reset requests. */
+  email?: string;
   message: string;
   status: SupportReportStatus;
   adminNote?: string;
@@ -943,7 +952,32 @@ export interface AdminCommunityPost {
   isDisasterReport: boolean;
   incentiveStatus: 'none' | 'requested' | 'reviewing' | 'arranged';
   commentCount: number;
+  hidden?: boolean;
+  reportCount?: number;
+  reports?: {
+    id: string;
+    reporter: { id: string; name: string; email: string } | null;
+    reason: string | null;
+    status: 'open' | 'dismissed' | 'actioned';
+    createdAt: string;
+  }[];
   createdAt: string;
+}
+
+export interface SavedItem {
+  id: string;
+  kind: 'advice' | 'post';
+  refId: string;
+  title: string;
+  body: string;
+  link?: string;
+  createdAt: string;
+}
+
+export interface MarketWatchlist {
+  cropKeys: string[];
+  retrievedAt?: string;
+  source?: string;
 }
 
 export interface AdminMarketOverview {
@@ -2287,6 +2321,8 @@ export type NotificationType =
   | 'officer_reply'
   | 'officer_advice'
   | 'risk_alert'
+  | 'crop_task'
+  | 'market_update'
   | 'system';
 
 export interface AppNotification {
@@ -2312,4 +2348,30 @@ export interface AnnouncementInput {
   title: string;
   body: string;
   link?: string;
+}
+
+/** Browser error report shown to admins (message/stack/url only). */
+export interface AdminClientError {
+  id: string;
+  kind: 'error' | 'unhandledrejection';
+  message: string;
+  stack: string | null;
+  url: string;
+  createdAt: string;
+}
+
+export interface OfficerResponseBucket {
+  threads: number;
+  answered: number;
+  unanswered: number;
+  /** Null when no thread was answered yet — never a fabricated average. */
+  avgFirstResponseMs: number | null;
+}
+
+export interface OfficerResponseStats {
+  overall: OfficerResponseBucket;
+  byDistrict: Array<OfficerResponseBucket & { district: string }>;
+  byOfficer: Array<
+    OfficerResponseBucket & { officerId: string; name: string | null; district: string | null }
+  >;
 }
