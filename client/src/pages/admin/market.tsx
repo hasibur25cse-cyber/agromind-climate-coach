@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { CalendarClock, CircleDollarSign, ExternalLink, Store } from 'lucide-react';
+import { BellRing, CalendarClock, CircleDollarSign, ExternalLink, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +16,8 @@ import {
 import { PageHeader, ErrorState, ListSkeleton } from '@/components/common/States';
 import { StatCard } from '@/components/common/StatCard';
 import { useAdminMarketOverview } from '@/api/hooks';
+import { api } from '@/api/endpoints';
+import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatNumber } from '@/lib/utils';
 
@@ -22,7 +25,24 @@ export default function AdminMarketPage() {
   const { t, i18n } = useTranslation();
   usePageTitle(t('admin.marketTitle'));
 
+  const { toast } = useToast();
+  const [notifying, setNotifying] = useState(false);
   const overviewQuery = useAdminMarketOverview();
+
+  const notifyWatchers = async () => {
+    setNotifying(true);
+    try {
+      const result = await api.admin.notifyMarketWatchers();
+      toast({
+        description: t('extras.adminNotifyWatchersDone', { count: result.notified }),
+        variant: 'success',
+      });
+    } catch {
+      toast({ description: t('extras.adminNotifyWatchersError'), variant: 'warning' });
+    } finally {
+      setNotifying(false);
+    }
+  };
   const overview = overviewQuery.data;
   const lang = i18n.language === 'bn' ? 'bn' : 'en';
 
@@ -93,6 +113,18 @@ export default function AdminMarketPage() {
                   </li>
                 ))}
               </ul>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-6">
+            <CardContent className="flex flex-col gap-3 pt-5 sm:flex-row sm:items-center sm:justify-between">
+              <p className="min-w-0 flex-1 text-sm leading-6 text-muted-foreground">
+                {t('extras.adminNotifyWatchersHint')}
+              </p>
+              <Button onClick={notifyWatchers} loading={notifying} className="shrink-0">
+                <BellRing className="h-4 w-4" aria-hidden="true" />
+                {t('extras.adminNotifyWatchers')}
+              </Button>
             </CardContent>
           </Card>
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Sprout } from 'lucide-react';
+import { Download, Sprout } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -20,9 +20,12 @@ import { useAdminFarms } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { formatDateTime, formatNumber } from '@/lib/utils';
 import { AdminPager } from './pager';
+import { api } from '@/api/endpoints';
+import { useToast } from '@/providers/ToastProvider';
 
 export default function AdminFarmsPage() {
   const { t, i18n } = useTranslation();
+  const { toast } = useToast();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [district, setDistrict] = useState('');
@@ -41,9 +44,22 @@ export default function AdminFarmsPage() {
         title={t('admin.farmsTitle')}
         description={t('admin.farmsSubtitle')}
         actions={
-          <Button variant="outline" asChild>
-            <Link to="/admin">{t('nav.admin')}</Link>
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              onClick={() =>
+                api.admin
+                  .exportFarmsCsv()
+                  .catch(() => toast({ description: t('extras.adminExportError'), variant: 'warning' }))
+              }
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {t('extras.adminExportFarmsCsv')}
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin">{t('nav.admin')}</Link>
+            </Button>
+          </>
         }
       />
 

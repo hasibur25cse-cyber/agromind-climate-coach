@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Trash2, UsersRound } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Flag, Trash2, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,23 @@ function CommunityPostCard({ post }: { post: AdminCommunityPost }) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+
+  const dismissReports = useMutation({
+    mutationFn: () => api.admin.dismissReports(post.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'community'] });
+      toast({ description: t('extras.adminDismissed'), variant: 'success' });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
+  const hidePost = useMutation({
+    mutationFn: (hidden: boolean) => api.admin.hideCommunityPost(post.id, hidden),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'community'] });
+      toast({ description: t('extras.adminHideDone'), variant: 'success' });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
 
   const deletePost = useMutation({
     mutationFn: () => api.admin.deleteCommunityPost(post.id),
@@ -64,6 +81,13 @@ function CommunityPostCard({ post }: { post: AdminCommunityPost }) {
             <Badge variant="outline">
               {post.scope === 'region' ? t('admin.scopeRegion') : t('admin.scopeAll')}
             </Badge>
+            {(post.reportCount ?? 0) > 0 ? (
+              <Badge variant="danger">
+                <Flag className="h-3 w-3" aria-hidden="true" />
+                {t('extras.adminReportCount', { count: post.reportCount })}
+              </Badge>
+            ) : null}
+            {post.hidden ? <Badge variant="warning">{t('extras.adminHiddenBadge')}</Badge> : null}
           </div>
         </div>
 
@@ -98,7 +122,49 @@ function CommunityPostCard({ post }: { post: AdminCommunityPost }) {
           ) : null}
         </div>
 
+        {(post.reports ?? []).length > 0 ? (
+          <div className="mt-3 rounded-xl border border-border/70 bg-muted/40 p-3">
+            <p className="text-xs font-semibold">{t('extras.adminReportsTitle')}</p>
+            <ul className="mt-2 space-y-1.5 text-xs leading-5 text-muted-foreground">
+              {(post.reports ?? []).map((report) => (
+                <li key={report.id} className="break-words">
+                  <span className="font-semibold text-foreground">
+                    {report.reporter?.name ?? '—'}
+                  </span>{' '}
+                  · {formatDateTime(report.createdAt, i18n.language)} ·{' '}
+                  {t('extras.adminReportReason')}: {report.reason ?? t('extras.adminReportNoReason')}
+                  {' · '}
+                  {report.status}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          {(post.reportCount ?? 0) > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => dismissReports.mutate()}
+              loading={dismissReports.isPending}
+            >
+              {t('extras.adminDismissReports')}
+            </Button>
+          ) : null}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => hidePost.mutate(!post.hidden)}
+            loading={hidePost.isPending}
+          >
+            {post.hidden ? (
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {post.hidden ? t('extras.adminUnhidePost') : t('extras.adminHidePost')}
+          </Button>
           {confirming ? (
             <>
               <span className="text-sm font-semibold text-destructive">{t('admin.deletePostConfirm')}</span>
@@ -130,9 +196,10 @@ export default function AdminCommunityPage() {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [disasterOnly, setDisasterOnly] = useState(false);
+  const [reportedOnly, setReportedOnly] = useState(false);
   usePageTitle(t('admin.communityTitle'));
 
-  const postsQuery = useAdminCommunityPosts(page, 10, disasterOnly);
+  const postsQuery = useAdminCommunityPosts(page, 10, disasterOnly, reportedOnly);
   const posts = postsQuery.data?.data ?? [];
   const pagination = postsQuery.data?.pagination;
 
@@ -148,20 +215,37 @@ export default function AdminCommunityPage() {
         }
       />
 
-      <div className="mb-4 lg:max-w-xs">
-        <Label htmlFor="community-filter">{t('admin.disasterOnly')}</Label>
-        <Select
-          id="community-filter"
-          className="mt-1.5"
-          value={disasterOnly ? 'disaster' : 'all'}
-          onChange={(event) => {
-            setDisasterOnly(event.target.value === 'disaster');
-            setPage(1);
-          }}
-        >
-          <option value="all">{t('common.all')}</option>
-          <option value="disaster">{t('admin.disasterOnly')}</option>
-        </Select>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:max-w-xl">
+        <div>
+          <Label htmlFor="community-filter">{t('admin.disasterOnly')}</Label>
+          <Select
+            id="community-filter"
+            className="mt-1.5"
+            value={disasterOnly ? 'disaster' : 'all'}
+            onChange={(event) => {
+              setDisasterOnly(event.target.value === 'disaster');
+              setPage(1);
+            }}
+          >
+            <option value="all">{t('common.all')}</option>
+            <option value="disaster">{t('admin.disasterOnly')}</option>
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="community-reported-filter">{t('extras.adminReportedOnly')}</Label>
+          <Select
+            id="community-reported-filter"
+            className="mt-1.5"
+            value={reportedOnly ? 'reported' : 'all'}
+            onChange={(event) => {
+              setReportedOnly(event.target.value === 'reported');
+              setPage(1);
+            }}
+          >
+            <option value="all">{t('common.all')}</option>
+            <option value="reported">{t('extras.adminReportedOnly')}</option>
+          </Select>
+        </div>
       </div>
 
       {postsQuery.error ? (

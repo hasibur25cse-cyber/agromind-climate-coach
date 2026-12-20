@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { LifeBuoy, Save } from 'lucide-react';
+import { KeyRound, LifeBuoy, Save } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +31,7 @@ const CATEGORY_LABEL_KEYS: Record<AdminSupportReport['category'], string> = {
   advice: 'help.report.categoryAdvice',
   weather: 'help.report.categoryWeather',
   other: 'help.report.categoryOther',
+  password_reset: 'help.report.categoryPasswordReset',
 };
 
 function statusVariant(status: SupportReportStatus): 'warning' | 'secondary' | 'success' {
@@ -46,6 +47,21 @@ function SupportReportRow({ report }: { report: AdminSupportReport }) {
   const [status, setStatus] = useState<SupportReportStatus>(report.status);
   const [note, setNote] = useState(report.adminNote ?? '');
   const dirty = status !== report.status || note !== (report.adminNote ?? '');
+  // Password-reset tickets: confirm first, then the temporary password is
+  // held only in this row's state and shown once (never stored/refetched).
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+
+  const resetPassword = useMutation({
+    mutationFn: () => api.admin.resetUserPassword(report.user!.id),
+    onSuccess: (data) => {
+      setTemporaryPassword(data.temporaryPassword);
+      setConfirmingReset(false);
+      queryClient.invalidateQueries({ queryKey: ['admin', 'users'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'audit-log'] });
+    },
+    onError: (error) => toast({ description: getApiErrorMessage(error, t), variant: 'warning' }),
+  });
 
   const updateReport = useMutation({
     mutationFn: () =>
@@ -75,6 +91,8 @@ function SupportReportRow({ report }: { report: AdminSupportReport }) {
               <Badge variant="secondary">{t(CATEGORY_LABEL_KEYS[report.category])}</Badge>
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
+              {report.email ?? report.user?.email ?? ''}
+              {report.email ?? report.user?.email ? ' · ' : ''}
               {formatDateTime(report.createdAt, i18n.language)}
               {report.handledAt
                 ? ` · ${formatDateTime(report.handledAt, i18n.language)}`
@@ -87,6 +105,51 @@ function SupportReportRow({ report }: { report: AdminSupportReport }) {
         </div>
 
         <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{report.message}</p>
+
+        {report.category === 'password_reset' && report.user ? (
+          <div className="mt-3 rounded-lg border border-border bg-muted/40 p-3">
+            {temporaryPassword ? (
+              <div className="space-y-1 text-sm">
+                <p className="font-semibold">
+                  {t('admin.temporaryPasswordTitle')} —{' '}
+                  {t('admin.temporaryPasswordFor', { name: report.user.name })}
+                </p>
+                <p className="break-all font-mono text-base font-bold">{temporaryPassword}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('admin.temporaryPasswordWarning')}
+                </p>
+              </div>
+            ) : confirmingReset ? (
+              <div className="space-y-2">
+                <p className="text-sm leading-6">
+                  {t('admin.resetPasswordBody', {
+                    name: report.user.name,
+                    email: report.email ?? report.user.email ?? '',
+                  })}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => resetPassword.mutate()}
+                    loading={resetPassword.isPending}
+                    loadingLabel={t('common.loading')}
+                  >
+                    <KeyRound className="h-4 w-4" aria-hidden="true" />
+                    {t('admin.resetPasswordConfirm')}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => setConfirmingReset(false)}>
+                    {t('common.cancel')}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => setConfirmingReset(true)}>
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                {t('admin.resetPassword')}
+              </Button>
+            )}
+          </div>
+        ) : null}
 
         <div className="mt-4 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end">
           <div>
@@ -132,9 +195,13 @@ export default function AdminSupportPage() {
   const { t } = useTranslation();
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState('');
+  const [category, setCategory] = useState('');
   usePageTitle(t('admin.supportTitle'));
 
-  const reportsQuery = useAdminSupportReports(page, 10, { status: status || undefined });
+  const reportsQuery = useAdminSupportReports(page, 10, {
+    status: status || undefined,
+    category: category || undefined,
+  });
   const reports = reportsQuery.data?.data ?? [];
   const pagination = reportsQuery.data?.pagination;
 
@@ -150,24 +217,47 @@ export default function AdminSupportPage() {
         }
       />
 
-      <div className="mb-4 lg:max-w-xs">
-        <Label htmlFor="support-filter">{t('common.status')}</Label>
-        <Select
-          id="support-filter"
-          className="mt-1.5"
-          value={status}
-          onChange={(event) => {
-            setStatus(event.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">{t('admin.supportAllStatuses')}</option>
-          {STATUS_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {t(STATUS_LABEL_KEYS[option])}
-            </option>
-          ))}
-        </Select>
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:max-w-xl">
+        <div>
+          <Label htmlFor="support-filter">{t('common.status')}</Label>
+          <Select
+            id="support-filter"
+            className="mt-1.5"
+            value={status}
+            onChange={(event) => {
+              setStatus(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">{t('admin.supportAllStatuses')}</option>
+            {STATUS_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {t(STATUS_LABEL_KEYS[option])}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="support-category-filter">{t('help.report.category')}</Label>
+          <Select
+            id="support-category-filter"
+            className="mt-1.5"
+            value={category}
+            onChange={(event) => {
+              setCategory(event.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">{t('common.all')}</option>
+            {(Object.keys(CATEGORY_LABEL_KEYS) as AdminSupportReport['category'][]).map(
+              (option) => (
+                <option key={option} value={option}>
+                  {t(CATEGORY_LABEL_KEYS[option])}
+                </option>
+              ),
+            )}
+          </Select>
+        </div>
       </div>
 
       {reportsQuery.error ? (

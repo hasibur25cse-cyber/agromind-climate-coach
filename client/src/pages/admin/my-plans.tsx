@@ -24,6 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PageHeader, EmptyState, ErrorState, ListSkeleton } from '@/components/common/States';
+import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { api } from '@/api/endpoints';
 import type { AdminPlan, AdminPlanStatus } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
@@ -62,6 +63,7 @@ function parseResearchLinks(text: string): { label: string; url: string }[] {
 
 function PlanCard({ plan }: { plan: AdminPlan }) {
   const { t, i18n } = useTranslation();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin', 'my-plans'] });
@@ -93,7 +95,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
   return (
     <Card className="overflow-hidden">
       {photoSrc ? (
-        <img src={photoSrc} alt="" className="h-44 w-full object-cover" loading="lazy" />
+        <img src={photoSrc} alt={t('alt.planPhoto', { title: plan.title })} className="h-44 w-full object-cover" loading="lazy" />
       ) : null}
       <CardContent className="space-y-3 pt-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -236,13 +238,19 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
             variant="ghost"
             size="sm"
             loading={deletePlan.isPending}
-            onClick={() => {
-              if (window.confirm(t('myPlans.deleteConfirm'))) deletePlan.mutate();
-            }}
+            onClick={() => setConfirmDelete(true)}
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
             {t('myPlans.delete')}
           </Button>
+      <ConfirmDialog
+        open={confirmDelete}
+        title={t('myPlans.deleteConfirm')}
+        confirmLabel={t('common.delete')}
+        busy={deletePlan.isPending}
+        onConfirm={() => deletePlan.mutate()}
+        onOpenChange={setConfirmDelete}
+      />
         </div>
       </CardContent>
     </Card>
@@ -448,7 +456,7 @@ export default function AdminMyPlansPage() {
               <p className="mt-1 text-xs text-muted-foreground">{t('myPlans.photoHint')}</p>
               {photoDataUrl ? (
                 <div className="relative mt-2 w-40">
-                  <img src={photoDataUrl} alt="" className="h-24 w-40 rounded-xl object-cover" />
+                  <img src={photoDataUrl} alt={t('alt.photoPreview')} className="h-24 w-40 rounded-xl object-cover" />
                   <Button
                     type="button"
                     variant="secondary"

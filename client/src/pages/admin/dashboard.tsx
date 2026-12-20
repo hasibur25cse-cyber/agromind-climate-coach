@@ -35,6 +35,7 @@ import { AdminStatsChartCard } from '@/components/domain/viz/VizCards';
 import { OfficerAnalyticsCard, WeatherIndexCard } from '@/components/domain/viz/AnalyticsCards';
 import { AiStatusCard } from '@/components/domain/AiStatusCard';
 import { AnnouncementForm } from '@/components/domain/AnnouncementForm';
+import { OpsInsightsCards } from './OpsInsightsCards';
 import {
   useAdminAuditLog,
   useAdminStats,
@@ -425,6 +426,12 @@ export default function AdminDashboardPage() {
 
       <AiStatusCard className="mt-6" />
 
+      <OpsInsightsCards />
+
+      <div className="mt-6">
+        <AnnouncementForm role="admin" />
+      </div>
+
       <Card className="mt-6">
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -525,10 +532,6 @@ export default function AdminDashboardPage() {
           )}
         </CardContent>
       </Card>
-
-      <div className="mt-6">
-        <AnnouncementForm role="admin" />
-      </div>
 
       <Card className="mt-6">
         <CardHeader>

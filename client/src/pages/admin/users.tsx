@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Download,
   KeyRound,
   ShieldOff,
   Users,
@@ -138,9 +139,22 @@ export default function AdminUsersPage() {
         title={t('admin.dashboard.usersPageTitle')}
         description={t('admin.dashboard.usersPageSubtitle')}
         actions={
-          <Button variant="outline" asChild>
-            <Link to="/admin">{t('nav.admin')}</Link>
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              onClick={() =>
+                api.admin
+                  .exportUsersCsv()
+                  .catch(() => toast({ description: t('extras.adminExportError'), variant: 'warning' }))
+              }
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {t('extras.adminExportUsersCsv')}
+            </Button>
+            <Button variant="outline" asChild>
+              <Link to="/admin">{t('nav.admin')}</Link>
+            </Button>
+          </>
         }
       />
 
