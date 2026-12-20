@@ -28,3 +28,35 @@ export function isRateLimited(error: unknown): boolean {
 export function isNotImplemented(error: unknown): boolean {
   return error instanceof ApiError && error.isNotImplemented;
 }
+
+/**
+ * Map server validation details (error.details[].field/message) onto
+ * form fields so the farmer sees the problem under the exact input
+ * instead of one generic toast. `fieldMap` translates server paths
+ * (e.g. "crop.name") to form field names (e.g. "cropName"); unmapped
+ * known fields pass through, unknown paths are ignored (the caller
+ * still shows the root error). Returns true when at least one field
+ * error was applied.
+ */
+export function applyServerFieldErrors(
+  error: unknown,
+  setError: (field: string, message: string) => void,
+  knownFields: readonly string[],
+  fieldMap: Record<string, string> = {},
+): boolean {
+  if (!(error instanceof ApiError)) return false;
+  let applied = false;
+  for (const [serverField, message] of Object.entries(error.fieldErrors)) {
+    const field = fieldMap[serverField] ?? serverField;
+    if (knownFields.includes(field)) {
+      setError(field, message);
+      applied = true;
+    }
+  }
+  // Duplicate-email has no details payload; pin it to the email field.
+  if (!applied && error.code === 'EMAIL_EXISTS' && knownFields.includes('email')) {
+    setError('email', error.message);
+    applied = true;
+  }
+  return applied;
+}

@@ -80,6 +80,21 @@ export function setUnauthorizedHandler(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
 }
 
+/**
+ * Cold-start notice hook: the free-tier API can take ~20s to wake, which
+ * reads as a broken app. When a request is still pending after
+ * SLOW_REQUEST_MS the registered handler is notified once for that
+ * request (the ToastProvider throttles repeats and shows the localized
+ * "server is waking up" message).
+ */
+export const SLOW_REQUEST_MS = 6_000;
+
+let slowRequestHandler: (() => void) | null = null;
+
+export function setSlowRequestHandler(handler: (() => void) | null): void {
+  slowRequestHandler = handler;
+}
+
 interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
@@ -100,6 +115,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   const { method = 'GET', body, signal, headers, timeoutMs = 30_000, unwrap = true } = options;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort('timeout'), timeoutMs);
+  const slowTimer = setTimeout(() => slowRequestHandler?.(), SLOW_REQUEST_MS);
 
   const abortFromCaller = () => controller.abort(signal?.reason);
   if (signal) {
@@ -122,6 +138,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     });
   } catch (error) {
     clearTimeout(timer);
+    clearTimeout(slowTimer);
     if (signal?.aborted) {
       throw new ApiError('Request cancelled', 0, 'ABORTED');
     }
@@ -133,6 +150,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     );
   } finally {
     clearTimeout(timer);
+    clearTimeout(slowTimer);
     if (signal) signal.removeEventListener('abort', abortFromCaller);
   }
 
@@ -166,4 +184,21 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
     if (error.status === 404 || error.status === 409 || error.status === 429) return false;
   }
   return failureCount < 2;
+}
+
+/** Download an authenticated file endpoint (e.g. admin CSV export). */
+export async function apiDownload(path: string, filename: string): Promise<void> {
+  const response = await fetch(buildUrl(path), { credentials: 'include' });
+  if (!response.ok) {
+    throw new ApiError(`Request failed with status ${response.status}`, response.status, `HTTP_${response.status}`);
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }

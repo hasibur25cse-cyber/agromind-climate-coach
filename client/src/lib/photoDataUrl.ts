@@ -10,7 +10,9 @@
  * when it is already small enough, else report too-large honestly.
  */
 
-export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+import { MAX_PHOTO_BYTES } from '@agromind/shared';
+
+export { MAX_PHOTO_BYTES };
 const MAX_DIMENSION = 1280;
 
 function readAsDataUrl(file: File): Promise<string> {

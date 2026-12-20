@@ -130,6 +130,15 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+/** Internal app path only (single leading slash) — for server-supplied
+ * links (bell notifications, saved items) so a poisoned record can never
+ * navigate the user off-site or to a javascript: URL. */
+export function safeInternalPath(value: string | undefined | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return /^\/(?!\/)/.test(trimmed) ? trimmed : null;
+}
+
 export function safeExternalUrl(value: string | undefined | null): string | null {
   if (!value) return null;
   try {
