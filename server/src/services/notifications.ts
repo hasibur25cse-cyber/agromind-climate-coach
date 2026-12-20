@@ -33,6 +33,8 @@ export interface CreateNotificationInput {
   link?: string;
   /** Users who should already see it as read (e.g. the posting officer). */
   readBy?: string[];
+  /** Idempotency key: a second create with the same key is a no-op. */
+  dedupeKey?: string;
 }
 
 export interface NotificationItem {
@@ -83,7 +85,12 @@ export async function createNotification(
       logger.warn('Notification skipped: user audience without a userId');
       return null;
     }
+    if (input.dedupeKey) {
+      const existing = await Notification.findOne({ dedupeKey: input.dedupeKey });
+      if (existing) return existing;
+    }
     return await Notification.create({
+      dedupeKey: input.dedupeKey,
       audience: input.audience,
       userId: input.audience === 'user' ? input.userId : undefined,
       district,

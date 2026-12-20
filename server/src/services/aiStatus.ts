@@ -248,7 +248,9 @@ export function buildAiStatus(
   // Mirrors isLlmConfigured() in services/llm.ts without exposing the key:
   // Gemini needs a key; local Ollama needs none (model has a default).
   const llmConfigured =
-    (llmProvider === 'gemini' && hasValue(envLike.LLM_API_KEY)) || llmProvider === 'ollama';
+    (llmProvider === 'gemini' &&
+      (hasValue(envLike.LLM_API_KEY) || hasValue(envLike.GEMINI_API_KEY))) ||
+    llmProvider === 'ollama';
 
   const rawEngine = envLike.ADVISOR_ENGINE?.trim().toLowerCase();
   // Default mirrors env.ts / advisorQa dispatch: 'langgraph' (Track 3);

@@ -53,8 +53,36 @@ export function recordAiFailure(d: Omit<AiFailureDiagnostic,'at'>): void {
   aiFailures.unshift({ ...d, message, at: new Date().toISOString() });
   if (aiFailures.length > 20) aiFailures.length = 20;
 }
-export function getAiDiagnostics(): { failures: AiFailureDiagnostic[]; models: string[]; alternateKeyConfigured: boolean } {
-  return { failures: [...aiFailures], models: geminiModelChain(), alternateKeyConfigured: Boolean(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== env.LLM_API_KEY) };
+/**
+ * Gemini API keys in try order: the primary LLM_API_KEY first, then the
+ * alternate GEMINI_API_KEY when it is set and distinct. Empty/duplicate
+ * values are dropped, so a deployment that only sets GEMINI_API_KEY (or
+ * only LLM_API_KEY) still works — previously isLlmConfigured() required
+ * LLM_API_KEY specifically and a GEMINI_API_KEY-only setup silently
+ * degraded every AI surface to the template fallback.
+ */
+export function geminiApiKeys(): string[] {
+  return [...new Set([env.LLM_API_KEY, env.GEMINI_API_KEY ?? ''].map((key) => key.trim()).filter(Boolean))];
+}
+
+export function getAiDiagnostics(): {
+  failures: AiFailureDiagnostic[];
+  provider: string;
+  models: string[];
+  apiKeyConfigured: boolean;
+  alternateKeyConfigured: boolean;
+} {
+  const keys = geminiApiKeys();
+  return {
+    failures: [...aiFailures],
+    provider: env.LLM_PROVIDER,
+    // Real fallback chain, in try order: configured/primary model, then
+    // the lite model; each is tried on the primary key, then (when
+    // configured) the alternate key, then the honest template fallback.
+    models: geminiModelChain(),
+    apiKeyConfigured: keys.length > 0,
+    alternateKeyConfigured: keys.length > 1,
+  };
 }
 
 interface LlmContext {
@@ -310,7 +338,7 @@ async function callTextLlm(options: {
   // Alternate key (GEMINI_API_KEY, when distinct) is tried for text too —
   // previously only vision used it, so a primary-key quota/auth failure
   // killed the assistant/officer/active-analysis while photos still worked.
-  const apiKeys = [env.LLM_API_KEY, ...(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== env.LLM_API_KEY ? [env.GEMINI_API_KEY] : [])];
+  const apiKeys = geminiApiKeys();
   for (const apiKey of apiKeys) {
   for (const [attempt, model] of chain.entries()) {
     meta.modelUsed = model;
@@ -369,7 +397,10 @@ async function callTextLlm(options: {
           failureReason: `http_${response.status}`,
           meta,
         };
-        if (response.status === 401) break;
+        // 401/403 are key-level failures: the other model on the same
+        // key would fail identically, so go straight to the alternate
+        // key (if any) instead of burning a doomed request.
+        if (response.status === 401 || response.status === 403) break;
         continue;
       }
 
@@ -399,9 +430,11 @@ async function callTextLlm(options: {
     }
   }
 
-  // Only quota/auth failures justify spending the alternate key; other
-  // failures (5xx, empty, truncation) would repeat identically.
-  if (!['http_429', 'http_403', 'http_401'].includes(lastFailure?.failureReason ?? '')) break;
+  // The alternate key is the next link in the chain for ANY failure of
+  // the primary-key model chain (quota/auth obviously, but also a 5xx
+  // or empty reply that may be specific to that key's project). The
+  // shared deadline bounds the extra attempts; a truncated salvage is
+  // still returned if the alternate key also fails.
   if (Date.now() >= deadlineAt) break;
   }
   return (
@@ -871,7 +904,7 @@ async function callGeminiVision(options: {
   let lastFailureReason = 'request_error';
   let salvageText: string | null = null;
   const deadlineAt = options.deadlineAt ?? Date.now() + LLM_CALL_DEADLINE_MS;
-  const apiKeys = [env.LLM_API_KEY, ...(env.GEMINI_API_KEY && env.GEMINI_API_KEY !== env.LLM_API_KEY ? [env.GEMINI_API_KEY] : [])];
+  const apiKeys = geminiApiKeys();
   for (const apiKey of apiKeys) for (const [attempt, model] of geminiModelChain().entries()) {
     const url = `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
     const body = {
@@ -913,7 +946,10 @@ async function callGeminiVision(options: {
         );
         lastFailureReason = `http_${response.status}`;
         recordAiFailure({ label: options.logLabel, model, status: response.status, apiStatus: errBody?.error?.status ?? null, message: errBody?.error?.message ?? null, failureReason: lastFailureReason });
-        if (response.status === 401) break;
+        // 401/403 are key-level failures: the other model on the same
+        // key would fail identically, so go straight to the alternate
+        // key (if any) instead of burning a doomed request.
+        if (response.status === 401 || response.status === 403) break;
         continue;
       }
 
@@ -1118,7 +1154,7 @@ export async function ocrFertilizerLabel(options: {
 }
 
 export function isLlmConfigured(): boolean {
-  if (env.LLM_PROVIDER === 'gemini') return env.LLM_API_KEY.trim().length > 0;
+  if (env.LLM_PROVIDER === 'gemini') return geminiApiKeys().length > 0;
   // Local Ollama needs no API key — only a model name (has a default).
   // Reachability is checked per request; failures fall back to source-only.
   if (env.LLM_PROVIDER === 'ollama') return env.OLLAMA_MODEL.trim().length > 0;
