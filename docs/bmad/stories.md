@@ -9,7 +9,7 @@ verified.*
 
 - **S1.1** As a farmer, I can add a crop with district/upazila, stage
   (`sowing|vegetative|flowering|ripening|harvest`) and dates, and see
-  per-crop cards. *Acceptance:* 64 districts / 495 upazilas selectable,
+  per-crop cards. *Acceptance:* 64 districts / 503 upazilas selectable,
   all-Bangla names; regression test asserts the counts. **Done, live.**
 - **S1.2** As a farmer, I see care history, disease/pest risk and Smart
   Alerts on the crop detail page, with the estimate disclaimer.
