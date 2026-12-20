@@ -377,6 +377,15 @@ export default function AboutAiPage() {
 
             <Section id="privacy" icon={ShieldCheck} title={t('aboutAi.privacyTitle')} tone="accent">
               <p className="mt-3 leading-8 text-muted-foreground">{t('aboutAi.privacyBody')}</p>
+              <p className="mt-3 text-sm">
+                <Link to="/privacy" className="font-semibold text-primary underline underline-offset-4">
+                  {t('legal.privacyTitle')}
+                </Link>
+                {' · '}
+                <Link to="/terms" className="font-semibold text-primary underline underline-offset-4">
+                  {t('legal.termsTitle')}
+                </Link>
+              </p>
             </Section>
 
             <Section id="sources" icon={Quote} title={t('aboutAi.sourcesTitle')} tone="accent">

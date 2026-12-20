@@ -17,7 +17,7 @@ import { DistrictSelect } from '@/components/common/SearchableSelect';
 import { useDistricts } from '@/api/hooks';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { getApiErrorMessage } from '@/lib/errors';
+import { applyServerFieldErrors, getApiErrorMessage } from '@/lib/errors';
 import { changeAppLanguage } from '@/i18n';
 import { cn } from '@/lib/utils';
 import type { SupportedLanguage, UserRole } from '@/api/types';
@@ -125,6 +125,14 @@ export default function RegisterPage() {
         { replace: true },
       );
     } catch (error) {
+      // Field-level server validation (details[]) under the exact
+      // input, plus the root message as a summary.
+      applyServerFieldErrors(
+        error,
+        (field, message) =>
+          form.setError(field as keyof RegisterFormValues, { message }),
+        ['name', 'email', 'password', 'phone', 'district', 'role'],
+      );
       form.setError('root.server', { message: getApiErrorMessage(error, t) });
     }
   });
@@ -318,6 +326,27 @@ export default function RegisterPage() {
         <div className="rounded-xl border border-border bg-muted/40 p-4">
           <h2 className="text-sm font-semibold">{t('auth.consentTitle')}</h2>
           <p className="mt-1.5 text-xs leading-6 text-muted-foreground">{t('auth.consentText')}</p>
+          <p className="mt-1.5 text-xs leading-6 text-muted-foreground">
+            {t('legal.registerNote')}{' '}
+            <Link
+              to="/terms"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-primary underline underline-offset-4"
+            >
+              {t('legal.termsTitle')}
+            </Link>{' '}
+            {t('legal.and')}{' '}
+            <Link
+              to="/privacy"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-primary underline underline-offset-4"
+            >
+              {t('legal.privacyTitle')}
+            </Link>
+            .
+          </p>
           <Checkbox
             className="mt-3"
             label={t('auth.consentCheckbox')}

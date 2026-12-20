@@ -14,6 +14,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { getApiErrorMessage } from '@/lib/errors';
+import { api } from '@/api/endpoints';
 import type { LoginInput } from '@/api/types';
 
 interface LocationState {
@@ -35,6 +36,9 @@ export default function LoginPage() {
   const location = useLocation();
   const [showPassword, setShowPassword] = useState(false);
   const [showResetNote, setShowResetNote] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetPhone, setResetPhone] = useState('');
+  const [resetState, setResetState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   usePageTitle(t('nav.login'));
 
   const schema = useMemo(
@@ -128,7 +132,11 @@ export default function LoginPage() {
             </Label>
             <button
               type="button"
-              onClick={() => setShowResetNote((value) => !value)}
+              onClick={() => {
+                setShowResetNote((value) => !value);
+                // Prefill with whatever email is already typed above.
+                setResetEmail((current) => current || form.getValues('email'));
+              }}
               className="text-xs font-semibold text-accent hover:underline"
               aria-expanded={showResetNote}
             >
@@ -159,9 +167,68 @@ export default function LoginPage() {
             <FieldError id="password-error">{form.formState.errors.password.message}</FieldError>
           ) : null}
           {showResetNote ? (
-            <div className="mt-2 flex items-start gap-2 rounded-lg border border-border bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {t('auth.forgotPasswordNote')}
+            <div className="mt-2 space-y-3 rounded-lg border border-border bg-muted/50 p-3">
+              <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                {t('auth.forgotPasswordNote')}
+              </p>
+              {resetState === 'sent' ? (
+                <Alert variant="success">{t('auth.resetRequestSent')}</Alert>
+              ) : (
+                <>
+                  <div>
+                    <Label htmlFor="reset-email">{t('auth.emailLabel')}</Label>
+                    <Input
+                      id="reset-email"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder={t('auth.emailPlaceholder')}
+                      className="mt-1.5"
+                      value={resetEmail}
+                      onChange={(event) => setResetEmail(event.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="reset-phone">{t('auth.resetRequestPhoneLabel')}</Label>
+                    <Input
+                      id="reset-phone"
+                      type="tel"
+                      autoComplete="tel"
+                      inputMode="tel"
+                      placeholder={t('auth.resetRequestPhonePlaceholder')}
+                      className="mt-1.5"
+                      value={resetPhone}
+                      onChange={(event) => setResetPhone(event.target.value)}
+                    />
+                  </div>
+                  {resetState === 'error' ? (
+                    <Alert variant="danger">{t('auth.resetRequestError')}</Alert>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={resetState === 'sending' || !resetEmail.trim()}
+                    loading={resetState === 'sending'}
+                    loadingLabel={t('common.loading')}
+                    onClick={async () => {
+                      setResetState('sending');
+                      try {
+                        await api.auth.requestPasswordReset({
+                          email: resetEmail.trim(),
+                          ...(resetPhone.trim() ? { phone: resetPhone.trim() } : {}),
+                        });
+                        setResetState('sent');
+                      } catch {
+                        setResetState('error');
+                      }
+                    }}
+                  >
+                    {t('auth.resetRequestSubmit')}
+                  </Button>
+                </>
+              )}
             </div>
           ) : null}
         </div>

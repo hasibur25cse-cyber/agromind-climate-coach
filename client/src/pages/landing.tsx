@@ -528,6 +528,59 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Pilot + proposed pricing: honest — no paying customers yet,
+          prices are proposals from docs/BUSINESS_MODEL_CANVAS.md. */}
+      <section id="pilot" className="cv-auto scroll-mt-24 pb-12 sm:pb-16">
+        <div className="container">
+          <Reveal>
+            <SectionHeading
+              eyebrow={t('landing.pilot.title')}
+              title={t('landing.pilot.title')}
+              description={t('landing.pilot.subtitle')}
+            />
+          </Reveal>
+          <Reveal delay={0.05}>
+            <p className="mx-auto mt-4 max-w-3xl rounded-2xl border border-warning/40 bg-warning-soft/50 px-4 py-3 text-center text-sm leading-6">
+              {t('landing.pilot.honestNote')}
+            </p>
+          </Reveal>
+          <div className="mt-8 grid gap-4 md:grid-cols-3">
+            {(
+              [
+                ['farmerTitle', 'farmerPrice', 'farmerBody'],
+                ['officerTitle', 'officerPrice', 'officerBody'],
+                ['apiTitle', 'apiPrice', 'apiBody'],
+              ] as const
+            ).map(([titleKey, priceKey, bodyKey], index) => (
+              <Reveal key={titleKey} delay={index * 0.06}>
+                <div className="h-full rounded-3xl border border-border bg-card px-6 py-6 shadow-sm">
+                  <h3 className="text-lg font-bold">{t(`landing.pilot.${titleKey}`)}</h3>
+                  <p className="mt-2 text-xl font-extrabold text-primary">
+                    {t(`landing.pilot.${priceKey}`)}
+                  </p>
+                  <p className="mt-2 text-sm leading-7 text-muted-foreground">
+                    {t(`landing.pilot.${bodyKey}`)}
+                  </p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal delay={0.1}>
+            <div className="mt-8 text-center">
+              <p className="mx-auto max-w-2xl text-sm leading-7 text-muted-foreground">
+                {t('landing.pilot.contactBody')}
+              </p>
+              <Button asChild size="lg" className="mt-4">
+                <Link to="/app/help">
+                  {t('landing.pilot.contact')}
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       <section id="faq" className="cv-auto scroll-mt-24 border-y border-border bg-sand/70 py-12 sm:py-16">
         <div className="container">
           <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
