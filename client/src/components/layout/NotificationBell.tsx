@@ -5,7 +5,7 @@ import { Bell } from 'lucide-react';
 import { api } from '@/api/endpoints';
 import type { AppNotification } from '@/api/types';
 import { useEventStream } from '@/lib/useEventStream';
-import { cn, safeInternalPath } from '@/lib/utils';
+import { cn, formatNumber, safeInternalPath } from '@/lib/utils';
 
 /**
  * Navbar notification bell: national announcements, officer replies,
@@ -122,7 +122,7 @@ export function NotificationBell() {
         className="relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-border bg-card/70 text-foreground transition hover:border-primary/30 hover:bg-primary-soft/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-label={
           unreadCount > 0
-            ? `${t('notifications.title')} — ${t('notifications.unread', { count: unreadCount })}`
+            ? `${t('notifications.title')} — ${t('notifications.unread', { value: formatNumber(unreadCount, i18n.language) })}`
             : t('notifications.title')
         }
         aria-expanded={open}
@@ -135,7 +135,7 @@ export function NotificationBell() {
             data-testid="notification-badge"
             className="absolute -end-1 -top-1 grid min-h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-[0.65rem] font-bold leading-none text-destructive-foreground"
           >
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {unreadCount > 99 ? `${formatNumber(99, i18n.language)}+` : formatNumber(unreadCount, i18n.language)}
           </span>
         ) : null}
       </button>
@@ -195,6 +195,7 @@ export function NotificationBell() {
                       />
                       <span className="min-w-0 flex-1">
                         <span
+                          title={item.title}
                           className={cn(
                             'block truncate text-sm',
                             item.read ? 'font-medium' : 'font-semibold',

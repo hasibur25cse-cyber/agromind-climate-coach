@@ -492,7 +492,7 @@ export function AppShell() {
                 <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                   {t('brand.short')}
                 </p>
-                <h1 className="truncate text-lg leading-tight">{t(headerTitleKey)}</h1>
+                <p className="truncate text-lg font-semibold leading-tight">{t(headerTitleKey)}</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
