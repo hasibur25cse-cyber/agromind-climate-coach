@@ -47,8 +47,8 @@ function diseaseNoteKey(risks: RiskItem[], stage?: string | null): string {
   if (heat && heat.level === 'high') return 'cropDetail.disease.heat';
   const drought = risks.find((risk) => risk.riskType === 'drought');
   if (drought && drought.level === 'high') return 'cropDetail.disease.drought';
-  if (stage === 'flowering' || stage === 'ripening') return 'cropDetail.disease.stageWatch';
-  return 'cropDetail.disease.calm';
+  if (stage === 'flowering' || stage === 'ripening') return 'cropDetail.disease.sensitiveStage';
+  return 'cropDetail.disease.low';
 }
 
 export default function CropDetailPage() {
