@@ -341,6 +341,7 @@ export interface RiskAlertJobResult {
   highRisks: number;
   alertsSent: number;
   alertsSuppressedByCooldown: number;
+  truncated: boolean;
 }
 
 const RISK_LABEL_BN: Record<string, string> = {
@@ -363,9 +364,17 @@ export async function runRiskAlertJob(
     highRisks: 0,
     alertsSent: 0,
     alertsSuppressedByCooldown: 0,
+    truncated: false,
   };
 
-  const farms = await deps.listFarms(config.maxFarmsPerRun);
+  // Fetch one extra farm so truncation is visible in runMeta instead of
+  // silently skipping every farm past the cap.
+  const fetched = await deps.listFarms(config.maxFarmsPerRun + 1);
+  result.truncated = fetched.length > config.maxFarmsPerRun;
+  if (result.truncated) {
+    logger.warn({ maxFarmsPerRun: config.maxFarmsPerRun }, 'Scheduler farm cap reached; remaining farms not checked this run');
+  }
+  const farms = fetched.slice(0, config.maxFarmsPerRun);
   for (const farm of farms) {
     let assessments: RiskAssessmentSummary[];
     try {
