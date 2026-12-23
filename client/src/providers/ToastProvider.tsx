@@ -73,12 +73,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return id;
   }, []);
 
+  // One timer per toast, set when it appears: a new toast must not restart
+  // the countdown of the ones already on screen. Errors/warnings stay
+  // longer so a long Bangla message can actually be read.
+  const timersRef = useRef(new Map<number, number>());
   useEffect(() => {
-    const timers = toasts.map((item) =>
-      window.setTimeout(() => dismiss(item.id), item.duration ?? 5000),
-    );
-    return () => timers.forEach((timer) => window.clearTimeout(timer));
+    for (const item of toasts) {
+      if (timersRef.current.has(item.id)) continue;
+      const fallback = item.variant === 'error' || item.variant === 'warning' ? 10_000 : 6_000;
+      const timer = window.setTimeout(() => {
+        timersRef.current.delete(item.id);
+        dismiss(item.id);
+      }, item.duration ?? fallback);
+      timersRef.current.set(item.id, timer);
+    }
+    for (const [id, timer] of timersRef.current) {
+      if (!toasts.some((item) => item.id === id)) {
+        window.clearTimeout(timer);
+        timersRef.current.delete(id);
+      }
+    }
   }, [toasts, dismiss]);
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, []);
 
   // Cold-start notice: a request pending >6s (free-tier API waking)
   // shows one localized toast, throttled so parallel slow requests do
