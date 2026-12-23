@@ -11,6 +11,7 @@ vi.mock('../src/services/embeddings.js', () => ({
   EMBEDDING_DIMENSIONS: 768,
   isEmbeddingsConfigured: mocks.isEmbeddingsConfigured,
   embedText: mocks.embedText,
+  resolveEmbeddingModel: () => 'gemini-embedding-001',
 }));
 
 import { app } from '../src/app.js';
