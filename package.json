@@ -16,7 +16,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\"",
     "seed:admin": "npm run seed:admin --workspace=server",
-    "lint:eslint": "eslint client/src server/src shared/src"
+    "lint:eslint": "eslint client/src server/src shared/src",
+    "check:secrets": "node scripts/check-secrets.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

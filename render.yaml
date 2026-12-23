@@ -1,5 +1,20 @@
 # Render Blueprint for the AgroMind API (split deployment: Render backend + Vercel frontend).
 # PORT is assigned by Render automatically; the server reads process.env.PORT.
+# RENDER_GIT_COMMIT is also provided by Render automatically (diagnostics only).
+#
+# Env inventory (2026-12-23): every variable the server code reads is listed
+# below. The schema in server/src/config/env.ts is the source of truth and
+# server/.env.example documents each variable. Variables added in this
+# inventory use `sync: false` on purpose: Render prompts for the value when
+# a service is created from this blueprint and never overwrites a value
+# already set in the dashboard, so syncing this file cannot change live
+# behaviour. Leaving an optional variable unset/blank keeps that subsystem
+# off (honest degraded mode); it never crashes boot. Code defaults are
+# noted in comments only, never set as values here.
+#
+# Deliberately NOT listed: ADMIN_PASSWORD (seed-script only; never keep it
+# in the production environment), PORT (Render assigns it), EVAL_JUDGE
+# (local eval script only), VITE_* (client variables, set on Vercel).
 services:
   - type: web
     name: agromind-api
@@ -9,6 +24,7 @@ services:
     startCommand: node server/dist/src/server.js
     healthCheckPath: /api/health
     envVars:
+      # --- Required ---
       - key: NODE_ENV
         value: production
       - key: MONGODB_URI
@@ -17,6 +33,7 @@ services:
         sync: false
       - key: CLIENT_URL
         sync: false
+      # --- AI provider (production: Gemini). GEMINI_API_KEY is the alternate/fallback key; GOOGLE_API_KEY / GOOGLE_GENAI_API_KEY are aliases accepted by the Google ADK advisor; OLLAMA_* only apply when LLM_PROVIDER=ollama (code defaults http://127.0.0.1:11434, qwen2.5:3b) ---
       - key: NASA_POWER_BASE_URL
         value: https://power.larc.nasa.gov/api
       - key: LLM_PROVIDER
@@ -25,6 +42,17 @@ services:
         sync: false
       - key: LLM_MODEL
         value: gemini-3.8-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: GOOGLE_GENAI_API_KEY
+        sync: false
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_MODEL
+        sync: false
+      # --- Accounts / push ---
       - key: ADMIN_EMAIL
         sync: false
       - key: SUPER_ADMIN_EMAIL
@@ -34,4 +62,95 @@ services:
       - key: VAPID_PRIVATE_KEY
         sync: false
       - key: VAPID_SUBJECT
+        sync: false
+      # --- Optional storage (unset = keyword RAG / base64 photos / in-memory cache). DATABASE_URL=Neon pgvector, EMBEDDING_MODEL code default text-embedding-004, REDIS_URL=Upstash, B2_*=Backblaze B2 (first four required to activate) ---
+      - key: DATABASE_URL
+        sync: false
+      - key: EMBEDDING_MODEL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: B2_ENDPOINT
+        sync: false
+      - key: B2_ACCESS_KEY_ID
+        sync: false
+      - key: B2_SECRET_ACCESS_KEY
+        sync: false
+      - key: B2_BUCKET
+        sync: false
+      - key: B2_PUBLIC_URL
+        sync: false
+      # --- Advisor / RAG feature flags (optional, off by default; ADVISOR_ENGINE code default langgraph, LLM_CHEAP_MODEL code default gemini-3.5-flash-lite) ---
+      - key: ADVISOR_ENGINE
+        sync: false
+      - key: GEMINI_CONTEXT_CACHE
+        sync: false
+      - key: GEMINI_CACHE_TTL_SECONDS
+        sync: false
+      - key: GEMINI_CACHE_MIN_TOKENS
+        sync: false
+      - key: LLM_MODEL_ROUTING
+        sync: false
+      - key: LLM_CHEAP_MODEL
+        sync: false
+      - key: ADVISOR_HISTORY_TURNS
+        sync: false
+      - key: ADVISOR_HYDE
+        sync: false
+      - key: RAG_HYBRID_SEARCH
+        sync: false
+      - key: RAG_RERANK
+        sync: false
+      - key: RAG_RERANK_BGE
+        sync: false
+      - key: RAG_BGE_MODEL
+        sync: false
+      - key: RAG_DEDUP_THRESHOLD
+        sync: false
+      - key: RAG_SEMANTIC_CHUNKING
+        sync: false
+      # --- MCP / agents / webhooks (optional, off by default) ---
+      - key: MCP_ENABLED
+        sync: false
+      - key: MCP_HTTP_PATH
+        sync: false
+      - key: LANGGRAPH_ENABLED
+        sync: false
+      - key: MASTRA_ENABLED
+        sync: false
+      - key: GOOGLE_ADK_ENABLED
+        sync: false
+      - key: EXTERNAL_MCP_ENABLED
+        sync: false
+      - key: EXTERNAL_MCP_DOCS_DIR
+        sync: false
+      - key: EXTERNAL_MCP_TIMEOUT_MS
+        sync: false
+      - key: EXTERNAL_MCP_SERVER_ENTRY
+        sync: false
+      - key: EXTERNAL_MCP_EXTRA_ENABLED
+        sync: false
+      - key: EXTERNAL_MCP_EXTRA_TIMEOUT_MS
+        sync: false
+      - key: WEBHOOKS_ENABLED
+        sync: false
+      # --- Scheduler (off unless SCHEDULER_ENABLED=true) ---
+      - key: SCHEDULER_ENABLED
+        sync: false
+      - key: SCHEDULER_TIMEZONE
+        sync: false
+      - key: SCHEDULER_RISK_CRON
+        sync: false
+      - key: SCHEDULER_MARKET_CRON
+        sync: false
+      - key: SCHEDULER_RISK_COOLDOWN_HOURS
+        sync: false
+      - key: SCHEDULER_CONFIG_PATH
+        sync: false
+      # --- Logging / tracing / eval (optional) ---
+      - key: LOG_LEVEL
+        sync: false
+      - key: OTEL_TRACING_ENABLED
+        sync: false
+      - key: EVAL_LOG_PATH
         sync: false
