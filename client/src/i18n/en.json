@@ -3294,7 +3294,7 @@
   "legal": {
     "termsTitle": "Terms of Use",
     "privacyTitle": "Privacy Policy",
-    "lastUpdated": "Last updated: 21 December 2026",
+    "lastUpdated": "Last updated: 23 December 2026",
     "registerNote": "By creating an account you agree to our",
     "and": "and",
     "termsIntro": "AgroMind Climate Coach is a free farming-support platform for farmers in Bangladesh. By using it you agree to these terms. Please read them together with the Privacy Policy.",
@@ -3302,11 +3302,11 @@
     "termsSections": [
       {
         "heading": "1. What the service is",
-        "body": "AgroMind helps you record your farms and crops, plan cultivation, see weather-based risk warnings, read dated market-price snapshots, ask an AI agriculture assistant, and message your agriculture extension officer. The service is free of charge."
+        "body": "AgroMind helps you record your farms and crops, plan cultivation, see weather-based risk warnings, read dated market-price snapshots, ask an AI agriculture assistant, and message your agriculture extension officer. The service is currently free for farmers; any future change will be announced in advance."
       },
       {
         "heading": "2. Advice is guidance, not a guarantee",
-        "body": "Weather forecasts, risk warnings, yield figures and AI answers are estimates built from public data sources (such as BMD, NASA POWER, Open-Meteo, DAM/TCB price boards and BBS statistics). They can be wrong or incomplete. Always check critical decisions — sowing, irrigation, fertilizer, pest control, harvesting and selling — against local conditions and, where possible, your extension officer. AgroMind never invents pesticide names or doses; follow the product label and officer guidance for any chemical use."
+        "body": "Weather forecasts, risk warnings, yield figures and AI answers are estimates built from public data sources (such as BMD, NASA POWER, Open-Meteo, DAM/TCB price boards and BBS statistics). They can be wrong or incomplete. Always check critical decisions — sowing, irrigation, fertilizer, pest control, harvesting and selling — against local conditions and, where possible, your extension officer. AgroMind has instructions and output checks to avoid inventing pesticide names or doses, but AI can still be wrong; the product label and officer guidance are the final word for any chemical use."
       },
       {
         "heading": "3. Market prices",
