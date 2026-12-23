@@ -58,7 +58,7 @@ function PasswordField({
         <button
           type="button"
           onClick={() => setShow((value) => !value)}
-          className="absolute end-1 top-1 grid h-9 w-9 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
+          className="absolute end-0 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"
           aria-label={show ? t('auth.hidePassword') : t('auth.showPassword')}
         >
           {show ? (

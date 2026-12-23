@@ -28,7 +28,8 @@ export function AiStatusCard({
   const body = statusQuery.error ? (
     <ErrorState error={statusQuery.error} onRetry={() => statusQuery.refetch()} compact />
   ) : statusQuery.isPending || !status ? (
-    <div className="grid gap-3 sm:grid-cols-2" aria-label={t('common.loading')}>
+    <div className="grid gap-3 sm:grid-cols-2" role="status" aria-busy="true">
+      <span className="sr-only">{t('common.loading')}</span>
       {Array.from({ length: 6 }).map((_, index) => (
         <div key={index} className="h-20 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
       ))}

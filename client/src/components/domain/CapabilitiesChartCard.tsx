@@ -36,11 +36,11 @@ export function CapabilitiesChartCard({ className }: { className?: string }) {
         {query.error ? (
           <ErrorState error={query.error} onRetry={() => query.refetch()} compact />
         ) : query.isPending || !registry ? (
-          <div className="h-64 animate-pulse rounded-xl bg-muted" aria-label={t('common.loading')} />
+          <div className="flex h-64 animate-pulse items-center justify-center rounded-xl bg-muted" role="status" aria-busy="true"><span className="sr-only">{t('common.loading')}</span></div>
         ) : (
           <Suspense
             fallback={
-              <div className="h-64 animate-pulse rounded-xl bg-muted" aria-label={t('common.loading')} />
+              <div className="flex h-64 animate-pulse items-center justify-center rounded-xl bg-muted" role="status" aria-busy="true"><span className="sr-only">{t('common.loading')}</span></div>
             }
           >
             <CapabilitiesChartJs capabilities={registry.capabilities} />
