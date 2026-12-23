@@ -2369,7 +2369,7 @@ export interface OfficerResponseBucket {
 }
 
 export interface VectorReingestStatus {
-  state: 'idle' | 'running' | 'done' | 'failed';
+  state: 'idle' | 'running' | 'done' | 'partial' | 'failed';
   configured: boolean;
   total: number;
   embedded: number;
