@@ -1522,6 +1522,18 @@
       "hours": "{{value}} h",
       "minutes": "{{value}} min",
       "byDistrict": "By district"
+    },
+    "vectorReingest": {
+      "title": "Re-embed the knowledge base",
+      "note": "When the embedding model changes, stored vectors no longer match new questions and semantic search degrades to keyword search. This button re-embeds every verified chunk on the server.",
+      "button": "Re-embed the knowledge base",
+      "runningButton": "Embedding…",
+      "idle": "Not run yet.",
+      "running": "Running: {{embedded}}/{{total}} embedded, {{skipped}} skipped.",
+      "done": "Done: {{embedded}}/{{total}} embedded, {{skipped}} skipped.",
+      "failed": "The last run failed. It is safe to run again; an interrupted run does no harm.",
+      "unconfigured": "Vector storage is not configured (DATABASE_URL and an embedding key are required).",
+      "loadError": "Status unavailable."
     }
   },
   "settings": {

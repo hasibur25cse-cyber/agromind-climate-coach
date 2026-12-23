@@ -1522,6 +1522,18 @@
       "hours": "{{value}} ঘণ্টা",
       "minutes": "{{value}} মিনিট",
       "byDistrict": "জেলা অনুযায়ী"
+    },
+    "vectorReingest": {
+      "title": "জ্ঞানভাণ্ডার আবার embed করুন",
+      "note": "embedding মডেল বদলালে পুরনো ভেক্টর নতুন প্রশ্নের সঙ্গে মেলে না, তখন semantic খোঁজ keyword খোঁজে নেমে যায়। এই বাটনে সব যাচাইকৃত জ্ঞান আবার embed হবে, সার্ভারেই চলবে।",
+      "button": "জ্ঞানভাণ্ডার আবার embed করুন",
+      "runningButton": "embed চলছে…",
+      "idle": "এখনো চালানো হয়নি।",
+      "running": "চলছে: {{embedded}}/{{total}} embed হয়েছে, {{skipped}} বাদ গেছে।",
+      "done": "শেষ: {{embedded}}/{{total}} embed হয়েছে, {{skipped}} বাদ গেছে।",
+      "failed": "আগের চেষ্টা ব্যর্থ হয়েছে। আবার চালানো যায়, মাঝপথে থামলেও ক্ষতি নেই।",
+      "unconfigured": "ভেক্টর সংরক্ষণ সেট করা নেই (DATABASE_URL ও embedding key লাগবে)।",
+      "loadError": "অবস্থা জানা যাচ্ছে না।"
     }
   },
   "settings": {
