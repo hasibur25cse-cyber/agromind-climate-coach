@@ -146,28 +146,28 @@ const sources: { icon: LucideIcon; nameKey: string; bodyKey: string; limitKey: s
     nameKey: 'landing.sources.sentinelName',
     bodyKey: 'landing.sources.sentinelBody',
     limitKey: 'landing.sources.sentinelLimit',
-    href: 'https://sentinel.esa.int/web/sentinel/missions/sentinel-2',
+    href: 'https://modis.gsfc.nasa.gov/',
   },
   {
     icon: Droplets,
     nameKey: 'landing.sources.waporName',
     bodyKey: 'landing.sources.waporBody',
     limitKey: 'landing.sources.waporLimit',
-    href: 'https://www.fao.org/wapor',
+    href: 'https://open-meteo.com/',
   },
   {
     icon: Wheat,
     nameKey: 'landing.sources.cgiarName',
     bodyKey: 'landing.sources.cgiarBody',
     limitKey: 'landing.sources.cgiarLimit',
-    href: 'https://www.cgiar.org/',
+    href: 'https://dam.gov.bd/',
   },
   {
     icon: MapPinned,
     nameKey: 'landing.sources.agromonitoringName',
     bodyKey: 'landing.sources.agromonitoringBody',
     limitKey: 'landing.sources.agromonitoringLimit',
-    href: 'https://agromonitoring.com/',
+    href: 'https://bbs.gov.bd/',
   },
 ];
 
