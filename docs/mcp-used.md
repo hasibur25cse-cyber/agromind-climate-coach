@@ -91,7 +91,7 @@ only be enabled where that download is acceptable. Timeout:
   (`RETRIEVAL_QUERY` default / `RETRIEVAL_DOCUMENT`). Returns
   `{ model, dimensions: 768, count, embeddings: [{ index, values }] }`
   from the existing Gemini embeddings service
-  (`server/src/services/embeddings.ts`, `text-embedding-004`).
+  (`server/src/services/embeddings.ts`, `gemini-embedding-001`).
 - `GET /api/embeddings/status` — honest `configured` / model /
   dimensions / caps.
 - No embedding key configured → **503 `EMBEDDINGS_NOT_CONFIGURED`**.

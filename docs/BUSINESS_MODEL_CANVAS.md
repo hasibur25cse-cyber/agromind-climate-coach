@@ -71,7 +71,7 @@ and an MCP server exposing five farm-data tools to other software.
 | Farmer Plus (optional, later) | Extra history, reports, priority alerts | ৳49/month proposed |
 | Officer / Institution SaaS | Per-officer seat + district dashboard | ৳1,500/officer/month proposed; institution packages by quote |
 | Dealer partnerships | Sponsored, clearly-labelled dealer presence + assisted onboarding | By agreement, proposed |
-| MCP / API licensing | Per-key usage tiers for the five tools | ৳5,000/month starter proposed |
+| MCP / API licensing | Per-key usage tiers for the 13 read-only tools (6 + 3 + 4) | ৳5,000/month starter proposed |
 | Market insights | Aggregated, consented, anonymised district reports | By agreement, proposed |
 
 No stream above has a single paying customer today. Farmer data is never

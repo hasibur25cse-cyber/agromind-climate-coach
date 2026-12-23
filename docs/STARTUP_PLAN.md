@@ -22,7 +22,7 @@
 - AI assistant (LangGraph pipeline, contextual + corrective retrieval,
   grounding self-check, Gemini), photo disease ID constrained to a verified
   pest/disease list, community with verified officers, Web Push.
-- MCP server with five tools (`crop_recommendations`, `market_prices`,
+- MCP server with 13 read-only tools (6 main + 3 market + 4 officer) (`crop_recommendations`, `market_prices`,
   `weather_forecast`, `pest_risks`, `yield_estimate`) over Streamable HTTP
   and stdio; `GET /api/system/ai-status` reports the real runtime state.
 - Runs on free tiers today: Vercel (client), Render (API), MongoDB Atlas,
@@ -48,7 +48,7 @@ officer-connected, and strict about dated, sourced numbers.
 3. **Institutions second.** Once a district has active officers and
    farmers, sell the district dashboard/reporting to DAE offices, NGOs,
    and agri-input or MFI partners.
-4. **API/MCP licensing in parallel** — the five tools are already built;
+4. **API/MCP licensing in parallel** — the 13 read-only tools (6 + 3 + 4) are already built;
    sell keys to agri/fintech software teams.
 
 ## Pricing (proposed, labelled)

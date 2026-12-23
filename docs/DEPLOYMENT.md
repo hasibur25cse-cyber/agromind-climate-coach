@@ -77,7 +77,7 @@ If any one of these is wrong, login returns `200` but the browser silently drops
 | Service type | Web Service |
 | Runtime | Node |
 | Root Directory | *(leave at repository root; do not set `server`)* |
-| Build Command | `npm ci --include=dev && npm run build --workspace=server` |
+| Build Command | `npm ci --include=dev && npm run build --workspace=@agromind/shared && npm run build --workspace=server` |
 | Start Command | `node server/dist/src/server.js` |
 | Health Check Path | `/api/health` |
 
@@ -85,7 +85,7 @@ If any one of these is wrong, login returns `200` but the browser silently drops
 
 Render injects `PORT` automatically. `server/src/config/env.ts` reads `process.env.PORT` (default `5000` only when unset), so no port needs to be set and it works identically in development and production.
 
-Set exactly these environment variables on the Render service:
+Core environment variables (full inventory in `render.yaml` and `server/.env.example`; see `docs/RUNBOOK.md`):
 
 | Variable | Value / note |
 | :--- | :--- |
@@ -98,7 +98,7 @@ Set exactly these environment variables on the Render service:
 | `LLM_API_KEY` | Provider key; leave empty to force the verified `source_fallback` path |
 | `LLM_MODEL` | Provider model name, e.g. `gemini-3.8-flash` |
 | `ADMIN_EMAIL` | Seed-script admin login (only needed when running `seed:admin`) |
-| `ADMIN_PASSWORD` | Seed-script admin password (only needed when running `seed:admin`) |
+| `ADMIN_PASSWORD` | **Never set in production** — local seed script only |
 
 Do **not** set `PORT` manually. `CLIENT_URL` may contain multiple comma-separated origins, but each must be the exact scheme + host with no trailing slash.
 
