@@ -36,6 +36,7 @@ import { OfficerAnalyticsCard, WeatherIndexCard } from '@/components/domain/viz/
 import { AiStatusCard } from '@/components/domain/AiStatusCard';
 import { AnnouncementForm } from '@/components/domain/AnnouncementForm';
 import { OpsInsightsCards } from './OpsInsightsCards';
+import { VectorReingestCard } from './VectorReingestCard';
 import {
   useAdminAuditLog,
   useAdminStats,
@@ -431,6 +432,8 @@ export default function AdminDashboardPage() {
       <div className="mt-6">
         <AnnouncementForm role="admin" />
       </div>
+
+      <VectorReingestCard />
 
       <Card className="mt-6">
         <CardHeader>
