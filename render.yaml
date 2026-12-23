@@ -63,7 +63,7 @@ services:
         sync: false
       - key: VAPID_SUBJECT
         sync: false
-      # --- Optional storage (unset = keyword RAG / base64 photos / in-memory cache). DATABASE_URL=Neon pgvector, EMBEDDING_MODEL code default text-embedding-004, REDIS_URL=Upstash, B2_*=Backblaze B2 (first four required to activate) ---
+      # --- Optional storage (unset = keyword RAG / base64 photos / in-memory cache). DATABASE_URL=Neon pgvector, EMBEDDING_MODEL code default gemini-embedding-001, REDIS_URL=Upstash, B2_*=Backblaze B2 (first four required to activate) ---
       - key: DATABASE_URL
         sync: false
       - key: EMBEDDING_MODEL
