@@ -30,7 +30,7 @@ phone UI after deploy is usually cache, not a failed deploy.
   **No Graph RAG — never claim it.**
 - **Env-gated storage** (`server/src/services/storageModes.ts`,
   reported on `GET /api/health` as `storage`): pgvector/Neon semantic
-  retrieval (Gemini `text-embedding-004`, 768 dims, HNSW, similarity
+  retrieval (Gemini `gemini-embedding-001`, 768 dims, HNSW, similarity
   floor 0.30, keyword fallback), Backblaze B2 private bucket +
   presigned URLs (only the object key persisted; base64 fallback),
   Upstash Redis cache (in-memory fallback). Zero env vars = previous

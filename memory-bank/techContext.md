@@ -16,7 +16,7 @@
   bucket + presigned URLs), Upstash Redis (cache). Provisioned
   2026-12-13; zero-env defaults unchanged (`../docs/storage.md`).
 - **AI:** Gemini API in production (chat, vision diagnosis,
-  `text-embedding-004` embeddings). LangGraph assistant pipeline by
+  `gemini-embedding-001` embeddings). LangGraph assistant pipeline by
   default; Mastra and Google ADK agent implementations present. MCP
   server (Streamable HTTP `/mcp` + stdio, 5 tools). Opt-in Ollama
   local-LLM provider (`../docs/local-llm.md`); benchmarked models:
