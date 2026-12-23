@@ -27,7 +27,7 @@ export function SourceCitation({
         return (
           <li key={`${source.name}-${index}`} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <Icon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-            <span className="font-semibold text-foreground">{source.name}</span>
+            <span className="min-w-0 break-all font-semibold text-foreground">{source.name}</span>
             {source.retrievedAt ? (
               <span>
                 · {t('common.updated')} {formatDateTime(source.retrievedAt, i18n.language)}
