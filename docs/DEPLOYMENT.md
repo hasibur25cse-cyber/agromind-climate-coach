@@ -86,7 +86,7 @@ Set exactly these environment variables on the Render service:
 | `JWT_SECRET` | 32+ random characters; never reuse an exposed value |
 | `CLIENT_URL` | Exact Vercel production origin, e.g. `https://your-app.vercel.app` — include `https://`, no trailing slash |
 | `NASA_POWER_BASE_URL` | `https://power.larc.nasa.gov/api` |
-| `LLM_PROVIDER` | `gemini`, `openai`, `anthropic`, or `mock` |
+| `LLM_PROVIDER` | `gemini` (implemented), `ollama` (implemented), or `mock` (tests only). `openai`/`anthropic` are not implemented |
 | `LLM_API_KEY` | Provider key; leave empty to force the verified `source_fallback` path |
 | `LLM_MODEL` | Provider model name, e.g. `gemini-3.8-flash` |
 | `ADMIN_EMAIL` | Seed-script admin login (only needed when running `seed:admin`) |
@@ -165,7 +165,7 @@ Set these environment variables in the hosting provider or process manager. Neve
 | `JWT_SECRET` | Yes | At least 32 characters; generate with a cryptographically secure random source. |
 | `CLIENT_URL` | Yes | Public HTTPS origin(s), comma-separated if needed, e.g. `https://app.example.com`. For split deployment this must be the exact Vercel URL, including `https://`, no trailing slash. |
 | `NASA_POWER_BASE_URL` | No | Defaults to `https://power.larc.nasa.gov/api`. |
-| `LLM_PROVIDER` | No | `gemini`, `openai`, `anthropic`, or `mock`; the fallback path works without it. |
+| `LLM_PROVIDER` | No | `gemini` (implemented), `ollama` (implemented), or `mock` (tests only); `openai`/`anthropic` are not implemented. The fallback path works without it. |
 | `LLM_API_KEY` | No | Required only for a live LLM provider. |
 | `LLM_MODEL` | No | Provider-specific model name. |
 | `ADMIN_EMAIL` | Seed only | Administrator login to create/check; not needed by the running API. |
