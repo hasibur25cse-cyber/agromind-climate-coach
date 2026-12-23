@@ -1,6 +1,14 @@
 # Deployment Guide — AgroMind Climate Coach
 
-## Status
+> **Current operations live in [`RUNBOOK.md`](./RUNBOOK.md)** (live URLs,
+> health checks, env inventory, incidents) and
+> [`CODEBASE_MAP.md`](./CODEBASE_MAP.md). The platform IS deployed
+> (Vercel client + Render API). The historical status note below is kept
+> for the manual deployment path it documents; its "not deployed" claim
+> and env tables are superseded — `render.yaml` + `server/.env.example`
+> are the env inventory.
+
+## Status (historical, 2026-10-24)
 
 **Not deployed.** As of 2026-10-24 there is no public URL, hosting account, or deployment credential in this environment. No `vercel`, `netlify`, `railway`, `flyctl`, `render`, or `gh` CLI was available. A local git repository now exists with one initial commit, but it has **no remote**, so it cannot be pushed to a hosting provider from here. This document describes the verified manual deployment path; it does not claim that a deployment has happened.
 
