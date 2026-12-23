@@ -21,7 +21,9 @@ import {
  * chunk, so an interrupted run is safe to repeat.
  */
 
-export type ReingestState = 'idle' | 'running' | 'done' | 'failed';
+export type ReingestState = 'idle' | 'running' | 'done' | 'partial' | 'failed';
+/** Minimum gap after a finished run before another may start (quota guard). */
+export const REINGEST_COOLDOWN_MS = 10 * 60 * 1000;
 
 export interface ReingestStatus {
   state: ReingestState;
@@ -75,12 +77,13 @@ export function getReingestStatus(deps: ReingestDeps = {}): ReingestStatus {
  */
 export function startReingest(
   deps: ReingestDeps = {},
-): 'started' | 'running' | 'unconfigured' {
+): 'started' | 'running' | 'unconfigured' | 'cooldown' {
   const configured = deps.configured
     ? deps.configured()
     : getStorageModes().vector.configured;
   if (!configured) return 'unconfigured';
   if (running) return 'running';
+  if (status.finishedAt && Date.now() - Date.parse(status.finishedAt) < REINGEST_COOLDOWN_MS) return 'cooldown';
 
   const init = deps.init ?? (() => initVectorStore());
   const ingest =
@@ -108,15 +111,14 @@ export function startReingest(
       status.embedded = result.embedded;
       status.skipped = result.skipped;
       status.duplicatesSkipped = result.duplicatesSkipped;
-      status.state = 'done';
+      status.state = result.skipped > 0 ? 'partial' : 'done';
       logger.info(
         { ...result },
         'Vector store re-ingest finished',
       );
     } catch (error) {
       status.state = 'failed';
-      status.error =
-        error instanceof Error ? error.message.slice(0, 300) : 'unknown error';
+      status.error = 'reingest_failed';
       logger.error({ err: error }, 'Vector store re-ingest failed');
     } finally {
       status.finishedAt = new Date().toISOString();

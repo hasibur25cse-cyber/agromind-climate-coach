@@ -27,8 +27,8 @@ export const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001';
 const RETIRED_EMBEDDING_MODELS = new Set(['text-embedding-004', 'embedding-001']);
 
 export function resolveEmbeddingModel(configured: string = env.EMBEDDING_MODEL): string {
-  const model = configured.trim();
-  if (!model || RETIRED_EMBEDDING_MODELS.has(model)) return DEFAULT_EMBEDDING_MODEL;
+  const model = configured.trim().replace(/^models\//i, '');
+  if (!model || RETIRED_EMBEDDING_MODELS.has(model.toLowerCase())) return DEFAULT_EMBEDDING_MODEL;
   return model;
 }
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';

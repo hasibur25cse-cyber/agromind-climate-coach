@@ -684,6 +684,7 @@ export async function generateGroundedAnswer(options: {
   }
 
   if (!draft) return { draft: null, failureReason: 'invalid_answer', meta: result.meta };
+  if (containsChemicalDose(draft.answer)) return { draft: null, failureReason: 'chemical_dose_blocked', meta: result.meta };
   return { draft, failureReason: null, meta: result.meta };
 }
 
@@ -1228,6 +1229,9 @@ export async function generateGroundedAdvice(
       failureReason: `${stage}:${result.finishReason}:${result.text.length}`,
       meta: result.meta,
     };
+  }
+  if (containsChemicalDose(`${draft.actions.map((a) => a.text).join(' ')} ${draft.whyThisAdvice}`)) {
+    return { draft: null, failureReason: 'chemical_dose_blocked', meta: result.meta };
   }
   return { draft, failureReason: null, meta: result.meta };
 }
