@@ -106,7 +106,7 @@ export const envSchema = z.object({
   // LLM_PROVIDER=gemini); with no key at all, retrieval stays keyword-based
   // and the agents return their honest structured no-LLM fallback.
   GEMINI_API_KEY: z.string().optional(),
-  EMBEDDING_MODEL: stringWithDefault('text-embedding-004'),
+  EMBEDDING_MODEL: stringWithDefault('gemini-embedding-001'),
   // Advisor Q&A pipeline engine (Track 3, 2026-12-12): 'langgraph' runs the
   // intent → retrieval → corrective-retry → grounding-self-check StateGraph
   // (services/advisorGraph.ts); 'legacy' runs the original sequential
