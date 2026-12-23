@@ -90,7 +90,7 @@ function renderCard() {
   );
 }
 
-describe('DashboardMarketCard (আজকের বাজারদর)', () => {
+describe('DashboardMarketCard (সর্বশেষ বাজারদর (তারিখসহ))', () => {
   beforeEach(async () => {
     await changeAppLanguage('en');
     mockState.current = {
@@ -103,7 +103,7 @@ describe('DashboardMarketCard (আজকের বাজারদর)', () => {
   it('shows headline prices with unit and board date, linking to the market tab', () => {
     renderCard();
 
-    expect(screen.getByText("Today's market prices")).toBeInTheDocument();
+    expect(screen.getByText("Latest board prices (dated)")).toBeInTheDocument();
     expect(screen.getByText(/not live/i)).toBeInTheDocument();
 
     // Headline crops render with price range and the date the price came from.
@@ -134,7 +134,7 @@ describe('DashboardMarketCard (আজকের বাজারদর)', () => {
     await changeAppLanguage('bn');
     renderCard();
 
-    expect(screen.getByText('আজকের বাজারদর')).toBeInTheDocument();
+    expect(screen.getByText('সর্বশেষ বাজারদর (তারিখসহ)')).toBeInTheDocument();
     expect(screen.getByText('চাল')).toBeInTheDocument();
     expect(screen.getByText('সব ফসলের দাম')).toBeInTheDocument();
   });
@@ -150,7 +150,7 @@ describe('DashboardMarketCard (আজকের বাজারদর)', () => {
     mockState.current = { data: undefined, isPending: false, error: new Error('network down') };
     const { container } = renderCard();
 
-    expect(screen.queryByText("Today's market prices")).toBeNull();
+    expect(screen.queryByText("Latest board prices (dated)")).toBeNull();
     expect(container.firstChild).toBeNull();
   });
 

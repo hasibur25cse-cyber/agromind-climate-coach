@@ -59,7 +59,7 @@ describe('landing page shell', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
       'বাংলাদেশের কৃষকের জন্য স্মার্ট ফসল পরামর্শ',
     );
-    expect(screen.getByText(/অনুমান নয় — শুধু উৎসসহ বাস্তব তথ্য/)).toBeInTheDocument();
+    expect(screen.getByText(/ঝুঁকি ও দামের হিসাব উৎসসহ/)).toBeInTheDocument();
     expect(screen.getByText(/কোন তথ্যে ভরসা, আর কোথায় সীমা/)).toBeInTheDocument();
     expect(screen.getByText(/অনুমান না করা/)).toBeInTheDocument();
   });
