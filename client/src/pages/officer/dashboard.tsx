@@ -54,7 +54,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useToast } from '@/providers/ToastProvider';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { displayCrops } from '@/lib/crops';
-import { downloadCsv, formatDate, formatDateTime, formatNumber } from '@/lib/utils';
+import { downloadCsv, formatDate, formatDateTime, formatNumber, formatPhone } from '@/lib/utils';
 import type { Farm } from '@/api/types';
 
 export default function OfficerDashboardPage() {
@@ -376,7 +376,9 @@ export default function OfficerDashboardPage() {
                 </div>
                 {areaRiskQuery.data.farmsWithoutRiskData > 0 ? (
                   <p className="text-2xs text-muted-foreground">
-                    {t('officer.farmsWithoutRiskData', { count: areaRiskQuery.data.farmsWithoutRiskData })}
+                    {t('officer.farmsWithoutRiskData', {
+                      value: formatNumber(areaRiskQuery.data.farmsWithoutRiskData, i18n.language),
+                    })}
                   </p>
                 ) : null}
                 <div>
@@ -586,7 +588,7 @@ export default function OfficerDashboardPage() {
                     </div>
                     <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">{t('farm.owner.phone')}</dt>
-                    <dd className="max-w-[60%] text-end font-semibold">{summary?.contactPhone ?? t('common.notAvailable')}</dd>  
+                    <dd className="max-w-[60%] text-end font-semibold">{summary?.contactPhone ? formatPhone(summary.contactPhone) : t('common.notAvailable')}</dd>  
                     </div>
                     <div className="flex justify-between gap-3">
                       <dt className="text-muted-foreground">{t('common.createdAt')}</dt>
