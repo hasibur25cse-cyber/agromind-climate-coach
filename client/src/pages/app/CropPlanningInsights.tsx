@@ -8,6 +8,8 @@ import { PestImage, RiskPhoto } from '@/components/domain/ItemPhotos';
 import { useCropMarket, useCropPestRisks } from '@/api/hooks';
 import { YieldEstimator } from './YieldEstimator';
 import type { BilingualNote } from '@/api/types';
+import { formatDate, formatNumber } from '@/lib/utils';
+import { marketUnitLabel } from '@/lib/labels';
 
 /**
  * Round 2, Phase B2 (point 9): while the farmer plans a crop, show for that
@@ -81,9 +83,13 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
               <p className="text-sm">
                 <span className="font-medium">{t('planning.market.latestPrice')}: </span>
                 <span className="font-semibold text-primary">
-                  ৳{market.latestPrice.low}–{market.latestPrice.high}
+                  ৳{formatNumber(market.latestPrice.low, i18n.language)}–
+                  {formatNumber(market.latestPrice.high, i18n.language)}
                 </span>
-                <span className="text-muted-foreground"> / {market.latestPrice.unit}</span>
+                <span className="text-muted-foreground">
+                  {' '}
+                  / {marketUnitLabel(market.latestPrice.unit, i18n.language)}
+                </span>
               </p>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {market.latestPrice.market} · {t(`planning.market.${market.latestPrice.marketLevel}`)} ·{' '}
@@ -100,7 +106,7 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
                 ) : (
                   market.latestPrice.source
                 )}{' '}
-                · {market.latestPrice.priceDate}
+                · {formatDate(market.latestPrice.priceDate, i18n.language)}
               </p>
             </div>
           ) : null}
@@ -143,14 +149,20 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
                   {t('planning.market.estimateBadge')}
                 </span>
                 <span className="text-2xs text-muted-foreground">
-                  {t('planning.market.confidence')}: {market.estimate.confidence}
+                  {t('planning.market.confidence')}: {t(`planning.market.confidenceLevel.${market.estimate.confidence}`, { defaultValue: market.estimate.confidence })}
                 </span>
               </div>
               {market.estimate.horizons.map((horizon) => (
                 <p key={horizon.monthsAhead} className="mt-1.5 text-sm">
-                  {t('planning.market.estimateMonths', { count: horizon.monthsAhead })}: ৳{horizon.low}–
-                  {horizon.high}
-                  <span className="text-muted-foreground"> / {horizon.unit}</span>
+                  {t('planning.market.estimateMonths', {
+                    value: formatNumber(horizon.monthsAhead, i18n.language),
+                  })}
+                  : ৳{formatNumber(horizon.low, i18n.language)}–
+                  {formatNumber(horizon.high, i18n.language)}
+                  <span className="text-muted-foreground">
+                    {' '}
+                    / {marketUnitLabel(horizon.unit, i18n.language)}
+                  </span>
                   {directionArrow(horizon.direction) ? (
                     <span className="text-primary"> {directionArrow(horizon.direction)}</span>
                   ) : null}
@@ -172,7 +184,7 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
                 <p className="mt-0.5">
                   {market.exportInfo.group}
                   {market.exportInfo.groupValueUSD != null
-                    ? ` · $${market.exportInfo.groupValueUSD.toLocaleString('en-US')}`
+                    ? ` · $${formatNumber(market.exportInfo.groupValueUSD, i18n.language)}`
                     : ''}{' '}
                   · {market.exportInfo.fiscalYear}
                   {market.exportInfo.topDestinations.length > 0
@@ -214,7 +226,7 @@ export function CropPlanningInsights({ cropKey }: { cropKey: string | null }) {
                       <PestImage
                         pestNameEn={pest.name}
                         cropKey={cropKey}
-                        alt={pest.nameBn}
+                        alt={bn ? pest.nameBn : pest.name}
                         className="h-14 w-14"
                       />
                       <div className="min-w-0">

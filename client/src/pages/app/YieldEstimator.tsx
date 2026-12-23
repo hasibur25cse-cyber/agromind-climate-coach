@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Scale } from 'lucide-react';
 import { useCropYield } from '@/api/hooks';
 import { estimateYield, type LandUnit } from '@/lib/yieldEstimate';
+import { formatDate, formatNumber } from '@/lib/utils';
 
 /**
  * Yield estimator (plan 2, track ৩): land amount × verified BBS national
@@ -54,7 +55,7 @@ export function YieldEstimator({ cropKey }: { cropKey: string | null }) {
   const amountInvalid = amount.trim() !== '' && !(Number(amount) > 0);
 
   const fmt = (value: number, digits = 0): string =>
-    value.toLocaleString(bn ? 'bn-BD' : 'en-US', {
+    formatNumber(value, i18n.language, {
       minimumFractionDigits: digits,
       maximumFractionDigits: digits,
     });
@@ -114,6 +115,8 @@ export function YieldEstimator({ cropKey }: { cropKey: string | null }) {
         ) : null}
       </div>
 
+      <p className="mt-1.5 text-xs text-muted-foreground">{t('yield.unitNote')}</p>
+
       {amountInvalid ? (
         <p role="alert" className="mt-2 text-xs font-medium text-destructive">{t('yield.amountInvalid')}</p>
       ) : null}
@@ -141,7 +144,7 @@ export function YieldEstimator({ cropKey }: { cropKey: string | null }) {
               </p>
               <p className="text-xs text-muted-foreground">
                 {t('yield.incomePriceNote', {
-                  date: info.incomePrice.priceDate,
+                  date: formatDate(info.incomePrice.priceDate, i18n.language),
                   low: fmt(info.incomePrice.low),
                   high: fmt(info.incomePrice.high),
                 })}

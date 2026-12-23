@@ -25,7 +25,7 @@ import { useAddCropCareLog, useCropCareLog, useDeleteCropCareLog, useFarm, useRi
 import type { CareLogType, RiskItem } from '@/api/types';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { useToast } from '@/providers/ToastProvider';
-import { daysUntil, formatDate } from '@/lib/utils';
+import { daysUntil, formatDate, formatNumber } from '@/lib/utils';
 import { cropEntryId } from '@/lib/crops';
 import { cropImagePath } from '@/components/domain/CropImage';
 import { countdownText } from './MyCropsSections';
@@ -94,11 +94,11 @@ export default function CropDetailPage() {
   if (entry.nextTask && taskDays !== null) {
     const task = t(`cropTask.${entry.nextTask.type}`);
     if (taskDays < 0) {
-      recommendations.push(t('cropDetail.reco.taskOverdue', { task, count: -taskDays }));
+      recommendations.push(t('cropDetail.reco.taskOverdue', { task, value: formatNumber(-taskDays, i18n.language) }));
     } else if (taskDays === 0) {
       recommendations.push(t('cropDetail.reco.taskToday', { task }));
     } else if (taskDays <= 3) {
-      recommendations.push(t('cropDetail.reco.taskSoon', { task, count: taskDays }));
+      recommendations.push(t('cropDetail.reco.taskSoon', { task, value: formatNumber(taskDays, i18n.language) }));
     } else {
       recommendations.push(
         t('cropDetail.reco.taskPlanned', { task, date: formatDate(entry.nextTask.date, i18n.language) }),
@@ -117,7 +117,7 @@ export default function CropDetailPage() {
   }
 
   const harvestDays = daysUntil(entry.expectedHarvestDate);
-  const harvestText = harvestDays !== null ? countdownText(t, harvestDays) : null;
+  const harvestText = harvestDays !== null ? countdownText(t, harvestDays, i18n.language) : null;
   const cropBanner = cropImagePath(null, entry.name);
 
   const submitCareLog = async (event: FormEvent<HTMLFormElement>) => {
@@ -186,7 +186,7 @@ export default function CropDetailPage() {
               <span className="block text-xs text-muted-foreground">{t('farm.crops.area')}</span>
               <span className="block text-sm font-bold">
                 {entry.areaValue !== undefined && entry.areaValue !== null
-                  ? `${entry.areaValue} ${t(`units.${entry.areaUnit ?? 'decimal'}`)}`
+                  ? `${formatNumber(entry.areaValue, i18n.language, { maximumFractionDigits: 10 })} ${t(`units.${entry.areaUnit ?? 'decimal'}`)}`
                   : t('common.notAvailable')}
               </span>
             </span>
@@ -225,7 +225,7 @@ export default function CropDetailPage() {
           </CardHeader>
           <CardContent>
             <p className="text-sm font-semibold">
-              {taskDays !== null ? countdownText(t, taskDays) ?? t('common.notAvailable') : t('common.notAvailable')}
+              {taskDays !== null ? countdownText(t, taskDays, i18n.language) ?? t('common.notAvailable') : t('common.notAvailable')}
             </p>
             {entry.nextTask.note ? (
               <p className="mt-1 text-sm text-muted-foreground">{entry.nextTask.note}</p>

@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useMarketCrops } from '@/api/hooks';
 import type { MarketCropSummary } from '@/api/types';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
+import { marketUnitLabel } from '@/lib/labels';
 
 /**
  * Dashboard "আজকের বাজার" (Today's Market) headline-price card.
@@ -21,12 +22,6 @@ import { cn, formatDate, formatNumber } from '@/lib/utils';
 
 const HEADLINE_KEYS = ['rice', 'potato', 'onion', 'lentil', 'chilli'];
 const MAX_ROWS = 5;
-
-function unitLabel(unit: string, language: string): string {
-  if (unit === 'litre') return language === 'en' ? 'litre' : 'লিটার';
-  if (unit === 'kg') return language === 'en' ? 'kg' : 'কেজি';
-  return unit;
-}
 
 function pickHeadlineCrops(crops: MarketCropSummary[]): MarketCropSummary[] {
   const priced = crops.filter((crop) => crop.latestPrice !== null);
@@ -83,7 +78,7 @@ function MarketRow({ crop, language }: { crop: MarketCropSummary; language: stri
                   <>
                     ৳{formatNumber(levelPrice.low, language)}–{formatNumber(levelPrice.high, language)}
                     <span className="ms-1 text-xs font-medium text-muted-foreground">
-                      / {unitLabel(levelPrice.unit, language)}
+                      / {marketUnitLabel(levelPrice.unit, language)}
                     </span>
                   </>
                 ) : (

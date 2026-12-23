@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useImpact } from '@/api/hooks';
 import type { Farm, RiskSnapshot, User } from '@/api/types';
+import { formatNumber } from '@/lib/utils';
 
 /**
  * Showcase cards requested 2026-12-16 (demo-mode companion features):
@@ -15,7 +16,7 @@ import type { Farm, RiskSnapshot, User } from '@/api/types';
  */
 
 export function FloodRiskCard({ snapshot, farmId }: { snapshot?: RiskSnapshot; farmId?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const heavyRain = snapshot?.risks.find((risk) => risk.riskType === 'heavy_rain');
   const level = heavyRain?.level ?? 'unknown';
   const rainfall = heavyRain?.inputs?.rainfall7dMm;
@@ -44,7 +45,7 @@ export function FloodRiskCard({ snapshot, farmId }: { snapshot?: RiskSnapshot; f
         ) : null}
         {typeof rainfall === 'number' ? (
           <p className="text-muted-foreground">
-            {t('showcase.flood.rainfall', { value: rainfall })}
+            {t('showcase.flood.rainfall', { value: formatNumber(rainfall, i18n.language) })}
           </p>
         ) : null}
         <p className="text-xs leading-6 text-muted-foreground">{t('showcase.flood.sourceNote')}</p>
@@ -59,7 +60,7 @@ export function FloodRiskCard({ snapshot, farmId }: { snapshot?: RiskSnapshot; f
 }
 
 export function FarmerCard({ user, farms }: { user?: User | null; farms: Farm[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const crops = [...new Set(farms.map((farm) => farm.crop?.name).filter(Boolean))];
   const totalLand = farms.reduce((sum, farm) => sum + (farm.sizeInDecimal ?? 0), 0);
   const year = user?.createdAt ? new Date(user.createdAt).getFullYear() : null;
@@ -75,22 +76,28 @@ export function FarmerCard({ user, farms }: { user?: User | null; farms: Farm[] 
         <p className="flex items-center gap-1.5 text-muted-foreground">
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
           {user?.district ?? farms[0]?.district ?? t('showcase.farmerCard.noDistrict')}
-          {year ? ` · ${t('showcase.farmerCard.memberSince', { year })}` : ''}
+          {year
+            ? ` · ${t('showcase.farmerCard.memberSince', {
+                year: formatNumber(year, i18n.language, { useGrouping: false }),
+              })}`
+            : ''}
         </p>
         <dl className="grid grid-cols-3 gap-3 text-center">
           <div className="rounded-xl border border-border/70 p-3">
             <dt className="text-xs text-muted-foreground">{t('showcase.farmerCard.farms')}</dt>
-            <dd className="text-lg font-bold">{farms.length}</dd>
+            <dd className="text-lg font-bold">{formatNumber(farms.length, i18n.language)}</dd>
           </div>
           <div className="rounded-xl border border-border/70 p-3">
             <dt className="text-xs text-muted-foreground">{t('showcase.farmerCard.land')}</dt>
             <dd className="text-lg font-bold">
-              {totalLand > 0 ? `${totalLand} ${t('showcase.farmerCard.decimal')}` : '—'}
+              {totalLand > 0
+                ? `${formatNumber(totalLand, i18n.language, { maximumFractionDigits: 2 })} ${t('showcase.farmerCard.decimal')}`
+                : '—'}
             </dd>
           </div>
           <div className="rounded-xl border border-border/70 p-3">
             <dt className="text-xs text-muted-foreground">{t('showcase.farmerCard.crops')}</dt>
-            <dd className="text-lg font-bold">{crops.length}</dd>
+            <dd className="text-lg font-bold">{formatNumber(crops.length, i18n.language)}</dd>
           </div>
         </dl>
         {crops.length > 0 ? (
@@ -114,7 +121,7 @@ export function FarmerCard({ user, farms }: { user?: User | null; farms: Farm[] 
 }
 
 export function ImpactDashboardCard({ farmId }: { farmId?: string }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const impactQuery = useImpact(farmId);
   const data = impactQuery.data;
   const isEmpty =
@@ -141,21 +148,21 @@ export function ImpactDashboardCard({ farmId }: { farmId?: string }) {
             <dl className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-xl border border-border/70 p-3">
                 <dt className="text-xs text-muted-foreground">{t('showcase.impactDash.alerts')}</dt>
-                <dd className="text-lg font-bold">{data.totalAlertsSent}</dd>
+                <dd className="text-lg font-bold">{formatNumber(data.totalAlertsSent, i18n.language)}</dd>
               </div>
               <div className="rounded-xl border border-border/70 p-3">
                 <dt className="text-xs text-muted-foreground">{t('showcase.impactDash.advice')}</dt>
-                <dd className="text-lg font-bold">{data.adviceGivenCount}</dd>
+                <dd className="text-lg font-bold">{formatNumber(data.adviceGivenCount, i18n.language)}</dd>
               </div>
               <div className="rounded-xl border border-border/70 p-3">
                 <dt className="text-xs text-muted-foreground">{t('showcase.impactDash.feedback')}</dt>
-                <dd className="text-lg font-bold">{data.feedbackRecordedCount}</dd>
+                <dd className="text-lg font-bold">{formatNumber(data.feedbackRecordedCount, i18n.language)}</dd>
               </div>
             </dl>
             <p className="text-muted-foreground">
-              {t('showcase.impactDash.followed')}: {data.actionsFollowedSummary.yes} ·{' '}
-              {t('impact.followedPartly')}: {data.actionsFollowedSummary.partly} ·{' '}
-              {t('impact.followedNo')}: {data.actionsFollowedSummary.no}
+              {t('showcase.impactDash.followed')}: {formatNumber(data.actionsFollowedSummary.yes, i18n.language)} ·{' '}
+              {t('impact.followedPartly')}: {formatNumber(data.actionsFollowedSummary.partly, i18n.language)} ·{' '}
+              {t('impact.followedNo')}: {formatNumber(data.actionsFollowedSummary.no, i18n.language)}
             </p>
           </>
         ) : null}

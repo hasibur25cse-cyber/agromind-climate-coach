@@ -23,7 +23,7 @@ import { useArchiveCrop, useCropCatalog, useUpdateFarm } from '@/api/hooks';
 import { SearchableSelect } from '@/components/common/SearchableSelect';
 import type { CropStage, CropTaskType, Farm, FarmCropEntry, FarmCropInput } from '@/api/types';
 import { useToast } from '@/providers/ToastProvider';
-import { cn, daysUntil, formatDate } from '@/lib/utils';
+import { cn, daysUntil, formatDate, formatNumber, formatPhone } from '@/lib/utils';
 import { cropEntryId, displayCrops } from '@/lib/crops';
 import { countdownText } from './MyCropsSections';
 
@@ -432,7 +432,9 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
         <span className="flex items-center gap-1.5">
           <Phone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           <span className="text-muted-foreground">{t('farm.owner.phone')}</span>
-          <span className="font-semibold">{farm.ownerPhone ?? t('common.notAvailable')}</span>
+          <span className="font-semibold">
+            {farm.ownerPhone ? formatPhone(farm.ownerPhone) : t('common.notAvailable')}
+          </span>
         </span>
         <Button variant="ghost" size="sm" onClick={() => setOwnerOpen(true)}>
           <Pencil className="h-4 w-4" aria-hidden="true" />
@@ -451,7 +453,7 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
             const id = display.id;
             const taskDays = daysUntil(entry.nextTask?.date);
             const harvestDays = daysUntil(entry.expectedHarvestDate);
-            const taskText = countdownText(t, taskDays);
+            const taskText = countdownText(t, taskDays, i18n.language);
             const body = (
               <>
                 <div className="flex items-start gap-3">
@@ -463,7 +465,7 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
                         <span className="ms-1.5 text-xs font-semibold text-muted-foreground">({entry.variety})</span>
                       ) : null}
                     </p>
-                    <p className="truncate text-xs text-muted-foreground">{farm.name}</p>
+                    <p className="truncate text-xs text-muted-foreground" title={farm.name}>{farm.name}</p>
                   </div>
                   {entry.stage ? <CropStageBadge stage={entry.stage} className="shrink-0" /> : null}
                   {display.legacy ? (
@@ -477,7 +479,8 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
                     <div className="flex items-center justify-between gap-2">
                       <dt className="text-muted-foreground">{t('farm.crops.area')}</dt>
                       <dd className="font-semibold">
-                        {entry.areaValue} {t(`units.${entry.areaUnit ?? 'decimal'}`)}
+                        {formatNumber(entry.areaValue, i18n.language, { maximumFractionDigits: 10 })}{' '}
+                        {t(`units.${entry.areaUnit ?? 'decimal'}`)}
                       </dd>
                     </div>
                   ) : null}
@@ -510,10 +513,10 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
                       <dt className="text-muted-foreground">{t('myCrops.harvest')}</dt>
                       <dd className="font-semibold">
                         {harvestDays < 0
-                          ? t('myCrops.overdueBy', { count: -harvestDays })
+                          ? t('myCrops.overdueBy', { value: formatNumber(-harvestDays, i18n.language) })
                           : harvestDays === 0
                             ? t('myCrops.dueToday')
-                            : t('myCrops.harvestIn', { count: harvestDays })}
+                            : t('myCrops.harvestIn', { value: formatNumber(harvestDays, i18n.language) })}
                       </dd>
                     </div>
                   ) : null}
@@ -570,13 +573,18 @@ export function FarmCropsSection({ farm }: { farm: Farm }) {
                       ) : null}
                     </span>
                     <span className="text-muted-foreground">
-                      {t('farm.history.seasonLabel')}: {t(`season.${archived.season}`)} · {archived.year}
+                      {t('farm.history.seasonLabel')}: {t(`season.${archived.season}`)} ·{' '}
+                      {formatNumber(archived.year, i18n.language, { useGrouping: false })}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
                     {archived.areaValue !== undefined && archived.areaValue !== null ? (
                       <span>
-                        {t('farm.crops.area')}: {archived.areaValue} {t(`units.${archived.areaUnit ?? 'decimal'}`)}
+                        {t('farm.crops.area')}:{' '}
+                        {formatNumber(archived.areaValue, i18n.language, {
+                          maximumFractionDigits: 10,
+                        })}{' '}
+                        {t(`units.${archived.areaUnit ?? 'decimal'}`)}
                       </span>
                     ) : null}
                     {archived.plantingDate ? (

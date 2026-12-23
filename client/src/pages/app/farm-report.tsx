@@ -15,7 +15,7 @@ import {
 import type { FarmCropEntry, MarketCropSummary } from '@/api/types';
 import { displayCrops } from '@/lib/crops';
 import { estimateYield, type LandUnit } from '@/lib/yieldEstimate';
-import { formatDate, formatNumber } from '@/lib/utils';
+import { formatDate, formatNumber, formatPhone } from '@/lib/utils';
 import { soilTypeLabel, waterSourceLabel } from '@/lib/labels';
 import { usePageTitle } from '@/hooks/usePageTitle';
 
@@ -323,7 +323,7 @@ export default function FarmReportPage() {
               <Row
                 key={officer.id}
                 label={officer.name}
-                value={officer.phone ?? t('report.noData')}
+                value={officer.phone ? formatPhone(officer.phone) : t('report.noData')}
               />
             ))
           )}

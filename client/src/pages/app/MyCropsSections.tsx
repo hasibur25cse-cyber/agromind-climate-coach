@@ -12,18 +12,19 @@ import {
   CROP_CARD_TONES,
   CROP_TILE_TONES,
 } from '@/lib/crops';
-import { daysUntil, formatDate } from '@/lib/utils';
+import { daysUntil, formatDate, formatNumber } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 
 /** "আর ২ দিন" / "আজই" / overdue — always computed from the stored date. */
 export function countdownText(
   t: (key: string, options?: Record<string, unknown>) => string,
   days: number | null,
+  language = 'bn',
 ): string | null {
   if (days === null) return null;
-  if (days < 0) return t('myCrops.overdueBy', { count: -days });
+  if (days < 0) return t('myCrops.overdueBy', { value: formatNumber(-days, language) });
   if (days === 0) return t('myCrops.dueToday');
-  return t('myCrops.inDays', { count: days });
+  return t('myCrops.inDays', { value: formatNumber(days, language) });
 }
 
 function cropHref(farm: Farm, cropId: string | null): string {
@@ -88,9 +89,9 @@ export function TodayActivitiesSection({ farms }: { farms: Farm[] }) {
             <span className="block truncate text-xs text-muted-foreground">
               {farm.name} —{' '}
               {overdue
-                ? t('myCrops.overdueBy', { count: -days })
+                ? t('myCrops.overdueBy', { value: formatNumber(-days, i18n.language) })
                 : future
-                  ? `${t('myCrops.inDays', { count: days })}${activity.date ? ` · ${formatDate(activity.date, i18n.language)}` : ''}`
+                  ? `${t('myCrops.inDays', { value: formatNumber(days, i18n.language) })}${activity.date ? ` · ${formatDate(activity.date, i18n.language)}` : ''}`
                   : kind === 'stage-check'
                     ? t('todayActivities.stageCheckNote')
                     : t('myCrops.dueToday')}
@@ -173,7 +174,7 @@ export function MyCropsSection({ farms }: { farms: Farm[] }) {
             const entry = display.entry;
             const taskDays = daysUntil(entry.nextTask?.date);
             const harvestDays = daysUntil(entry.expectedHarvestDate);
-            const taskText = countdownText(t, taskDays);
+            const taskText = countdownText(t, taskDays, i18n.language);
             const tone = CROP_CARD_TONES[index % CROP_CARD_TONES.length];
             const tile = CROP_TILE_TONES[index % CROP_TILE_TONES.length];
             return (
@@ -219,10 +220,10 @@ export function MyCropsSection({ farms }: { farms: Farm[] }) {
                       <dt className="text-muted-foreground">{t('myCrops.harvest')}</dt>
                       <dd className="font-semibold">
                         {harvestDays < 0
-                          ? t('myCrops.overdueBy', { count: -harvestDays })
+                          ? t('myCrops.overdueBy', { value: formatNumber(-harvestDays, i18n.language) })
                           : harvestDays === 0
                             ? t('myCrops.dueToday')
-                            : t('myCrops.harvestIn', { count: harvestDays })}
+                            : t('myCrops.harvestIn', { value: formatNumber(harvestDays, i18n.language) })}
                       </dd>
                     </div>
                   ) : null}

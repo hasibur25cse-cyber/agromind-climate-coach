@@ -552,7 +552,7 @@ function ListingCard({
       </CardHeader>
       <CardContent className="space-y-3">
         {photoUrl ? (
-          <img src={photoUrl} alt={t('alt.listingPhoto', { title: listing.title })} className="max-h-56 w-full rounded-xl object-cover" loading="lazy" />
+          <img src={photoUrl} alt={t('alt.listingPhoto', { title: listing.title })} className="max-h-56 w-full rounded-xl object-cover" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
         ) : null}
         {listing.description ? <p className="text-sm leading-6">{listing.description}</p> : null}
 

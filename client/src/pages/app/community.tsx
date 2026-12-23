@@ -49,7 +49,7 @@ import { usePageTitle } from '@/hooks/usePageTitle';
 import { SaveButton } from '@/components/domain/SaveButton';
 import { api } from '@/api/endpoints';
 import { ApiError } from '@/lib/api';
-import { safeExternalUrl, safeImageSrc } from '@/lib/utils';
+import { formatNumber, safeExternalUrl, safeImageSrc } from '@/lib/utils';
 
 
 
@@ -214,7 +214,7 @@ function CommentsSection({ postId }: { postId: string }) {
 }
 
 function PostCard({ post }: { post: CommunityPost }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const { user } = useAuth();
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -311,6 +311,9 @@ function PostCard({ post }: { post: CommunityPost }) {
             alt={t('alt.communityPhoto', { name: post.author?.name ?? '' })}
             className="max-h-96 w-full rounded-xl object-cover"
             loading="lazy"
+            onError={(event) => {
+              event.currentTarget.style.display = 'none';
+            }}
           />
         ) : null}
 
@@ -368,7 +371,7 @@ function PostCard({ post }: { post: CommunityPost }) {
               onClick={() => setCommentsOpen((open) => !open)}
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              {t('community.post.commentCount', { count: post.commentCount })}
+              {t('community.post.commentCount', { value: formatNumber(post.commentCount, i18n.language) })}
             </Button>
             {isOwnPost ? (
               <Button
@@ -640,7 +643,7 @@ function Feed({ scope, emptyKey, query }: { scope: CommunityFeedScope; emptyKey:
  * shared plan note editable by the creator. Collapsed by default (A2 rule).
  */
 function CoopGroupCard({ group }: { group: CoopGroup }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { toast } = useToast();
   const joinLeave = useJoinLeaveCoopGroup();
   const updatePlan = useUpdateCoopGroupPlan();
@@ -677,7 +680,7 @@ function CoopGroupCard({ group }: { group: CoopGroup }) {
               </span>
               <span className="inline-flex items-center gap-1">
                 <Users className="h-3 w-3" aria-hidden="true" />
-                {t('community.groups.members', { count: group.memberCount })}
+                {t('community.groups.members', { value: formatNumber(group.memberCount, i18n.language) })}
               </span>
               {group.isCreator ? <Badge variant="accent">{t('community.groups.creator')}</Badge> : null}
               {group.isMember && !group.isCreator ? (

@@ -223,7 +223,13 @@ export default function SettingsPage() {
     deleteMutation.mutate();
   };
 
-  if (!user) return null;
+  if (!user) {
+    return (
+      <p className="py-10 text-center text-sm text-muted-foreground" role="status">
+        {t('common.loading')}
+      </p>
+    );
+  }
 
   return (
     <>

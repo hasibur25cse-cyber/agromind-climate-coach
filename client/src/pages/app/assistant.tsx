@@ -28,7 +28,7 @@ import { DiagnoseCard } from './DiagnoseCard';
 import { OcrFertilizerCard } from './OcrFertilizerCard';
 import { VoiceQuestionButton } from './VoiceQuestionButton';
 import { mergeTranscript } from '@/lib/speech';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import { getApiErrorMessage } from '@/lib/errors';
 import { useOptionalAuth } from '@/providers/AuthProvider';
 import { clearChatHistory, loadChatHistory, saveChatHistory } from '@/lib/chatHistory';
@@ -286,8 +286,8 @@ export default function AssistantPage() {
                 item.daysUntil === 0
                   ? t('assistant.today')
                   : item.daysUntil > 0
-                    ? t('assistant.inDays', { count: item.daysUntil })
-                    : t('assistant.overdueDays', { count: -item.daysUntil });
+                    ? t('assistant.inDays', { value: formatNumber(item.daysUntil, language) })
+                    : t('assistant.overdueDays', { value: formatNumber(-item.daysUntil, language) });
               return `• ${item.cropName} — ${t(`cropTask.${item.taskType}`)} · ${when}`;
             })
             .join('\n');
@@ -465,7 +465,7 @@ export default function AssistantPage() {
             </div>
           ) : null}
           <Card>
-            <CardContent className="flex flex-col gap-3 p-4">
+            <CardContent className="flex flex-col gap-3 p-4" role="log" aria-live="polite" aria-label={t('assistant.title')}>
               {messages.map((message) => (
                 <div
                   key={message.id}
@@ -548,7 +548,7 @@ export default function AssistantPage() {
                 );
               })()}
               {busyAction ? (
-                <p className="self-start text-sm text-muted-foreground">{t('assistant.thinking')}</p>
+                <p className="self-start text-sm text-muted-foreground" role="status">{t('assistant.thinking')}</p>
               ) : null}
               <div ref={bottomRef} />
             </CardContent>

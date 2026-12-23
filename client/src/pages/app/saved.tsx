@@ -81,6 +81,11 @@ export default function SavedPage() {
           icon={Bookmark}
           title={t('extras.savedEmptyTitle')}
           description={t('extras.savedEmptyBody')}
+          action={
+            <Button asChild variant="outline">
+              <Link to="/app/community">{t('nav.community')}</Link>
+            </Button>
+          }
         />
       ) : (
         <div className="space-y-4">

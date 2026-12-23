@@ -48,10 +48,12 @@ import type {
   MarketPriceHistoryPoint,
 } from '@/api/types';
 import { cn, formatDate, formatNumber } from '@/lib/utils';
+import { marketUnitLabel } from '@/lib/labels';
 import { MarketForecastCard } from '@/components/domain/viz/InsightsCards';
 import { EXPORT_CHECKLIST, EXPORT_CHECKLIST_STORAGE_KEY } from '@/lib/exportChecklist';
 import { ShareButtons } from '@/components/common/ShareButtons';
 import { ListenButton } from '@/components/common/ListenButton';
+import { usePageTitle } from '@/hooks/usePageTitle';
 
 /**
  * Crop Market tab (Round 2, Phase B1 — plan point 1).
@@ -104,12 +106,6 @@ function cropName(crop: { nameEn: string; nameBn: string }, language: string): s
   return language === 'en' ? crop.nameEn : crop.nameBn;
 }
 
-function unitLabel(unit: string, language: string): string {
-  if (unit === 'litre') return language === 'en' ? 'litre' : 'লিটার';
-  if (unit === 'kg') return language === 'en' ? 'kg' : 'কেজি';
-  return unit;
-}
-
 function PriceRange({
   low,
   high,
@@ -127,7 +123,7 @@ function PriceRange({
     <span className={cn('font-bold', className)}>
       ৳{formatNumber(low, language)}–{formatNumber(high, language)}
       <span className="ms-1 text-xs font-medium text-muted-foreground">
-        / {unitLabel(unit, language)}
+        / {marketUnitLabel(unit, language)}
       </span>
     </span>
   );
@@ -231,7 +227,7 @@ function HistoryTooltip({
       <p className="font-semibold">{formatDate(point.priceDate, language)}</p>
       <p>
         ৳{formatNumber(point.low, language)}–{formatNumber(point.high, language)} /{' '}
-        {unitLabel(point.unit, language)}
+        {marketUnitLabel(point.unit, language)}
       </p>
       <p className="text-muted-foreground">
         {t(`market.tab.${point.marketLevel}`)} · {point.market}
@@ -409,10 +405,10 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <ShareButtons
                 title={`${t('share.marketTitle')}: ${cropName(detail, language)}`}
-                body={`${price.low === price.high ? price.low : `${price.low}–${price.high}`} ৳/${price.unit} · ${price.market} · ${t('market.tab.priceAsOf')}: ${formatDate(price.priceDate, language)} · ${t('common.source')}: ${price.source}`}
+                body={`৳${price.low === price.high ? formatNumber(price.low, language) : `${formatNumber(price.low, language)}–${formatNumber(price.high, language)}`}/${marketUnitLabel(price.unit, language)} · ${price.market} · ${t('market.tab.priceAsOf')}: ${formatDate(price.priceDate, language)} · ${t('common.source')}: ${price.source}`}
               />
               <ListenButton
-                text={`${cropName(detail, language)}. ${price.low === price.high ? price.low : `${price.low} ${price.high}`} ৳/${price.unit}. ${price.market}. ${t('market.tab.priceAsOf')}: ${formatDate(price.priceDate, language)}. ${t('common.source')}: ${price.source}.`}
+                text={`${cropName(detail, language)}. ৳${price.low === price.high ? formatNumber(price.low, language) : `${formatNumber(price.low, language)}–${formatNumber(price.high, language)}`}/${marketUnitLabel(price.unit, language)}. ${price.market}. ${t('market.tab.priceAsOf')}: ${formatDate(price.priceDate, language)}. ${t('common.source')}: ${price.source}.`}
               />
             </div>
           ) : null}
@@ -780,6 +776,7 @@ function ExportChecklistSection() {
 
 export default function MarketPage() {
   const { t, i18n } = useTranslation();
+  usePageTitle(t('market.tab.title'));
   const { toast } = useToast();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [cropSearch, setCropSearch] = useState('');

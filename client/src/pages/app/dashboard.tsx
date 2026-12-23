@@ -328,9 +328,10 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             {adviceQuery.isPending ? (
-              <div className="space-y-3" aria-hidden="true">
+              <div className="space-y-3" role="status" aria-busy="true">
+                <span className="sr-only">{t('common.loading')}</span>
                 {[0, 1, 2].map((index) => (
-                  <div key={index} className="h-16 animate-pulse rounded-lg bg-muted" />
+                  <div key={index} className="h-16 animate-pulse rounded-lg bg-muted" aria-hidden="true" />
                 ))}
               </div>
             ) : adviceActions.length > 0 ? (
