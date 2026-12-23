@@ -110,6 +110,12 @@ function isSuperAdminEmail(email: string): boolean {
   return Boolean(configured) && configured!.trim().toLowerCase() === email.trim().toLowerCase();
 }
 
+async function hasOtherAdmin(excludeId?: string): Promise<boolean> {
+  try {
+    return Boolean(await User.exists({ role: 'admin', ...(excludeId ? { _id: { $ne: excludeId } } : {}) }));
+  } catch { return true; } // fail-closed: doubt means no promotion
+}
+
 function signToken(payload: JwtPayload): string {
   // Algorithm pinned to match the verify allowlist in middleware/auth.ts.
   return jwt.sign(payload, env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '7d' });
@@ -165,7 +171,7 @@ router.post(
         email,
         passwordHash,
         // The configured super-admin email always registers as admin.
-        role: isSuperAdminEmail(email) && !(await User.exists({ role: 'admin' }).catch(() => null)) ? 'admin' : role,
+        role: isSuperAdminEmail(email) && !(await hasOtherAdmin()) ? 'admin' : role,
         language,
         phone,
         district: canonicalDistrict,
@@ -234,7 +240,7 @@ router.post(
 
       // The configured super-admin email always holds the admin role,
       // even if the account was first created as farmer/officer.
-      if (isSuperAdminEmail(user.email) && user.role !== 'admin') {
+      if (isSuperAdminEmail(user.email) && user.role !== 'admin' && !(await hasOtherAdmin(user.id))) {
         // Targeted $set: user.save() re-validates the whole document and a
         // legacy account shape would make login itself fail.
         await User.findByIdAndUpdate(user.id, {

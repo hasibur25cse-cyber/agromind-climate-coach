@@ -181,9 +181,12 @@ router.patch(
       if (input.costAmount !== undefined) plan.costAmount = input.costAmount;
       if (input.researchLinks !== undefined) plan.researchLinks = input.researchLinks;
       if (input.status !== undefined) plan.status = input.status;
-      // Keep status and progress in sync both ways.
+      // Explicit status wins so a completed plan can be reopened.
+      if (input.status !== undefined && input.status !== 'completed' && plan.progressPercent === 100) {
+        plan.progressPercent = 95;
+      }
       if (plan.status === 'completed') plan.progressPercent = 100;
-      if (plan.progressPercent === 100) plan.status = 'completed';
+      else if (plan.progressPercent === 100 && input.progressPercent !== undefined) plan.status = 'completed';
       plan.completedAt =
         plan.status === 'completed' ? (plan.completedAt ?? new Date()) : null;
       await plan.save();

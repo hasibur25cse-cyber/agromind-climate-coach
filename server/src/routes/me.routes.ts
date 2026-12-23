@@ -123,6 +123,17 @@ router.patch(
               'INVALID_DISTRICT',
             );
           }
+          if (
+            req.user!.role === 'officer' &&
+            req.user!.officerApproved &&
+            resolved.canonical !== resolveDistrict(req.user!.district)?.canonical
+          ) {
+            throw new AppError(
+              'Approved officers cannot change their district — ask an admin',
+              403,
+              'DISTRICT_CHANGE_REQUIRES_ADMIN',
+            );
+          }
           set.district = resolved.canonical;
         }
       }

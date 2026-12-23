@@ -215,7 +215,19 @@ router.get(
 
       let filter: Record<string, unknown>;
       if (scope === 'advice') {
-        filter = { section: 'officer-advice' };
+        if (req.user!.role === 'admin') {
+          filter = { section: 'officer-advice' };
+        } else {
+          const clauses = districtMatchClauses(req.user!.district);
+          filter = {
+            section: 'officer-advice',
+            $or: [
+              { scope: { $ne: 'region' } },
+              { author: req.user!.id },
+              ...(clauses.length ? [{ scope: 'region', $or: clauses }] : []),
+            ],
+          };
+        }
       } else if (scope === 'region') {
         const clauses = districtMatchClauses(req.user!.district);
         if (clauses.length === 0) {
