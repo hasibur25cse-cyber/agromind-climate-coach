@@ -90,7 +90,7 @@ describe('CropPlanningInsights (Round 2, point 9)', () => {
   it('shows the market panel with price, demand and a labelled estimate', () => {
     render(<CropPlanningInsights cropKey="rice" />);
     expect(screen.getByText('Market outlook')).toBeTruthy();
-    expect(screen.getByText(/1450/)).toBeTruthy();
+    expect(screen.getByText(/1,450/)).toBeTruthy();
     expect(screen.getByText(/Demand now/)).toBeTruthy();
     expect(screen.getByText('Estimate')).toBeTruthy();
     expect(screen.getByText(/Based on last season price pattern/)).toBeTruthy();

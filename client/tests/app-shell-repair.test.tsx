@@ -53,13 +53,15 @@ describe('app shell repair regressions', () => {
 
   it('titles farm, crop and report detail routes honestly (not Dashboard)', () => {
     const { unmount } = renderShell('/app/farms/f1');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Farm details');
+    // Header title is a <p>, not an <h1>: each page owns the single H1.
+    expect(screen.getByText('Farm details')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
     unmount();
     const second = renderShell('/app/farms/f1/crops/c1');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('My Crops');
+    expect(screen.getByText('My Crops')).toBeTruthy();
     second.unmount();
     renderShell('/app/farms/f1/report');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Farm report');
+    expect(screen.getByText('Farm report')).toBeTruthy();
   });
 
   it('shows exactly one offline banner inside the shell', () => {

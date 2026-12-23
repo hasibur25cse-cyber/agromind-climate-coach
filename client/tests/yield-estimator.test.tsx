@@ -75,7 +75,7 @@ describe('YieldEstimator', () => {
     expect(screen.getByText(/ফলনের আনুমানিক হিসাব/)).toBeTruthy();
     expect(screen.getByText(/আনুমানিক ফলন:/)).toBeTruthy();
     expect(screen.getByText(/সম্ভাব্য আয়/)).toBeTruthy();
-    expect(screen.getByText(/2026-11-25/)).toBeTruthy();
+    expect(screen.getByText(/২৫ নভেম্বর, ২০২৬/)).toBeTruthy();
     expect(screen.getByText(/এটি আনুমানিক হিসাব — বাস্তব পূর্বাভাস নয়/)).toBeTruthy();
   });
 

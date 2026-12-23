@@ -71,7 +71,7 @@ describe('NotificationBell', () => {
     );
 
     const badge = await screen.findByTestId('notification-badge');
-    expect(badge).toHaveTextContent('1');
+    expect(badge).toHaveTextContent('১');
 
     fireEvent.click(screen.getByRole('button', { name: /নোটিফিকেশন/ }));
     expect(await screen.findByText('জাতীয় ঘোষণা')).toBeInTheDocument();
