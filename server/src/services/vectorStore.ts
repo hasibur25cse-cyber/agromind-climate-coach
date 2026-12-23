@@ -260,6 +260,8 @@ export interface IngestionDeps {
   dedupThreshold?: number;
   /** Round 3 Track A: semantic chunking of long texts (default env). */
   semanticChunking?: boolean;
+  /** Progress callback for long admin re-ingest runs (counts so far). */
+  onProgress?: (progress: { total: number; embedded: number; skipped: number }) => void;
 }
 
 export interface IngestionResult {
@@ -320,9 +322,14 @@ export async function ingestVerifiedChunks(deps: IngestionDeps = {}): Promise<In
     const embedding = await embed(unit.text, 'RETRIEVAL_DOCUMENT');
     if (!embedding) {
       skipped += 1;
-      continue;
+    } else {
+      embeddedUnits.push({ ...unit, embedding });
     }
-    embeddedUnits.push({ ...unit, embedding });
+    deps.onProgress?.({
+      total: chunks.length,
+      embedded: embeddedUnits.length,
+      skipped,
+    });
   }
 
   const { kept, duplicates } = dedupChunksByEmbedding(
