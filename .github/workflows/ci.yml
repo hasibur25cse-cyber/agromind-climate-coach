@@ -1,6 +1,7 @@
 name: CI
 
 # Free GitHub Actions checks for every push and pull request.
+# Secrets: zero-dependency scan for committed credentials (no install).
 # Client: typecheck + tests + production build.
 # Server: build + tests (in-memory MongoDB needs a writable TMPDIR and a
 # longer per-test timeout, same as local runs on the dev VM).
@@ -17,6 +18,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    name: Secret scanning
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Scan tracked files for committed secrets
+        run: node scripts/check-secrets.mjs
+
   client:
     name: Client (typecheck, test, build)
     runs-on: ubuntu-latest
