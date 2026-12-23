@@ -96,4 +96,12 @@ export function seasonLabel(t: Translate, value: string | null | undefined): str
   return value.trim();
 }
 
+/** Market price unit token (`kg`/`litre`) in the UI language; unknown
+ * units pass through unchanged (they come from the verified board data). */
+export function marketUnitLabel(unit: string, language: string): string {
+  if (unit === 'litre') return language === 'en' ? 'litre' : 'লিটার';
+  if (unit === 'kg') return language === 'en' ? 'kg' : 'কেজি';
+  return unit;
+}
+
 export { SEASONS };

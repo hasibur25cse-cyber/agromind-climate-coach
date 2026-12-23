@@ -33,6 +33,19 @@ export function formatDate(
   }
 }
 
+/** Display-only grouping for Bangladeshi mobile numbers:
+ * `01712345678` -> `01712-345678`, `+8801712345678` -> `+880 1712-345678`.
+ * Anything else is returned unchanged; `tel:` links keep the raw number. */
+export function formatPhone(value: string | null | undefined): string {
+  if (!value) return '';
+  const trimmed = value.trim();
+  const local = /^(01\d{3})(\d{6})$/.exec(trimmed);
+  if (local) return `${local[1]}-${local[2]}`;
+  const intl = /^\+880(1\d{3})(\d{6})$/.exec(trimmed);
+  if (intl) return `+880 ${intl[1]}-${intl[2]}`;
+  return trimmed;
+}
+
 export function daysUntil(dateLike?: string | Date | null): number | null {
   if (!dateLike) return null;
   const target = typeof dateLike === 'string' ? new Date(dateLike) : dateLike;

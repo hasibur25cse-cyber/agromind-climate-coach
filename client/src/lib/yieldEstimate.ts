@@ -1,8 +1,8 @@
 /**
  * Yield-estimator arithmetic (plan 2, track ৩).
  *
- * Land units as used by Bangladeshi farmers: 1 acre = 100 শতাংশ
- * (decimal), 1 বিঘা = 33 শতাংশ. 1 মণ (maund) = 37.3242 kg.
+ * Land units as used by Bangladeshi farmers: 1 acre = 100 শতক
+ * (decimal), 1 বিঘা = 33 শতক. 1 মণ (maund) = 37.3242 kg.
  * The range is the verified BBS national average ± bandPercent —
  * an indicative band, never a forecast.
  */
