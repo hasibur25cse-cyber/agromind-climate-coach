@@ -40,10 +40,15 @@ router.post(
           'VECTOR_STORE_UNCONFIGURED',
         );
       }
-      if (outcome === 'running') {
-        res.status(409).json({
+      if (outcome === 'running' || outcome === 'cooldown') {
+        res.status(outcome === 'running' ? 409 : 429).json({
           success: false,
-          error: 'A re-ingest run is already in progress',
+          error: {
+            code: outcome === 'running' ? 'REINGEST_ALREADY_RUNNING' : 'REINGEST_COOLDOWN',
+            message: outcome === 'running'
+              ? 'A re-ingest run is already in progress'
+              : 'A re-ingest run finished recently; wait before starting another',
+          },
           data: getReingestStatus(),
         });
         return;
