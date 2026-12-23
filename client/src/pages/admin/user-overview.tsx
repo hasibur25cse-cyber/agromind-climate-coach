@@ -8,7 +8,7 @@ import { PageHeader, EmptyState, ErrorState , ListSkeleton } from '@/components/
 import { StatCard } from '@/components/common/StatCard';
 import { useAdminUserOverview } from '@/api/hooks';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { formatDateTime, formatNumber } from '@/lib/utils';
+import { formatDateTime, formatNumber, formatPhone } from '@/lib/utils';
 
 export default function AdminUserOverviewPage() {
   const { t, i18n } = useTranslation();
@@ -55,7 +55,7 @@ export default function AdminUserOverviewPage() {
               </span>
               <span>{user.email}</span>
               <span>
-                {t('common.phone')}: {user.phone ?? '—'}
+                {t('common.phone')}: {user.phone ? formatPhone(user.phone) : '—'}
               </span>
               <span>
                 {t('common.district')}: {user.district ?? '—'}

@@ -95,7 +95,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
   return (
     <Card className="overflow-hidden">
       {photoSrc ? (
-        <img src={photoSrc} alt={t('alt.planPhoto', { title: plan.title })} className="h-44 w-full object-cover" loading="lazy" />
+        <img src={photoSrc} alt={t('alt.planPhoto', { title: plan.title })} className="h-44 w-full object-cover" loading="lazy" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
       ) : null}
       <CardContent className="space-y-3 pt-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -197,7 +197,7 @@ function PlanCard({ plan }: { plan: AdminPlan }) {
           ) : null}
           {plan.researchLinks.map((link) => (
             <Button key={link.url} asChild variant="ghost" size="sm">
-              <a href={link.url} target="_blank" rel="noreferrer">
+              <a href={link.url} target="_blank" rel="noreferrer" title={link.url} className="break-all">
                 <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
                 {link.label || t('myPlans.researchLinks')}
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
