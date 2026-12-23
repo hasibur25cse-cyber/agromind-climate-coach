@@ -62,7 +62,9 @@ export default function DemoPage() {
             key={item.titleKey}
             type="button"
             role="tab"
+            id={`demo-tab-${index}`}
             aria-selected={step === index}
+            aria-controls="demo-step-panel"
             onClick={() => setStep(index)}
             className={cn(
               'rounded-2xl border p-4 text-start transition hover:shadow-md',
@@ -77,7 +79,7 @@ export default function DemoPage() {
         ))}
       </div>
 
-      <Card className="mt-4 max-w-3xl p-6">
+      <Card className="mt-4 max-w-3xl p-6" role="tabpanel" id="demo-step-panel" aria-labelledby={`demo-tab-${step}`}>
         <ActiveIcon className="h-8 w-8 text-primary" aria-hidden="true" />
         <h2 className="mt-3 text-xl">{t(steps[step].titleKey)}</h2>
         <p className="mt-2 leading-8 text-muted-foreground">{t(steps[step].bodyKey)}</p>
