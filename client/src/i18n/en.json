@@ -167,7 +167,7 @@
       "resultIntro": "Crops grown in {{district}} district in the {{season}} season:",
       "transplant": "Sow/transplant: {{value}}",
       "harvest": "Harvest: {{value}}",
-      "moreCrops": "{{count}} more crops — create an account for the full list and care schedule.",
+      "moreCrops": "{{value}} more crops — create an account for the full list and care schedule.",
       "note": "Source: SPAS-Dataset-BD (crop lists for all 64 districts). Check your own soil and water before deciding.",
       "selectDistrict": "Please choose a district first.",
       "districtsError": "The district list did not load — please reload the page and try again.",
@@ -1180,7 +1180,7 @@
     "pendingBody": "Your agriculture officer account is still waiting for administrator approval. This page opens by itself once you are approved — no need to log in again.",
     "pendingRefresh": "Check status",
     "totalFarms": "Farms in area",
-    "farmsWithoutRiskData": "{{count}} farms have no risk snapshot yet",
+    "farmsWithoutRiskData": "{{value}} farms have no risk snapshot yet",
     "dominantRisks": "Dominant risks",
     "evaluatedAt": "Evaluated at",
     "drawerTitle": "Farmer details",
@@ -1763,7 +1763,7 @@
     "pairsHint": "Verified result and source for each pair.",
     "unknownPairTitle": "No verified rule",
     "unknownPairsTitle": "Some pairs could not be verified",
-    "unknownPairsBody": "{{count}} pair(s) have no verified compatibility rule. Do not assume they are safe. Check the product label or ask your local agriculture officer.",
+    "unknownPairsBody": "{{count}} pairs have no verified compatibility rule. Do not assume they are safe. Check the product label or ask your local agriculture officer.",
     "applicationTitle": "Application cautions",
     "applicationHint": "Verified cautions based on the selected field condition.",
     "noApplicationCautions": "No additional application caution applies to the selected field condition.",
@@ -1994,8 +1994,8 @@
     "openRiskTab": "Open the Risk tab",
     "noSchedule": "No upcoming care tasks are saved for your crops yet.",
     "today": "today",
-    "inDays": "in {{count}} days",
-    "overdueDays": "{{count}} days overdue",
+    "inDays": "in {{value}} days",
+    "overdueDays": "{{value}} days overdue",
     "diagnose": {
       "title": "Disease identification from a photo",
       "subtitle": "Any crop, tree, rooftop garden, livestock, poultry or fish photo — no crop selection needed",
@@ -2157,10 +2157,10 @@
     "empty": "No crops added yet. Add crops from a farm's detail page.",
     "nextTask": "Next: {{task}}",
     "harvest": "Harvest",
-    "harvestIn": "in {{count}} days",
-    "inDays": "in {{count}} days",
+    "harvestIn": "in {{value}} days",
+    "inDays": "in {{value}} days",
     "dueToday": "Today",
-    "overdueBy": "{{count}} days overdue",
+    "overdueBy": "{{value}} days overdue",
     "disclaimer": "This is an approximate estimate — not an actual forecast",
     "legacyHint": "Open the farm page to add detailed care information"
   },
@@ -2202,9 +2202,9 @@
     },
     "recoTitle": "Next-care recommendation",
     "reco": {
-      "taskOverdue": "{{task}} is {{count}} days overdue — do it today.",
+      "taskOverdue": "{{task}} is {{value}} days overdue — do it today.",
       "taskToday": "Today is the day for {{task}}.",
-      "taskSoon": "{{task}} is due in {{count}} days — get ready.",
+      "taskSoon": "{{task}} is due in {{value}} days — get ready.",
       "taskPlanned": "Next task: {{task}} ({{date}}).",
       "noTask": "No next task is set yet. Add one from the crop editor on the farm page.",
       "highRiskCaution": "{{risk}} risk is high right now — avoid fertilizer and pesticide until the weather settles."
@@ -2229,7 +2229,7 @@
   "yield": {
     "title": "Estimated yield",
     "landAmount": "Land amount",
-    "unitDecimal": "Decimal (শতাংশ)",
+    "unitDecimal": "Decimal (শতক)",
     "unitBigha": "Bigha",
     "unitAcre": "Acre",
     "variant": "Season",
@@ -2240,7 +2240,8 @@
     "source": "Source: BBS Yearbook of Agricultural Statistics 2025 — national average yield, {{year}}. Actual yield varies with variety, soil, weather and care.",
     "disclaimer": "This is an indicative estimate — not a real forecast.",
     "amountInvalid": "Enter a land amount greater than zero.",
-    "unit": "Unit"
+    "unit": "Unit",
+    "unitNote": "1 bigha = 33 decimal · 1 acre = 100 decimal"
   },
   "planning": {
     "market": {
@@ -2257,8 +2258,12 @@
       "regionalDemand": "Regional demand",
       "nationalDemand": "National demand",
       "estimateBadge": "Estimate",
-      "estimateMonths": "In about {{count}} months",
+      "estimateMonths": "In about {{value}} months",
       "confidence": "Confidence",
+      "confidenceLevel": {
+        "low": "Low",
+        "medium": "Medium"
+      },
       "exportNote": "Export note",
       "sourceLine": "Source"
     },
@@ -2309,7 +2314,7 @@
       "disasterBadge": "Disaster report",
       "watchVideo": "Watch the video",
       "comments": "Comments",
-      "commentCount": "{{count}} comments",
+      "commentCount": "{{value}} comments",
       "noComments": "No comments yet.",
       "commentPlaceholder": "Write a comment…",
       "commentSend": "Send",
@@ -2354,7 +2359,7 @@
       "empty": "No cooperative groups yet. Create the first one.",
       "loadError": "Could not load the group list.",
       "loading": "Loading groups…",
-      "members": "{{count}} members",
+      "members": "{{value}} members",
       "join": "Join",
       "leave": "Leave",
       "joined": "You are a member",
@@ -2919,7 +2924,7 @@
   "marketplace": {
     "title": "Buy, Sell & Rent",
     "subtitle": "Dealer, crops-for-sale and equipment-rental listings — not a price board, a place to connect with people.",
-    "honestyNote": "Every listing and price here was entered by the listing owner and approved by an admin. Prices are user-entered, not verified and not government-board prices. AgroMind takes no payment — a request is only a message to the owner; agree the details directly.",
+    "honestyNote": "Every listing and price here was entered by the listing owner and approved by an admin. Prices are user-entered, not verified and not government-board prices. AgroMind takes no payment — a request is only a message to the owner; agree the details directly. Warning: do not send advance payment before you receive the goods, and verify the seller's or dealer's identity yourself. The transaction is between the two of you — if you are defrauded, AgroMind cannot refund the money; but if you report the problem from the Help page, we will check the listing and hide it if needed.",
     "tabs": {
       "dealer": "Dealers",
       "sale": "For sale",
@@ -3189,7 +3194,7 @@
   },
   "notifications": {
     "title": "Notifications",
-    "unread": "{{count}} unread notifications",
+    "unread": "{{value}} unread notifications",
     "markAllRead": "Mark all read",
     "empty": "No notifications yet",
     "emptyHint": "National announcements, officer replies and risk alerts will appear here.",
@@ -3314,7 +3319,7 @@
       },
       {
         "heading": "4. Your account",
-        "body": "Keep your password to yourself. Your email is your login ID and cannot be changed in the app. If you forget your password, send a reset request from the login page; an administrator will give you a temporary password, which you must replace after logging in. Officer accounts need administrator approval before officer features open. Give true information about yourself and your farm — advice quality depends on it."
+        "body": "Keep your password to yourself. Your email is your login ID and cannot be changed in the app. If you forget your password, send a reset request from the login page; an administrator will give you a temporary password, which you must replace after logging in. Officer accounts need administrator approval before officer features open. Give true information about yourself and your farm — advice quality depends on it. By creating an account you declare that you are 18 or older, or that you use this service with a guardian's consent."
       },
       {
         "heading": "5. Acceptable use",
@@ -3352,7 +3357,7 @@
       },
       {
         "heading": "4. AI assistant and photos",
-        "body": "Questions and photos you send to the AI assistant (for example a leaf photo for disease identification) are processed by an external AI provider to generate the answer. Do not send photos or text containing other people’s private information. AI answers are guidance only — see the Terms of Use."
+        "body": "Questions and photos you send to the AI assistant (for example a leaf photo for disease identification) are processed by an external AI provider to generate the answer. Do not send photos or text containing other people’s private information. AI answers are guidance only — see the Terms of Use. The external services (processors) used to run AgroMind are: Google Gemini (generating AI answers to questions and photos), MongoDB Atlas (database), Render (server hosting), Vercel (website hosting), Backblaze B2 (community photo storage), Neon (knowledge-base vector search) and Upstash Redis (cache). Each service receives only the data sent to it for its task; weather services are covered in the next section."
       },
       {
         "heading": "5. Weather and location",
