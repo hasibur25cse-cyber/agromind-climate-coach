@@ -67,6 +67,7 @@ const techItems: { titleKey: string; bodyKey: string }[] = [
   { titleKey: 'docs.tech.dataTitle', bodyKey: 'docs.tech.dataBody' },
   { titleKey: 'docs.tech.aiTitle', bodyKey: 'docs.tech.aiBody' },
   { titleKey: 'docs.tech.honestyTitle', bodyKey: 'docs.tech.honestyBody' },
+  { titleKey: 'docs.tech.dataQualityTitle', bodyKey: 'docs.tech.dataQualityBody' },
 ];
 
 const canvasBlocks: { icon: LucideIcon; titleKey: string; bodyKey: string; highlight?: boolean }[] = [
@@ -355,6 +356,20 @@ export default function DocsPage() {
                     </ul>
                   </Card>
                 ))}
+              </div>
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <Card className="p-5">
+                  <h3 className="text-base">{t('docs.pricing.advisoryTitle')}</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {t('docs.pricing.advisoryBody')}
+                  </p>
+                </Card>
+                <Card className="p-5">
+                  <h3 className="text-base">{t('docs.pricing.whyBuyTitle')}</h3>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {t('docs.pricing.whyBuyBody')}
+                  </p>
+                </Card>
               </div>
               <p className="mt-3 text-xs leading-6 text-muted-foreground">
                 {t('docs.pricing.footnote')}
