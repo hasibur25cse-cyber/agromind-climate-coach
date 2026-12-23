@@ -127,6 +127,7 @@ describe('risk-alert job', () => {
       highRisks: 1,
       alertsSent: 1,
       alertsSuppressedByCooldown: 0,
+      truncated: false,
     });
     expect(deps.pushes).toHaveLength(1);
     expect(deps.pushes[0].userId).toBe('owner-1');
