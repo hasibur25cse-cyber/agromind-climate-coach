@@ -545,6 +545,9 @@ function DosageSection({ farmId, language, t }: {
         <CardDescription>{t('fertilizer.dose.hint')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        <Alert variant="warning">
+          <p className="text-sm leading-6">{t('fertilizer.dose.soilTestNote')}</p>
+        </Alert>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="dose-soil-level">{t('fertilizer.dose.soilLevel')}</Label>
