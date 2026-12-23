@@ -54,10 +54,10 @@ describe('honesty note wording (bn + en)', () => {
   it('docs/pitch: verified data-quality numbers and three revenue streams', () => {
     expect(bn.docs.tech.dataQualityBody).toContain('৬৪ জেলা');
     expect(bn.docs.tech.dataQualityBody).toContain('৫০৩ উপজেলা');
-    expect(bn.docs.tech.dataQualityBody).toContain('৪২টি');
+    expect(bn.docs.tech.dataQualityBody).toContain('৪০টি');
     expect(en.docs.tech.dataQualityBody).toContain('64 districts');
     expect(en.docs.tech.dataQualityBody).toContain('503 upazilas');
-    expect(en.docs.tech.dataQualityBody).toContain('42 market-price entries');
+    expect(en.docs.tech.dataQualityBody).toContain('40 market-price entries');
     expect(bn.docs.pricing.advisoryBody).toContain('কোনো অর্থপ্রদানকারী গ্রাহক নেই');
     expect(bn.showcase.pitch.businessBody).toContain('৳১,৫০০');
     expect(bn.showcase.pitch.businessBody).toContain('৳৫,০০০');
