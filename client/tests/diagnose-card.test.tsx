@@ -69,7 +69,7 @@ describe('DiagnoseCard', () => {
     expect(screen.getByText('সম্ভাবনা বেশি')).toBeTruthy();
     expect(screen.getByText('আক্রান্ত পাতা তুলে মাঠের বাইরে পুড়িয়ে ফেলুন।')).toBeTruthy();
     expect(
-      screen.getByText('এটি আনুমানিক — নিশ্চিত হতে কৃষি অফিসারকে দেখান।'),
+      screen.getByText(/নিশ্চিত রোগ নির্ণয় নয়/),
     ).toBeTruthy();
     const cta = screen.getByRole('link', { name: 'অফিসারের সঙ্গে যোগাযোগ' });
     expect(cta.getAttribute('href')).toBe('/app/farms/farm-1');

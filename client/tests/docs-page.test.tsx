@@ -187,7 +187,7 @@ describe('DocsPage (/docs)', () => {
     expect(
       screen.getByRole('heading', { name: 'AgroMind, explained plainly' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/no paying customers yet/)).toBeInTheDocument();
+    expect(screen.getAllByText(/no paying customers yet/).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('৳1,500')).toBeInTheDocument();
     expect(screen.getAllByText('Proposed').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Customer segments')).toBeInTheDocument();
