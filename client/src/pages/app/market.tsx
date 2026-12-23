@@ -72,6 +72,34 @@ function pick(text: MarketBilingualText, language: string): string {
   return language === 'en' ? text.en : text.bn;
 }
 
+/**
+ * Whole days between a board price date (YYYY-MM-DD) and today, in local
+ * time. Negative when the board date is in the future; null when the date
+ * cannot be parsed (age then simply is not shown — never guessed).
+ */
+export function priceAgeDays(priceDate: string, now: Date = new Date()): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(priceDate);
+  if (!match) return null;
+  const board = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(board.getTime())) return null;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((today.getTime() - board.getTime()) / 86_400_000);
+}
+
+/** "২৮ দিন আগের বোর্ড" — the age of a board price, next to its date. */
+function PriceAge({ priceDate, language }: { priceDate: string; language: string }) {
+  const { t } = useTranslation();
+  const age = priceAgeDays(priceDate);
+  if (age === null) return null;
+  const label =
+    age < 0
+      ? t('market.tab.priceAgeFuture')
+      : age === 0
+        ? t('market.tab.priceAgeToday')
+        : t('market.tab.priceAgeDays', { days: formatNumber(age, language) });
+  return <span className="font-semibold"> ({label})</span>;
+}
+
 function cropName(crop: { nameEn: string; nameBn: string }, language: string): string {
   return language === 'en' ? crop.nameEn : crop.nameBn;
 }
@@ -161,7 +189,8 @@ function PriceEntryRow({ entry, language }: { entry: MarketPriceEntry; language:
         <Badge variant="outline" className="me-1.5">
           {t(`market.tab.${entry.marketLevel}`)}
         </Badge>
-        {entry.market} · {t('market.tab.priceAsOf')}: {formatDate(entry.priceDate, language)} ·{' '}
+        {entry.market} · {t('market.tab.priceAsOf')}: {formatDate(entry.priceDate, language)}
+        <PriceAge priceDate={entry.priceDate} language={language} /> ·{' '}
         <a
           href={entry.sourceUrl}
           target="_blank"
@@ -335,7 +364,12 @@ function CropCard({
           {crop.retailPrice || crop.wholesalePrice ? (
             <p className="text-xs leading-5 text-muted-foreground">
               {(crop.retailPrice ?? crop.wholesalePrice)!.market} ·{' '}
-              {formatDate((crop.retailPrice ?? crop.wholesalePrice)!.priceDate, language)} ·{' '}
+              {formatDate((crop.retailPrice ?? crop.wholesalePrice)!.priceDate, language)}
+              <PriceAge
+                priceDate={(crop.retailPrice ?? crop.wholesalePrice)!.priceDate}
+                language={language}
+              />{' '}
+              ·{' '}
               {(crop.retailPrice ?? crop.wholesalePrice)!.source}
             </p>
           ) : (
@@ -414,7 +448,8 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
                 .map((entry) => (
                   <p key={entry.marketLevel} className="text-sm leading-6 text-muted-foreground">
                     {t(`market.tab.${entry.marketLevel}`)}: {language === 'en' ? entry.item : entry.itemBn} ·{' '}
-                    {entry.market} · {t('market.tab.priceAsOf')}: {formatDate(entry.priceDate, language)} ·{' '}
+                    {entry.market} · {t('market.tab.priceAsOf')}: {formatDate(entry.priceDate, language)}
+                    <PriceAge priceDate={entry.priceDate} language={language} /> ·{' '}
                     <a href={entry.sourceUrl} target="_blank" rel="noreferrer" className="underline decoration-dotted underline-offset-2">
                       {entry.source}
                     </a>
@@ -424,6 +459,9 @@ function CropDetail({ detail, onBack }: { detail: MarketCropDetail; onBack: () =
           ) : (
             <p className="text-sm font-semibold">{t('market.tab.noPrice')}</p>
           )}
+          <p className="text-xs font-semibold leading-5 text-muted-foreground">
+            {t('market.tab.honestyLine')}
+          </p>
           {detail.priceFormNote ? (
             <Alert variant="info">
               <p className="text-sm leading-6">{pick(detail.priceFormNote, language)}</p>
@@ -783,7 +821,8 @@ export default function MarketPage() {
           {listQuery.data ? (
             <Alert variant="info" className="mb-5">
               <p className="text-sm leading-6">
-                {t('market.tab.snapshotNote', { date: formatDate(listQuery.data.retrievedAt, i18n.language) })}
+                {t('market.tab.snapshotNote', { date: formatDate(listQuery.data.retrievedAt, i18n.language) })}{' '}
+                <span className="font-semibold">{t('market.tab.honestyLine')}</span>
               </p>
             </Alert>
           ) : null}

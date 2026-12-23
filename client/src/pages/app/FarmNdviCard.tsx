@@ -251,6 +251,9 @@ export function FarmNdviCard({ farmId }: { farmId: string }) {
 
               <p className="mt-3 text-xs leading-6 text-muted-foreground">{t('ndvi.bandExplain')}</p>
               <p className="mt-1 text-xs leading-6 text-muted-foreground">{t('ndvi.compositeNote')}</p>
+              <p className="mt-1 text-xs font-semibold leading-6 text-muted-foreground">
+                {t('ndvi.limitationNote')}
+              </p>
               <p className="mt-1 text-xs leading-6 text-muted-foreground">{t('remoteSensing.body')}</p>
               {data.locationSource === 'district' ? (
                 <p className="mt-1 text-xs leading-6 text-muted-foreground">{t('ndvi.districtNote')}</p>
