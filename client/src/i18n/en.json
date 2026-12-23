@@ -886,6 +886,10 @@
       },
       "currentPrice": "Current price",
       "priceAsOf": "Price date",
+      "priceAgeToday": "today's board",
+      "priceAgeDays": "board from {{days}} days ago",
+      "priceAgeFuture": "board dated in the future",
+      "honestyLine": "We never pass an old price off as today's — every price shows its date and age.",
       "perUnit": "per {{unit}}",
       "retail": "Retail",
       "wholesale": "Wholesale",
@@ -1825,7 +1829,8 @@
         "very_low": "Very low"
       },
       "doNotUseTitle": "Do not use",
-      "doNotUseSource": "Source: BARC FRG 2024, page {{page}}"
+      "doNotUseSource": "Source: BARC FRG 2024, page {{page}}",
+      "soilTestNote": "Caution: this calculation is not a substitute for a soil test. Without a soil test, choosing a level is only a guess — test your soil and confirm with an officer before deciding."
     },
     "guidance": {
       "title": "Fertilizer timing & spraying safety",
@@ -1876,6 +1881,7 @@
     "chartLabel": "Graph of the farm's NDVI greenness",
     "seriesName": "Greenness (NDVI)",
     "compositeNote": "One satellite measurement every 16 days. If clouds block a measurement, the graph keeps a gap — gaps are never filled in.",
+    "limitationNote": "Limitation: on a small plot this is only an indication of the greenness trend — not a precise field-level measurement. Neighbouring plots and trees mix into the pixel average, and gaps stay gaps.",
     "districtNote": "This farm's location is the district centre point, so this is a district-area average. Updating the location with GPS brings the measurement closer to your farm.",
     "emptyTitle": "No satellite measurement available",
     "emptyNoCoordinates": "This farm has no location coordinates, so satellite measurements cannot be fetched. Update the location with GPS and check again.",
@@ -1941,7 +1947,7 @@
   },
   "offline": {
     "title": "You are offline.",
-    "body": "Showing the last saved farm information.",
+    "body": "You are seeing previously saved information — this is not a new warning or updated data. New information will arrive when the connection returns.",
     "lastUpdated": "Last updated: {{time}}."
   },
   "assistant": {
@@ -2012,9 +2018,9 @@
       "actions": "What to do now",
       "unclearTitle": "Cannot tell clearly from this photo",
       "unclearBody": "Take a clear photo close to the affected leaf in daylight and send it again.",
-      "seeOfficer": "It would be best to show the plant to your local agriculture officer.",
+      "seeOfficer": "Please show the plant to your local agriculture officer before deciding.",
       "contactOfficer": "Contact the officer",
-      "disclaimer": "This is an estimate — show the plant to an agriculture officer to be sure.",
+      "disclaimer": "This is only an estimate from a photo — not a confirmed diagnosis, and it can be wrong. No pesticide name or dose is given here; never use chemicals without the product label and an agriculture officer's advice.",
       "notConfigured": "Photo analysis is not configured on this server yet. Please show the plant to your local agriculture officer."
     },
     "tryAgain": "Please send it again.",
@@ -2670,7 +2676,9 @@
       "aiTitle": "AI stack",
       "aiBody": "LangGraph advisor pipeline with agentic intent routing, contextual + corrective retrieval, and a grounding self-check; Gemini in production. Mastra and Google ADK agents are built and ready; local Ollama/llama.cpp models were genuinely benchmarked and are weaker in Bangla, so production stays Gemini. Graph RAG and fine-tuning are not implemented and are never claimed.",
       "honestyTitle": "Honesty rules, enforced in product",
-      "honestyBody": "No fabricated prices, yields, or testimonials. Market data is a dated snapshot, not a live feed — no official live price API exists. Estimates say so. The live panel below reads the server's real configuration, not a brochure."
+      "honestyBody": "No fabricated prices, yields, or testimonials. Market data is a dated snapshot, not a live feed — no official live price API exists. Estimates say so. The live panel below reads the server's real configuration, not a brochure.",
+      "dataQualityTitle": "Data quality — in numbers",
+      "dataQualityBody": "The shipped data covers 64 districts and 503 upazilas. All 42 market-price entries carry source, date, unit and market level (retail/wholesale) — the server's data-quality check recomputes these numbers from the real data on every call; they are not memorised claims."
     },
     "live": {
       "title": "Live system dashboard",
@@ -2727,7 +2735,11 @@
       "apiF1": "Five MCP tools over HTTP and stdio",
       "apiF2": "Crop, market, weather, pest, yield data",
       "apiF3": "Usage-based tiers above starter (proposed)",
-      "footnote": "Farmer data is never sold at individual level. Market insights, if sold, are aggregated, anonymised, and consent-based."
+      "footnote": "Farmer data is never sold at individual level. Market insights, if sold, are aggregated, anonymised, and consent-based.",
+      "advisoryTitle": "Third stream: AgroMind Advisory (proposed)",
+      "advisoryBody": "Consultancy for institutions and custom dashboards for large farms — priced by quote, depending on the work. This too is proposed; there are no paying customers yet.",
+      "whyBuyTitle": "Why would they buy?",
+      "whyBuyBody": "Without the time and cost of building their own system, an institution gets district-level oversight, verified data with dates and sources, and a ready Bangla channel to farmers. The core service stays free for farmers, which grows field data and trust — that is the value to institutions."
     },
     "market": {
       "title": "Market & go-to-market",
@@ -3086,9 +3098,9 @@
       "aiTitle": "AI approach",
       "aiBody": "Grounded RAG answers from verified agricultural knowledge, a Bangla general fallback, and photo analysis — chemical doses are never invented.",
       "impactTitle": "Measuring impact",
-      "impactBody": "The impact dashboard counts only real alerts, advice and farmer feedback — no invented savings or outcomes.",
+      "impactBody": "The impact dashboard counts only real alerts, advice and farmer feedback — no invented savings or outcomes. Data quality in numbers: 64 districts, 503 upazilas, and source-date-unit on all 42 market-price entries.",
       "businessTitle": "Business model",
-      "businessBody": "Free for farmers; proposed pricing for institutions and API users — with no paying customers yet, stated openly.",
+      "businessBody": "Free for farmers. Three proposed revenue streams: institution dashboard ৳1,500/month, API-MCP ৳5,000/month, and AgroMind Advisory consultancy plus custom dashboards for large farms (by quote). Why buy: district oversight, dated and sourced data, and a Bangla channel to farmers — without building a system from scratch. No paying customers yet, stated openly.",
       "nextTitle": "Next step",
       "nextBody": "Talk directly with farmers, build for their biggest problems, and pilot with one officer in one district."
     },
