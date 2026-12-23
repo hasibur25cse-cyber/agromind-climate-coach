@@ -52,8 +52,15 @@ function useInsightsState<T>(
   return state;
 }
 
-function useInsightsData<T>(load: () => Promise<T>, deps: unknown[]): T | null {
-  return useInsightsState(load, deps).data;
+/** Screen-reader-only state for cards that must not change the host
+ * page layout while loading or after a failure. */
+function CardStatus({ failed }: { failed: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <p className="sr-only" role="status">
+      {failed ? t('errors.server') : t('common.loading')}
+    </p>
+  );
 }
 
 function ChartFallback() {
@@ -69,8 +76,8 @@ function ChartFallback() {
 export function MarketForecastCard({ cropKey }: { cropKey: string }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const data = useInsightsData(() => api.market.forecast(cropKey), [cropKey]);
-  if (!data) return null;
+  const { data, failed } = useInsightsState(() => api.market.forecast(cropKey), [cropKey]);
+  if (!data) return <CardStatus failed={failed} />;
   const forecast = data.forecast;
 
   return (
@@ -262,8 +269,8 @@ export function FarmAnomalyCard({ farmId }: { farmId: string }) {
 export function OfficerSegmentsCard() {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const data = useInsightsData(() => api.officer.segments(), []);
-  if (!data) return null;
+  const { data, failed } = useInsightsState(() => api.officer.segments(), []);
+  if (!data) return <CardStatus failed={failed} />;
 
   const countList = (title: string, rows: Array<{ label: string; count: number }>) => (
     <div>
@@ -334,8 +341,8 @@ export function OfficerSegmentsCard() {
 /** About-AI: Plotly BBS yield comparison. */
 export function YieldPlotlyCard() {
   const { t } = useTranslation();
-  const data = useInsightsData(() => api.yield.list(), []);
-  if (!data) return null;
+  const { data, failed } = useInsightsState(() => api.yield.list(), []);
+  if (!data) return <CardStatus failed={failed} />;
   return (
     <CollapsibleSection
       title={t('r3e.yieldChartTitle')}
@@ -353,8 +360,8 @@ export function YieldPlotlyCard() {
 export function RiskTrajectoryStrip({ district }: { district: string }) {
   const { t, i18n } = useTranslation();
   const language = i18n.language;
-  const data = useInsightsData(() => api.weather.riskTrajectory(district), [district]);
-  if (!data) return null;
+  const { data, failed } = useInsightsState(() => api.weather.riskTrajectory(district), [district]);
+  if (!data) return <CardStatus failed={failed} />;
   const levelKey = {
     low: 'r3e.levelLow',
     moderate: 'r3e.levelModerate',

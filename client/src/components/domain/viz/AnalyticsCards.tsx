@@ -50,6 +50,15 @@ function LoadFailedNotice() {
   );
 }
 
+function LoadingStatus() {
+  const { t } = useTranslation();
+  return (
+    <p className="sr-only" role="status">
+      {t('common.loading')}
+    </p>
+  );
+}
+
 function ChartFallback() {
   const { t } = useTranslation();
   return (
@@ -67,7 +76,7 @@ export function OfficerAnalyticsCard() {
   const language = i18n.language;
   const { data, failed } = useLocalData<OfficerAnalytics>(() => api.officer.analytics());
   if (failed) return <LoadFailedNotice />;
-  if (!data) return null;
+  if (!data) return <LoadingStatus />;
   const top = data.districts.slice(0, 12);
   const programRows: Array<[string, number]> = [
     [t('bizb.adviceGiven'), data.program.adviceGiven],
@@ -152,7 +161,7 @@ export function WeatherIndexCard() {
   const language = i18n.language;
   const { data, failed } = useLocalData<WeatherIndex>(() => api.officer.weatherIndex());
   if (failed) return <LoadFailedNotice />;
-  if (!data) return null;
+  if (!data) return <LoadingStatus />;
   const top = data.districts.slice(0, 12);
 
   return (
