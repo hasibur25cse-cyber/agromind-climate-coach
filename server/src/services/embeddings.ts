@@ -15,7 +15,22 @@ import { recordAiFailure } from './llm.js';
  *   a fabricated vector.
  */
 
-export const EMBEDDING_DIMENSIONS = 768; // text-embedding-004 output size
+export const EMBEDDING_DIMENSIONS = 768; // pgvector column size; requested explicitly below
+export const DEFAULT_EMBEDDING_MODEL = 'gemini-embedding-001';
+/**
+ * Embedding models Google has shut down (text-embedding-004 returned
+ * HTTP 404 in production diagnostics on 2026-12-23). A stale
+ * EMBEDDING_MODEL env naming one of these is auto-skipped to the
+ * default, mirroring the LLM chain's stale-env handling — otherwise
+ * semantic retrieval degrades silently forever.
+ */
+const RETIRED_EMBEDDING_MODELS = new Set(['text-embedding-004', 'embedding-001']);
+
+export function resolveEmbeddingModel(configured: string = env.EMBEDDING_MODEL): string {
+  const model = configured.trim();
+  if (!model || RETIRED_EMBEDDING_MODELS.has(model)) return DEFAULT_EMBEDDING_MODEL;
+  return model;
+}
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -46,7 +61,7 @@ export async function embedText(
   const trimmed = text.trim();
   if (!trimmed) return null;
 
-  const model = deps.model ?? env.EMBEDDING_MODEL;
+  const model = resolveEmbeddingModel(deps.model ?? env.EMBEDDING_MODEL);
   const fetchFn = deps.fetchFn ?? fetch;
   try {
     const response = await fetchFn(
@@ -61,6 +76,9 @@ export async function embedText(
           model: `models/${model}`,
           content: { parts: [{ text: trimmed }] },
           taskType,
+          // gemini-embedding-001 defaults to 3072 dims; the pgvector
+          // column is vector(768), so request 768 explicitly (MRL).
+          outputDimensionality: EMBEDDING_DIMENSIONS,
         }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       },
