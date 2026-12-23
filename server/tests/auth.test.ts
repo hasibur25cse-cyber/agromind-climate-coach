@@ -67,6 +67,7 @@ describe('Auth Endpoints (/api/auth)', () => {
 
     it('successfully registers farmer with valid credentials and explicit consent', async () => {
       vi.spyOn(User, 'findOne').mockResolvedValueOnce(null);
+        vi.spyOn(User, 'exists').mockResolvedValue(null as never);
       const mockCreatedUser = {
         id: '65f1a2b3c4d5e6f7a8b9c0d1',
         name: 'Karim Ullah',
@@ -241,6 +242,7 @@ describe('Auth Endpoints (/api/auth)', () => {
       process.env.SUPER_ADMIN_EMAIL = SUPER;
       try {
         vi.spyOn(User, 'findOne').mockResolvedValueOnce(null);
+        vi.spyOn(User, 'exists').mockResolvedValue(null as never);
         const createSpy = vi.spyOn(User, 'create').mockImplementationOnce(async (doc: any) => ({
           id: '65f1a2b3c4d5e6f7a8b9c0d2',
           ...doc,
@@ -280,6 +282,7 @@ describe('Auth Endpoints (/api/auth)', () => {
         vi.spyOn(User, 'findOne').mockReturnValueOnce({
           select: vi.fn().mockResolvedValueOnce(mockUser),
         } as any);
+        vi.spyOn(User, 'exists').mockResolvedValue(null as never);
         // Promotion is a targeted $set, not a full-document save() (issue 27).
         const updateSpy = vi
           .spyOn(User, 'findByIdAndUpdate')
@@ -318,6 +321,7 @@ describe('Auth Endpoints (/api/auth)', () => {
         vi.spyOn(User, 'findOne').mockReturnValueOnce({
           select: vi.fn().mockResolvedValueOnce(mockUser),
         } as any);
+        vi.spyOn(User, 'exists').mockResolvedValue(null as never);
 
         const res = await request(app).post('/api/auth/login').send({
           email: 'someone-else@agromind.local',
