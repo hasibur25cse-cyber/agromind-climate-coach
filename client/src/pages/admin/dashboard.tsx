@@ -70,6 +70,7 @@ const AUDIT_ACTIONS = [
   'knowledge_chunk_delete',
   'data_export',
   'account_delete',
+  'vector_store_reingest_start',
 ];
 
 function formatUptime(seconds: number): string {
@@ -85,7 +86,7 @@ const AUDIT_ACTION_SET = new Set<string>(AUDIT_ACTIONS);
 const AUDIT_ENTITY_SET = new Set([
   'farm', 'user', 'advice_record', 'community_post', 'knowledge_source',
   'knowledge_chunk', 'support_report', 'system', 'advisor', 'agent',
-  'assistant', 'rotation_plan', 'scheduler',
+  'assistant', 'rotation_plan', 'scheduler', 'vector_store',
 ]);
 
 /** Language-pure audit labels — never render the raw stored token. */

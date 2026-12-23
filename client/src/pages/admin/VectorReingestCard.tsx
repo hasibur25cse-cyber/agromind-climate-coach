@@ -58,8 +58,8 @@ export function VectorReingestCard() {
                     total: num(status.total),
                     skipped: num(status.skipped),
                   })
-                : status.state === 'done'
-                  ? t('admin.vectorReingest.done', {
+                : status.state === 'done' || status.state === 'partial'
+                  ? t(status.state === 'partial' ? 'admin.vectorReingest.partial' : 'admin.vectorReingest.done', {
                       embedded: num(status.embedded),
                       total: num(status.total),
                       skipped: num(status.skipped),
@@ -68,6 +68,9 @@ export function VectorReingestCard() {
                     ? t('admin.vectorReingest.failed')
                     : t('admin.vectorReingest.idle')}
             </p>
+            {startMutation.isError ? (
+              <p className="text-destructive" role="alert">{t('admin.vectorReingest.loadError')}</p>
+            ) : null}
             <Button
               type="button"
               disabled={running}
