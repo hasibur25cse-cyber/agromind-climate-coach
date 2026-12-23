@@ -58,7 +58,7 @@ changes are verified against the live Render API.
    `vision_not_supported_by_provider` rather than pretending.
 2. **Retrieval honesty.** Keyword retrieval over the curated knowledge
    base is the zero-config default. pgvector semantic retrieval
-   (Gemini `text-embedding-004`, 768 dims, HNSW cosine, similarity
+   (Gemini `gemini-embedding-001`, 768 dims, HNSW cosine, similarity
    floor 0.30) activates only when `DATABASE_URL` + an embedding key
    are set, and falls back to keyword on any failure. There is
    deliberately no local hashing "embedding" fallback — a hash is not
