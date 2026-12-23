@@ -11,6 +11,7 @@ import type {
 import mongoose from 'mongoose';
 import {
   generateGeneralAnswer,
+  containsChemicalDose,
   generateGroundedAnswer,
   generateHypotheticalDocument,
   isLlmConfigured,
@@ -34,7 +35,7 @@ import { resolveAnswerLanguage } from './answerLanguage.js';
 import { env } from '../config/env.js';
 
 const CHEMICAL_DOSE_PATTERN =
-  /pesticide|insecticide|fungicide|herbicide|chemical|spray|dose|dosage|কীটনাশক|ছত্রাকনাশক|আগাছানাশক|রাসায়নিক|মাত্রা|স্প্রে/i;
+  /pesticide|insecticide|fungicide|herbicide|chemical|spray|dose|dosage|কীটনাশক|ছত্রাকনাশক|আগাছানাশক|রাসায়নিক|মাত্রা|স্প্রে|kitnashok|kitnashak|chhatraknashok|oshudh|osudh|matra|spre\b|bish\b|koto\s*(ml|gram|tuku|litre)|proti\s*(litre|bigha|shotok)/i;
 
 /** Safety escalation check — shared verbatim by the legacy pipeline and the LangGraph pipeline. */
 export function isChemicalDoseQuestion(question: string): boolean {
@@ -525,7 +526,11 @@ export async function resolveRetrievalQuery(
 
 export async function generalAnswerResult(options:{question:string;language:SupportedLanguage;cropKey?:string;intent:AdvisorIntent;chunks:RetrievedQaChunk[];history?:ConversationTurn[];audience?:'farmer'|'officer';chemical?:boolean}):Promise<IAdvisorAskResult|null>{
  const g=await generateGeneralAnswer(options); if(!g.answer) return null;
- return {answer:g.answer,language:options.language,grounded:options.chunks.length>0,escalated:Boolean(options.chemical),escalationReason:options.chemical?'CHEMICAL_DOSE_ESCALATED':undefined,intent:options.intent,sources:options.chunks.map(toSource),dataGaps:options.chemical?['CHEMICAL_DOSE_NOT_PROVIDED']:['GENERAL_AGRICULTURE_KNOWLEDGE'],disclaimer:ADVISOR_QA_DISCLAIMER,meta:g.meta};
+ const doseFound = containsChemicalDose(g.answer);
+ const safeAnswer = doseFound
+   ? (options.language==='bn' ? 'নিরাপত্তার জন্য রাসায়নিকের নাম বা মাত্রা দেওয়া হচ্ছে না। পণ্যের লেবেল পড়ুন এবং স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।' : 'For safety, no chemical name or dose is given. Read the product label and ask your local agriculture officer.')
+   : g.answer;
+ return {answer:safeAnswer,language:options.language,grounded:false,escalated:Boolean(options.chemical)||doseFound,escalationReason:(options.chemical||doseFound)?'CHEMICAL_DOSE_ESCALATED':undefined,intent:options.intent,sources:[],dataGaps:options.chemical?['CHEMICAL_DOSE_NOT_PROVIDED']:['GENERAL_AGRICULTURE_KNOWLEDGE'],disclaimer:ADVISOR_QA_DISCLAIMER,meta:g.meta};
 }
 
 /* ------------------------------------------------------------------ */
@@ -596,7 +601,7 @@ export async function askAdvisorLegacy(options: AskAdvisorOptions): Promise<IAdv
           ? 'এই প্রশ্নটি কীটনাশক বা রাসায়নিক মাত্রা সম্পর্কিত। নিরাপত্তার জন্য কোনো মাত্রা দেওয়া হচ্ছে না। পণ্যের লেবেল পড়ুন এবং স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
           : 'This question asks about a pesticide or chemical dose. For safety, no dose is given. Read the product label and ask your local agriculture officer.',
       language,
-      grounded: chunks.length > 0,
+      grounded: false,
       escalated: true,
       escalationReason: 'CHEMICAL_DOSE_ESCALATED',
       intent,

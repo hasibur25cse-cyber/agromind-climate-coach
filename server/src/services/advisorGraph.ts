@@ -188,7 +188,7 @@ export function buildAdvisorGraph(deps: AdvisorGraphDeps = defaultDeps) {
             ? 'এই প্রশ্নটি কীটনাশক বা রাসায়নিক মাত্রা সম্পর্কিত। নিরাপত্তার জন্য কোনো মাত্রা দেওয়া হচ্ছে না। পণ্যের লেবেল পড়ুন এবং স্থানীয় কৃষি কর্মকর্তার পরামর্শ নিন।'
             : 'This question asks about a pesticide or chemical dose. For safety, no dose is given. Read the product label and ask your local agriculture officer.',
         language,
-        grounded: chunks.length > 0,
+        grounded: false,
         escalated: true,
         escalationReason: 'CHEMICAL_DOSE_ESCALATED',
         intent,

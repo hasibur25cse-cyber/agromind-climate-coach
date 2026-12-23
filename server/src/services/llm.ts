@@ -705,7 +705,14 @@ export function salvageAnswerText(text: string): string | null {
   return trimmed.startsWith('{') ? null : trimmed || null;
 }
 
-export async function generateGeneralAnswer(options:{question:string;language:'bn'|'en';cropKey?:string;history?:ConversationTurn[];audience?:'farmer'|'officer'}):Promise<{answer:string|null;meta?:LlmCallMeta}>{
+export function containsChemicalDose(text: string): boolean {
+  const dose = /([\d০-৯]+(?:\.[\d০-৯]+)?)\s*(ml|cc|মিলি|গ্রাম|gram|g\b)/i;
+  const per = /(প্রতি|per|proti)\s*(লিটার|litre|liter|বিঘা|bigha|শতক|shotok|একর|acre)/i;
+  const chem = /pesticide|insecticide|fungicide|herbicide|কীটনাশক|ছত্রাকনাশক|আগাছানাশক|kitnashok|oshudh|osudh|bish|karate|confidor|dithane|ridomil/i;
+  return (dose.test(text) && (chem.test(text) || per.test(text))) || (per.test(text) && chem.test(text) && /[\d০-৯]/.test(text));
+}
+
+export async function generateGeneralAnswer(options:{question:string;language:'bn'|'en';cropKey?:string;history?:ConversationTurn[];audience?:'farmer'|'officer';chemical?:boolean}):Promise<{answer:string|null;meta?:LlmCallMeta}>{
  if(!isLlmConfigured()) return {answer:null};
  const hist=renderHistoryBlock(trimConversationHistory(options.history,{language:options.language}));
  const prompt=`You are AgroMind, an expert Bangladesh agriculture assistant (all agriculture sectors: crops, livestock, poultry, fisheries, rooftop and home gardening, trees, soil, weather risk, market, farm management). Answer fully, directly and practically in ${options.language==='bn'?'simple plain Bangla (Bangla script)':'English'}, step-by-step like Gemini/ChatGPT. Never refuse, never say answer later, never say no information. If uncertain, give most likely explanation, how to confirm in field, and safe next steps. NEVER invent pesticide/chemical doses or exact fertilizer product doses; give IPM/cultural steps and label/officer guidance for chemicals. Also answer ANY other question the person asks - personal, family, health-general, education, money, everyday life, general knowledge, daily calculations (arithmetic, unit/land/money conversion, dates) - fully and directly like a complete AI assistant; never refuse because it is outside agriculture, never defer, never say no data; show calculation steps briefly. CRITICAL: answer THIS exact question specifically. Do not give generic agriculture advice when the question is about something else, do not repeat a previous answer, and use conversation history only when it is relevant to this question. If the question has numbers, compute with those exact numbers.
@@ -843,8 +850,11 @@ function validateDiagnosisDraft(
     }
   }
 
-  const actionsBn = cleanStringList(record.actionsBn, 5, 400);
-  const actionsEn = cleanStringList(record.actionsEn, 5, 400);
+  const rawActionsBn = cleanStringList(record.actionsBn, 5, 400);
+  const rawActionsEn = cleanStringList(record.actionsEn, 5, 400);
+  const actionsBn = rawActionsBn.filter((a) => !containsChemicalDose(a));
+  const actionsEn = rawActionsEn.filter((a) => !containsChemicalDose(a));
+  const doseStripped = actionsBn.length !== rawActionsBn.length || actionsEn.length !== rawActionsEn.length;
   const unclearReasonBn =
     typeof record.unclearReasonBn === 'string' && record.unclearReasonBn.trim()
       ? record.unclearReasonBn.trim().slice(0, 400)
@@ -872,7 +882,7 @@ function validateDiagnosisDraft(
     possibleCauses: causes,
     actionsBn,
     actionsEn,
-    seeOfficer: record.seeOfficer === true,
+    seeOfficer: record.seeOfficer === true || doseStripped,
     unclear: false,
     unclearReasonBn: null,
     unclearReasonEn: null,
