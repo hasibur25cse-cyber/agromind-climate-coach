@@ -2,10 +2,13 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '@/providers/AuthProvider';
 import { LogoMark } from '@/components/common/Logo';
 import { Skeleton } from '@/components/ui/skeleton';
+import { useTranslation } from 'react-i18next';
 
 export function AuthLoading() {
+  const { t } = useTranslation();
   return (
     <div className="grid min-h-screen place-items-center bg-background" role="status" aria-live="polite">
+      <span className="sr-only">{t('common.loading')}</span>
       <div className="flex w-40 flex-col items-center gap-5">
         <LogoMark className="h-12 w-12 animate-pulse-soft" />
         <div className="w-full space-y-2">
