@@ -2368,6 +2368,18 @@ export interface OfficerResponseBucket {
   avgFirstResponseMs: number | null;
 }
 
+export interface VectorReingestStatus {
+  state: 'idle' | 'running' | 'done' | 'failed';
+  configured: boolean;
+  total: number;
+  embedded: number;
+  skipped: number;
+  duplicatesSkipped: number;
+  startedAt: string | null;
+  finishedAt: string | null;
+  error: string | null;
+}
+
 export interface OfficerResponseStats {
   overall: OfficerResponseBucket;
   byDistrict: Array<OfficerResponseBucket & { district: string }>;

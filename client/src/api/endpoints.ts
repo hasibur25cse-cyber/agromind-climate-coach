@@ -80,6 +80,7 @@ import type {
   LoginInput,
   OfficerFarmer,
   OfficerResponseStats,
+  VectorReingestStatus,
   OfficerContact,
   OfficerMessage,
   OfficerMessageThread,
@@ -434,6 +435,10 @@ deleteCareLog: (farmId: string, cropId: string, logId: string) =>
     officerResponseStats: () =>
       apiRequest<OfficerResponseStats>('/admin/officer-response-stats'),
     systemHealth: () => apiRequest<AdminSystemHealth>('/admin/system-health'),
+    vectorReingestStatus: () =>
+      apiRequest<VectorReingestStatus>('/admin/vector-store/status'),
+    startVectorReingest: () =>
+      apiRequest<VectorReingestStatus>('/admin/vector-store/reingest', { method: 'POST' }),
     auditLog: (params: { page?: number; limit?: number; action?: string; entity?: string } = {}) => {
       const search = new URLSearchParams();
       if (params.page) search.set('page', String(params.page));
