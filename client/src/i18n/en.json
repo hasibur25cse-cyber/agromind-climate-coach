@@ -183,7 +183,7 @@
       "marketTitle": "Market prices",
       "marketBody": "Dated government-board prices, demand and export scope — check before you sell.",
       "assistantTitle": "AI agriculture assistant",
-      "assistantBody": "Ask about fertilizer, irrigation or pests in Bangla — answers come from verified agricultural sources.",
+      "assistantBody": "Ask about fertilizer, irrigation or pests in Bangla — grounded answers show their sources; general answers are labelled as such.",
       "communityTitle": "Agri community",
       "communityBody": "Share experience with farmers in your area and get advice directly from officers."
     },
@@ -237,17 +237,17 @@
       "nasaBody": "Daily reanalysis weather data for temperature, rainfall and humidity.",
       "nasaLimit": "Grid cells are roughly 50 km — not the microclimate of your plot.",
       "sentinelName": "MODIS NDVI (NASA)",
-      "sentinelBody": "10 m resolution optical satellite imagery useful for observing crop condition.",
-      "sentinelLimit": "Cloud and rain can block imagery; it does not measure yield directly.",
+      "sentinelBody": "250 m pixel greenness index (NDVI), useful for seeing farm trends.",
+      "sentinelLimit": "For small plots only a trend indication; 16-day composite, does not measure yield directly.",
       "waporName": "Open-Meteo",
-      "waporBody": "Regional estimates of evapotranspiration and irrigation water use.",
-      "waporLimit": "Limited resolution; use only as an indication for small plots.",
+      "waporBody": "Seven-day weather forecast by district centre.",
+      "waporLimit": "A forecast, not a certainty; not plot-level detail.",
       "cgiarName": "DAM / TCB boards",
-      "cgiarBody": "Open research and datasets on crops, soil and climate resilience.",
-      "cgiarLimit": "Coverage and dates vary by dataset; recency is checked each time.",
+      "cgiarBody": "Government board market prices, a snapshot with date and source.",
+      "cgiarLimit": "Not live; only as current as the board itself.",
       "agromonitoringName": "BBS / SPAS-Dataset-BD",
-      "agromonitoringBody": "Field-level satellite indices and weather services where connected.",
-      "agromonitoringLimit": "A commercial service; used only for connected farms, never automatically.",
+      "agromonitoringBody": "National yield statistics and 64-district crop-profile data.",
+      "agromonitoringLimit": "National averages and dataset profiles; not a measure of your own plot.",
       "disclaimer": "We do not claim any logo or endorsement from these sources. Their use is subject to each source's own terms and licences."
     },
     "honesty": {
@@ -259,7 +259,7 @@
       "twoTitle": "Confidence shown",
       "twoBody": "When data is old or incomplete, the confidence label drops. We never hide it.",
       "threeTitle": "No guessing",
-      "threeBody": "Without a verified document, we do not advise. We say plainly that data is not available.",
+      "threeBody": "Chemical doses are never invented; when unsure, it tells you to show an officer.",
       "fourTitle": "Hands off to an officer",
       "fourBody": "Uncertain or high-stakes situations can be handed to a human extension specialist."
     },
@@ -381,13 +381,13 @@
     "limitsOne": "Measure the microclimate or soil moisture on your specific plot.",
     "limitsTwo": "Guarantee yield, income or water savings.",
     "limitsThree": "Recommend unverified advice, fertiliser or pesticide doses.",
-    "limitsFour": "Diagnose disease or replace an extension officer's professional judgement.",
+    "limitsFour": "Give a definitive disease diagnosis or replace an extension officer's professional judgement — photo ID is a likely match only.",
     "limitsFive": "Confirm crop condition from satellite imagery when it is cloud-covered.",
     "notDoTitle": "6. What we explicitly do not do",
     "notDoOne": "Claim insurance payouts, government benefits or financial support.",
     "notDoTwo": "Guarantee yield, income or water savings.",
     "notDoThree": "Replace an extension officer's field visit or professional judgement.",
-    "notDoFour": "Give unverified advice, fertiliser or pesticide doses, or disease diagnoses.",
+    "notDoFour": "Give unverified advice, fertiliser or pesticide doses, or definitive disease diagnoses.",
     "notDoFive": "Provide cyclone/wind risk yet — no verified threshold and local exposure model has been sourced.",
     "roadmapTitle": "7. What comes next",
     "cycloneRoadmap": "Cyclone/wind risk is not yet included — it will be added after a verified threshold and a local exposure model are sourced.",
@@ -395,7 +395,7 @@
     "privacyTitle": "8. Your data and control",
     "privacyBody": "We do not process data without explicit consent at registration. You can export everything and delete your account at any time. Officers can only view your district or farms assigned to them.",
     "sourcesTitle": "Verified sources",
-    "sourcesBody": "The knowledge base contains 18 verified sources and 48 seeded passages: 46 verified and 2 needs_verification (mustard water-need and mustard rotation). Each source stores title, publisher, link, licence, retrieval date and verification status. Rotation options and FAO-56 water-need coefficients are included.",
+    "sourcesBody": "The knowledge base contains 20 sources and 51 seeded passages: 46 verified and 5 needs_verification. Each source stores title, publisher, link, licence, retrieval date and verification status. Rotation options and FAO-56 water-need coefficients are included.",
     "sourcesNote": "Every link below goes to the original publisher. Where a source states no licence, the field is left empty.",
     "disclaimerShort": "This is supportive guidance — not a substitute for professional agricultural advice.",
     "backLink": "Back to home"
@@ -509,7 +509,7 @@
   "wizard": {
     "moreCropsTitle": "More crops (if any)",
     "moreCropsHint": "Add any other crops on the same farm. You can also add them later from the farm page.",
-    "extraCropLabel": "Crop {{count}}",
+    "extraCropLabel": "Crop {{index}}",
     "title": "Add a new farm",
     "subtitle": "Four simple steps. You can go back and edit at any point.",
     "progress": "Step {{current}} of {{total}}",
@@ -1486,6 +1486,7 @@
         "knowledge_chunk_delete": "Knowledge chunk deleted",
         "data_export": "Data exported",
         "account_delete": "Account deleted",
+        "vector_store_reingest_start": "Knowledge base re-embed started",
         "other": "Other activity"
       },
       "auditEntity": {
@@ -1502,7 +1503,8 @@
         "agent": "Agent",
         "assistant": "Assistant",
         "rotation_plan": "Rotation plan",
-        "scheduler": "Scheduler"
+        "scheduler": "Scheduler",
+        "vector_store": "Vector store"
       }
     },
     "ops": {
@@ -1531,6 +1533,7 @@
       "idle": "Not run yet.",
       "running": "Running: {{embedded}}/{{total}} embedded, {{skipped}} skipped.",
       "done": "Done: {{embedded}}/{{total}} embedded, {{skipped}} skipped.",
+      "partial": "Partially done: {{embedded}}/{{total}} embedded, {{skipped}} skipped — some old vectors remain; run again later.",
       "failed": "The last run failed. It is safe to run again; an interrupted run does no harm.",
       "unconfigured": "Vector storage is not configured (DATABASE_URL and an embedding key are required).",
       "loadError": "Status unavailable."
@@ -2664,7 +2667,7 @@
       "statSmallholder": "~80%",
       "statSmallholderNote": "of them smallholders — the farmers AgroMind is built for first",
       "statDistricts": "64 districts",
-      "statDistrictsNote": "495 upazilas covered in the app today, Bangla names throughout",
+      "statDistrictsNote": "503 upazilas covered in the app today, Bangla names throughout",
       "honestyNote": "Honest starting point: AgroMind is a live product with real features and no paying customers yet. Nothing on this page claims users, revenue, or partnerships that do not exist."
     },
     "tour": {
@@ -2675,13 +2678,13 @@
       "cropsTitle": "My Crops & ML recommendation",
       "cropsBody": "Per-crop cards with care history, disease/pest risk, and Smart Alerts. Crop recommendation is served as a district + season lookup from SPAS-Dataset-BD — documented behaviour, never fed live weather.",
       "marketTitle": "Market prices & yield estimate",
-      "marketBody": "Verified, dated DAM/TCB price snapshots with source and unit on every figure, refreshed weekly after human approval. Yield estimates come from BBS statistics and are labelled estimates.",
+      "marketBody": "Verified, dated DAM/TCB price snapshots with source and unit on every figure, checked daily and updated only after human approval. Yield estimates come from BBS statistics and are labelled estimates.",
       "assistantTitle": "AI assistant & photo disease ID",
-      "assistantBody": "Bangla agriculture-only assistant (LangGraph pipeline, retrieval over a curated knowledge base, grounding self-check, Gemini). Leaf-photo diagnosis is constrained in code to a verified pest/disease list and says 'unclear' when it is unclear.",
+      "assistantBody": "Bangla assistant (LangGraph pipeline, grounded retrieval over a curated knowledge base with self-check, plus a general Bangla fallback when no source matches; Gemini). Leaf-photo diagnosis is constrained in code to a verified pest/disease list and says 'unclear' when it is unclear.",
       "communityTitle": "Community & officers",
       "communityBody": "District-scoped community posts, verified-officer badges, pinned officer advice, Web Push alerts, and a farm expense–income ledger with a printable farm report.",
       "mcpTitle": "MCP server for other software",
-      "mcpBody": "Five tools — crop_recommendations, market_prices, weather_forecast, pest_risks, yield_estimate — over Streamable HTTP and stdio, so other apps and AI agents can use the same dated, sourced data."
+      "mcpBody": "Thirteen read-only tools across three servers (6 main + 3 market + 4 officer) over Streamable HTTP and stdio, so other apps and AI agents can use the same dated, sourced data."
     },
     "tech": {
       "title": "Technical whitepaper, in short",
@@ -2695,7 +2698,7 @@
       "honestyTitle": "Honesty rules, enforced in product",
       "honestyBody": "No fabricated prices, yields, or testimonials. Market data is a dated snapshot, not a live feed — no official live price API exists. Estimates say so. The live panel below reads the server's real configuration, not a brochure.",
       "dataQualityTitle": "Data quality — in numbers",
-      "dataQualityBody": "The shipped data covers 64 districts and 503 upazilas. All 42 market-price entries carry source, date, unit and market level (retail/wholesale) — the server's data-quality check recomputes these numbers from the real data on every call; they are not memorised claims."
+      "dataQualityBody": "The shipped data covers 64 districts and 503 upazilas. All 40 market-price entries carry source, date, unit and market level (retail/wholesale) — the server's data-quality check recomputes these numbers from the real data on every call; they are not memorised claims."
     },
     "live": {
       "title": "Live system dashboard",
@@ -2749,7 +2752,7 @@
       "apiPrice": "৳5,000",
       "apiPeriod": "per month starter, proposed",
       "apiBody": "For agri/fintech software teams that want the same dated, sourced Bangladeshi farm data inside their own product.",
-      "apiF1": "Five MCP tools over HTTP and stdio",
+      "apiF1": "13 read-only MCP tools (6 + 3 + 4) over HTTP and stdio",
       "apiF2": "Crop, market, weather, pest, yield data",
       "apiF3": "Usage-based tiers above starter (proposed)",
       "footnote": "Farmer data is never sold at individual level. Market insights, if sold, are aggregated, anonymised, and consent-based.",
@@ -3115,7 +3118,7 @@
       "aiTitle": "AI approach",
       "aiBody": "Grounded RAG answers from verified agricultural knowledge, a Bangla general fallback, and photo analysis — chemical doses are never invented.",
       "impactTitle": "Measuring impact",
-      "impactBody": "The impact dashboard counts only real alerts, advice and farmer feedback — no invented savings or outcomes. Data quality in numbers: 64 districts, 503 upazilas, and source-date-unit on all 42 market-price entries.",
+      "impactBody": "The impact dashboard counts only real alerts, advice and farmer feedback — no invented savings or outcomes. Data quality in numbers: 64 districts, 503 upazilas, and source-date-unit on all 40 market-price entries.",
       "businessTitle": "Business model",
       "businessBody": "Free for farmers. Three proposed revenue streams: institution dashboard ৳1,500/officer/month, API-MCP ৳5,000/month, and AgroMind Advisory consultancy plus custom dashboards for large farms (by quote). Why buy: district oversight, dated and sourced data, and a Bangla channel to farmers — without building a system from scratch. No paying customers yet, stated openly.",
       "nextTitle": "Next step",
