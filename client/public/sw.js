@@ -1,4 +1,4 @@
-const CACHE = 'agromind-shell-v6';
+const CACHE = 'agromind-shell-v7';
 const SHELL = [
   '/',
   '/index.html',
@@ -76,7 +76,7 @@ self.addEventListener('fetch', (event) => {
           if (
             response.ok &&
             (url.pathname.startsWith('/assets/') ||
-              url.pathname.endsWith('.svg') ||
+              url.pathname.endsWith('.svg') || url.pathname.endsWith('.jpg') || url.pathname.endsWith('.png') || url.pathname.endsWith('.webp') ||
               url.pathname === '/manifest.webmanifest')
           ) {
             const copy = response.clone();
@@ -113,7 +113,7 @@ self.addEventListener('push', (event) => {
     icon: '/icon-192.png',
     badge: '/icon-192.png',
     tag: payload.tag || 'agromind',
-    data: { url: payload.url || '/app' },
+    data: { url: (typeof payload.url === 'string' && payload.url.startsWith('/') && !payload.url.startsWith('//')) ? payload.url : '/app' },
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
