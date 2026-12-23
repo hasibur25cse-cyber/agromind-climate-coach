@@ -7,7 +7,7 @@ import { useDistricts } from '@/api/hooks';
 import type { CropRecommendationResult } from '@/api/types';
 import { CropImage } from '@/components/domain/CropImage';
 import { seasonImagePath } from '@/components/domain/ItemPhotos';
-import { cn } from '@/lib/utils';
+import { cn, formatNumber } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { districtLabel, resolveDistrictLang, sortDistrictsByName } from '@/lib/districts';
 import { DistrictSelect } from '@/components/common/SearchableSelect';
@@ -309,7 +309,7 @@ export function RecommendCard() {
                 </ul>
                 {moreCount > 0 ? (
                   <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-                    {t('landing.recommend.moreCrops', { count: moreCount })}
+                    {t('landing.recommend.moreCrops', { value: formatNumber(moreCount, i18n.language) })}
                     <Link
                       to="/register"
                       className="inline-flex items-center gap-1 font-semibold text-primary underline-offset-2 hover:underline"
