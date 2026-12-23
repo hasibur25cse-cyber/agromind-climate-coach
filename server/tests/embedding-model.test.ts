@@ -23,6 +23,8 @@ describe('embedding model retirement fix', () => {
   it('auto-skips retired models from a stale env', () => {
     expect(resolveEmbeddingModel('text-embedding-004')).toBe('gemini-embedding-001');
     expect(resolveEmbeddingModel('embedding-001')).toBe('gemini-embedding-001');
+    expect(resolveEmbeddingModel('models/text-embedding-004')).toBe('gemini-embedding-001');
+    expect(resolveEmbeddingModel('TEXT-EMBEDDING-004')).toBe('gemini-embedding-001');
   });
 
   it('keeps an explicitly configured live model', () => {

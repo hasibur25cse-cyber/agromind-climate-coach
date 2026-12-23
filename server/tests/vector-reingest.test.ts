@@ -133,7 +133,7 @@ describe('vector re-ingest service', () => {
     release();
     await waitForReingest();
     expect(getReingestStatus(deps)).toMatchObject({
-      state: 'done',
+      state: 'partial',
       total: 3,
       embedded: 2,
       skipped: 1,
@@ -146,7 +146,7 @@ describe('vector re-ingest service', () => {
     expect(getReingestStatus({ configured: () => false }).state).toBe('idle');
   });
 
-  it('records failure honestly and allows a retry', async () => {
+  it('records failure honestly and enforces a cooldown before retry', async () => {
     const failing = {
       configured: () => true,
       init: async () => undefined,
@@ -158,9 +158,8 @@ describe('vector re-ingest service', () => {
     await waitForReingest();
     expect(getReingestStatus(failing)).toMatchObject({
       state: 'failed',
-      error: 'embedding quota exhausted',
+      error: 'reingest_failed',
     });
-    expect(startReingest(failing)).toBe('started');
-    await waitForReingest();
+    expect(startReingest(failing)).toBe('cooldown');
   });
 });
