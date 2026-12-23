@@ -9,6 +9,7 @@ import {
   EMBEDDING_DIMENSIONS,
   embedText,
   isEmbeddingsConfigured,
+  resolveEmbeddingModel,
 } from '../services/embeddings.js';
 
 /**
@@ -19,7 +20,7 @@ import {
  *
  * Authenticated + rate-limited + zod-validated with a hard batch cap.
  * Vectors come from the existing Gemini embeddings service
- * (services/embeddings.ts, text-embedding-004, 768 dims). When no
+ * (services/embeddings.ts, gemini-embedding-001 at 768 dims). When no
  * embedding key is configured the endpoint returns an honest 503 —
  * never a fabricated/hash vector. If the upstream fails for any item
  * the whole request fails with 502 rather than returning partial or
@@ -55,7 +56,7 @@ router.get(
       success: true,
       data: {
         configured: isEmbeddingsConfigured(),
-        model: env.EMBEDDING_MODEL,
+        model: resolveEmbeddingModel(),
         dimensions: EMBEDDING_DIMENSIONS,
         maxBatch: EMBEDDINGS_MAX_BATCH,
         maxTextLength: EMBEDDINGS_MAX_TEXT_LENGTH,
@@ -95,7 +96,7 @@ router.post(
       res.status(200).json({
         success: true,
         data: {
-          model: env.EMBEDDING_MODEL,
+          model: resolveEmbeddingModel(),
           dimensions: EMBEDDING_DIMENSIONS,
           taskType: body.taskType,
           count: embeddings.length,
