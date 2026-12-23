@@ -32,14 +32,14 @@ reachability.
   search first **only when** `DATABASE_URL` and an embedding key are set;
   on any failure, or when nothing clears the similarity floor (0.30), the
   existing keyword scoring runs unchanged.
-- **Embeddings:** Gemini `text-embedding-004` (768 dims) via
+- **Embeddings:** Gemini `gemini-embedding-001` (768 dims requested explicitly) via
   `GEMINI_API_KEY`, or the existing `LLM_API_KEY` when
   `LLM_PROVIDER=gemini`. No key = vector path disabled. There is
   deliberately **no local hashing fallback** — a hash is not semantic
   similarity and is never presented as such.
 - **Env vars:** `DATABASE_URL` (required), `GEMINI_API_KEY` (optional if
   `LLM_API_KEY` + `LLM_PROVIDER=gemini` already set), `EMBEDDING_MODEL`
-  (optional, default `text-embedding-004`; changing it requires a table
+  (optional, default `gemini-embedding-001`; changing it requires a table
   rebuild if dimensions differ).
 - **Activation (Neon) — done in production 2026-12-13; steps kept for re-provisioning:**
   1. Create a free project at neon.tech; copy the connection string
