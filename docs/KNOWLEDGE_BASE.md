@@ -5,8 +5,8 @@ The advisory engine only uses rows marked `status: "verified"` whose parent sour
 ## Seeded inventory
 
 - Seed date: `2026-10-24` (rotation and BARC dose sources/chunks added later in the same seed file)
-- Sources: **18 verified** (the original 10 advisory sources, 7 rotation/water-need sources, and the BARC FRG 2024 source)
-- Chunks: **48 total** — **46 verified** and **2 needs_verification** (mustard water-need and mustard rotation option)
+- Sources: **20 total** in the seed
+- Chunks: **51 total** — **46 verified** and **5 needs_verification**
 - Advisory chunks are written in Bangla, `crop: "rice"`, tagged `seed:v1`; rotation water-need chunks are English and use explicit crop keys.
 - Seed command: `npm run seed:knowledge --workspace server`
 - The script is idempotent: sources are matched by URL and chunks by `(source, text)`.

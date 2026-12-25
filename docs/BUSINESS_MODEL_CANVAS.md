@@ -14,7 +14,7 @@ NASA POWER weather-risk warnings, MODIS NDVI, ML crop recommendation
 (SPAS-Dataset-BD), dated DAM/TCB market prices, an AI agriculture assistant
 (LangGraph + retrieval + Gemini), photo disease identification, a farm
 expense–income ledger, community with verified officers, Web Push alerts,
-and an MCP server exposing five farm-data tools to other software.
+and three MCP servers exposing 13 read-only farm-data tools (6 + 3 + 4) to other software.
 
 ## 1. Customer segments
 
@@ -36,7 +36,7 @@ and an MCP server exposing five farm-data tools to other software.
 - **For institutions:** district-level, consented, aggregated farm and risk
   reporting instead of anecdote; an advisory channel that already speaks
   Bangla.
-- **For software partners:** five ready MCP tools (`crop_recommendations`,
+- **For software partners:** 13 ready MCP tools across three servers (6 + 3 + 4; `crop_recommendations`,
   `market_prices`, `weather_forecast`, `pest_risks`, `yield_estimate`) over
   Streamable HTTP and stdio, backed by dated, sourced Bangladeshi data.
 
@@ -65,6 +65,8 @@ and an MCP server exposing five farm-data tools to other software.
 
 ## 5. Revenue streams (all proposed; current revenue is zero)
 
+Main three streams: officer/institution SaaS, MCP/API licensing, and AgroMind Advisory. The table also lists later/secondary options.
+
 | Stream | Model | Proposed price (labelled estimate) |
 | --- | --- | --- |
 | Farmer core | Free forever | ৳0 |
@@ -73,6 +75,7 @@ and an MCP server exposing five farm-data tools to other software.
 | Dealer partnerships | Sponsored, clearly-labelled dealer presence + assisted onboarding | By agreement, proposed |
 | MCP / API licensing | Per-key usage tiers for the 13 read-only tools (6 + 3 + 4) | ৳5,000/month starter proposed |
 | Market insights | Aggregated, consented, anonymised district reports | By agreement, proposed |
+| AgroMind Advisory | Consultancy + customised features (e.g. special dashboard for large farms) | By agreement, proposed |
 
 No stream above has a single paying customer today. Farmer data is never
 sold at individual level; insights are aggregate-only and consent-based.
@@ -88,7 +91,7 @@ sold at individual level; insights are aggregate-only and consent-based.
 
 ## 7. Key activities
 
-- Weekly verified market-price refresh (DAM/TCB boards, human-approved
+- Daily verified market-price board check (DAM/TCB boards, human-approved
   before publishing — already the operating routine).
 - Knowledge-base curation and advisor grounding checks.
 - Officer onboarding/verification and community moderation.
