@@ -8,9 +8,9 @@
 ## Current Status (2026-12-21)
 
 - **Live:** client (Vercel, PWA) https://agromind-climate-coach.vercel.app · API (Render) https://agromind-api-ngj2.onrender.com · health: https://agromind-api-ngj2.onrender.com/api/health (free tier — first request after idle can take ~20 s to wake).
-- **Implemented:** My Crops (per-crop cards, care history, disease/pest risk, Smart Alerts), Bangla-first AI assistant (agentic routing, contextual + corrective retrieval, grounding self-check; photo disease ID constrained to the verified pest list; fertilizer-sack OCR), NASA POWER weather + four verified risk rules (`heat`, `heavy_rain`, `drought`, `cold_wave`), 7-day Open-Meteo forecast with freshness badge, dated DAM/TCB market-price snapshot (source + date on every price, never a live feed claim), crop recommendation as district+season lookup (64 districts / 503 upazilas), BBS-based yield estimate (paddy excluded), MODIS NDVI chart, expense–income ledger, community + marketplace, officer messaging with response-time stats for admins, Web Push (env-gated by VAPID keys), farm report print-to-PDF, admin dashboard (incl. client-error reports), WhatsApp sharing of AI answers / market prices / officer advice, per-user assistant chat history on-device, and CI (GitHub Actions: client typecheck+ESLint+tests+build, server build+tests) with Dependabot.
+- **Implemented:** My Crops (per-crop cards, care history, disease/pest risk, Smart Alerts), Bangla-first AI assistant (agentic routing, contextual + corrective retrieval, grounding self-check; photo disease ID giving a possible diagnosis informed by verified pest data (other photos analysed too, uncertainty shown); fertilizer-sack OCR), NASA POWER weather + four verified risk rules (`heat`, `heavy_rain`, `drought`, `cold_wave`), 7-day Open-Meteo forecast with freshness badge, dated DAM/TCB market-price snapshot (source + date on every price, never a live feed claim), crop recommendation as district+season lookup (64 districts / 503 upazilas), BBS-based yield estimate (paddy excluded), MODIS NDVI chart, expense–income ledger, community + marketplace, officer messaging with response-time stats for admins, Web Push (env-gated by VAPID keys), farm report print-to-PDF, admin dashboard (incl. client-error reports), WhatsApp sharing of AI answers / market prices / officer advice, per-user assistant chat history on-device, and CI (GitHub Actions: client typecheck+ESLint+tests+build, server build+tests) with Dependabot.
 - **Honesty rules:** no fabricated data or testimonials; proposed pilot pricing on the landing page is labelled proposed (no paying customers yet); Graph RAG / fine-tuning are NOT implemented and never claimed; env-gated backends (pgvector, B2, Redis, VAPID) degrade honestly when unconfigured.
-- **Tests:** 296 client tests (54 files) and 894 server tests (91 files) — see Verification below. Server tests need a writable `TMPDIR` and `--testTimeout=60000` (in-memory MongoDB).
+- **Tests:** 296 client tests (54 files) and 910 server tests (94 files) — see Verification below. Server tests need a writable `TMPDIR` and `--testTimeout=60000` (in-memory MongoDB).
 
 ---
 
@@ -122,7 +122,7 @@ npm test
 npm run build
 ```
 
-Client: 296 tests across 54 files; server: 894 tests across 91 files (run with `TMPDIR=~/workspace/.tmp-mongo npx vitest run --testTimeout=60000` inside `server/`). Production builds for shared, server and client must all pass; boot the built server once after adding a server dependency. Lighthouse reports are in `docs/lighthouse-*-mobile.report.{json,html}`. See [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for scope and limitations.
+Client: 296 tests across 54 files; server: 910 tests across 94 files (run with `TMPDIR=~/workspace/.tmp-mongo npx vitest run --testTimeout=60000` inside `server/`). Production builds for shared, server and client must all pass; boot the built server once after adding a server dependency. Lighthouse reports are in `docs/lighthouse-*-mobile.report.{json,html}`. See [docs/ASSUMPTIONS.md](docs/ASSUMPTIONS.md) for scope and limitations.
 
 ## Documentation
 
