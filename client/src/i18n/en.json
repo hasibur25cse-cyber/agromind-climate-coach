@@ -2698,7 +2698,7 @@
       "honestyTitle": "Honesty rules, enforced in product",
       "honestyBody": "No fabricated prices, yields, or testimonials. Market data is a dated snapshot, not a live feed — no official live price API exists. Estimates say so. The live panel below reads the server's real configuration, not a brochure.",
       "dataQualityTitle": "Data quality — in numbers",
-      "dataQualityBody": "The shipped data covers 64 districts and 503 upazilas. All 40 market-price entries carry source, date, unit and market level (retail/wholesale) — the server's data-quality check recomputes these numbers from the real data on every call; they are not memorised claims."
+      "dataQualityBody": "The shipped data covers 64 districts and 503 upazilas. All 42 market-price entries carry source, date, unit and market level (retail/wholesale) — the server's data-quality check recomputes these numbers from the real data on every call; they are not memorised claims."
     },
     "live": {
       "title": "Live system dashboard",
@@ -3118,7 +3118,7 @@
       "aiTitle": "AI approach",
       "aiBody": "Grounded RAG answers from verified agricultural knowledge, a Bangla general fallback, and photo analysis — chemical doses are never invented.",
       "impactTitle": "Measuring impact",
-      "impactBody": "The impact dashboard counts only real alerts, advice and farmer feedback — no invented savings or outcomes. Data quality in numbers: 64 districts, 503 upazilas, and source-date-unit on all 40 market-price entries.",
+      "impactBody": "The impact dashboard counts only real alerts, advice and farmer feedback — no invented savings or outcomes. Data quality in numbers: 64 districts, 503 upazilas, and source-date-unit on all 42 market-price entries.",
       "businessTitle": "Business model",
       "businessBody": "Free for farmers. Three proposed revenue streams: institution dashboard ৳1,500/officer/month, API-MCP ৳5,000/month, and AgroMind Advisory consultancy plus custom dashboards for large farms (by quote). Why buy: district oversight, dated and sourced data, and a Bangla channel to farmers — without building a system from scratch. No paying customers yet, stated openly.",
       "nextTitle": "Next step",
