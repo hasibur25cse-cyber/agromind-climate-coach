@@ -10,9 +10,9 @@
  *   as a snapshot entry: source, sourceUrl, priceDate (the date printed by
  *   the source), unit, market and market level. Never add a point without
  *   them, and never backfill or interpolate past prices.
- * - The seed below contains exactly ONE point per priced crop, transcribed
- *   from the current snapshot's headline entry (DAM daily Dhaka board,
- *   priceDate 2026-11-25, retrieved 2026-12-10). Crops with no published
+ * - Points are transcribed from snapshot headline entries (DAM daily Dhaka
+ *   board; seed point priceDate 2026-11-25 retrieved 2026-12-10, latest
+ *   point priceDate 2026-12-24 retrieved 2026-12-25). Crops with no published
  *   board price (paddy, wheat, maize, mustard, jute, tomato) have NO
  *   history — an empty list, never an invented series.
  * - Points are kept in ascending priceDate order, at most one point per
@@ -64,6 +64,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
     },
+    {
+      item: 'Rice, medium (Paijam / BRRI dhan 28-29)',
+      itemBn: 'চাল (পাজাম, ব্রি ধান ২৮/২৯ - মাঝারি)',
+      low: 52,
+      high: 60,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
+    },
   ],
   lentil: [
     {
@@ -79,6 +93,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       sourceUrl: 'http://dam.gov.bd',
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
+    },
+    {
+      item: 'Lentil, coarse grain (masur)',
+      itemBn: 'মসুর ডাল (মোটা)',
+      low: 85,
+      high: 100,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
     },
   ],
   mungbean: [
@@ -96,6 +124,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
     },
+    {
+      item: 'Mungbean (mug dal, coarse)',
+      itemBn: 'মুগ ডাল (মোটা)',
+      low: 148,
+      high: 150,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
+    },
   ],
   potato: [
     {
@@ -111,6 +153,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       sourceUrl: 'http://dam.gov.bd',
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
+    },
+    {
+      item: 'Potato',
+      itemBn: 'আলু',
+      low: 25,
+      high: 30,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
     },
   ],
   onion: [
@@ -128,6 +184,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
     },
+    {
+      item: 'Onion (local)',
+      itemBn: 'পেঁয়াজ (দেশি)',
+      low: 40,
+      high: 60,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
+    },
   ],
   brinjal: [
     {
@@ -144,6 +214,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
     },
+    {
+      item: 'Brinjal',
+      itemBn: 'বেগুন',
+      low: 80,
+      high: 120,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
+    },
   ],
   chilli: [
     {
@@ -159,6 +243,20 @@ export const MARKET_PRICE_HISTORY: Record<string, MarketPriceHistoryPoint[]> = {
       sourceUrl: 'http://dam.gov.bd',
       priceDate: '2026-11-25',
       retrievedAt: '2026-12-10',
+    },
+    {
+      item: 'Green chilli',
+      itemBn: 'কাঁচা মরিচ',
+      low: 70,
+      high: 120,
+      currency: 'BDT',
+      unit: 'kg',
+      market: 'Dhaka',
+      marketLevel: 'retail',
+      source: 'DAM (Department of Agricultural Marketing), daily Dhaka price board',
+      sourceUrl: 'https://dam.gov.bd/',
+      priceDate: '2026-12-24',
+      retrievedAt: '2026-12-25',
     },
   ],
 };
