@@ -216,12 +216,14 @@ async function keywordRetrieveChunks(options: {
 async function maybeRerank(
   question: string,
   chunks: RetrievedQaChunk[],
+  precomputedQueryEmbedding?: number[],
 ): Promise<RetrievedQaChunk[]> {
   if (!isRerankEnabled() || chunks.length <= 1) return chunks;
   try {
     let embeddings: { query: number[]; byChunkId: Map<string, number[]> } | undefined;
-    if (isEmbeddingsConfigured()) {
-      const queryEmbedding = await embedText(question, 'RETRIEVAL_QUERY');
+    if (precomputedQueryEmbedding || isEmbeddingsConfigured()) {
+      const queryEmbedding =
+        precomputedQueryEmbedding ?? (await embedText(question, 'RETRIEVAL_QUERY'));
       if (queryEmbedding) {
         const byChunkId = new Map<string, number[]>();
         // Parallel: sequential per-chunk embedding calls were a major
@@ -267,10 +269,34 @@ export async function retrieveVerifiedChunksForQuestion(options: {
     const hybrid = isHybridSearchEnabled();
     // Hybrid fusion wants a wider candidate pool from each list.
     const candidateLimit = hybrid ? Math.max(limit * 2, 10) : limit;
-    const semantic = await semanticRetrieveChunks(
-      extra.length > 0 ? `${options.question} ${extra.join(' ')}` : options.question,
-      { cropKey: options.cropKey, stage: options.context?.stage ?? null, limit: candidateLimit },
-    );
+    const semanticQuery = extra.length > 0 ? `${options.question} ${extra.join(' ')}` : options.question;
+    let queryEmbedding: number[] | undefined;
+
+    // Run semantic (pgvector) and keyword (MongoDB) retrieval in parallel when
+    // hybrid search is enabled so the farmer waits for max(t1, t2), not t1 + t2.
+    const semanticPromise = semanticRetrieveChunks(semanticQuery, {
+      cropKey: options.cropKey,
+      stage: options.context?.stage ?? null,
+      limit: candidateLimit,
+      onQueryEmbedding: (embedding) => {
+        // Reuse only when the embedded query matches the exact question.
+        if (extra.length === 0) queryEmbedding = embedding;
+      },
+    });
+    const keywordPromise = hybrid
+      ? keywordRetrieveChunks({
+          terms,
+          questionTerms: tokenizeQaQuestion(options.question),
+          cropKey: options.cropKey,
+          limit: candidateLimit,
+          context: options.context,
+        })
+      : null;
+
+    const [semantic, preloadedKeyword] = await Promise.all([
+      semanticPromise,
+      keywordPromise ?? Promise.resolve(null),
+    ]);
     const vectorChunks: RetrievedQaChunk[] = semantic.map((row) => ({
       id: row.chunkId,
       text: row.text,
@@ -289,13 +315,7 @@ export async function retrieveVerifiedChunksForQuestion(options: {
       // Reciprocal Rank Fusion. Fused score is normalized to the same
       // 0-10 scale the advisor's weak-match threshold expects
       // (top of both lists = 10, top of one list only = 5).
-      const keywordChunks = await keywordRetrieveChunks({
-        terms,
-        questionTerms: tokenizeQaQuestion(options.question),
-        cropKey: options.cropKey,
-        limit: candidateLimit,
-        context: options.context,
-      });
+      const keywordChunks = preloadedKeyword ?? [];
       if (keywordChunks.length > 0) {
         const fused = reciprocalRankFusion(
           [
@@ -313,14 +333,19 @@ export async function retrieveVerifiedChunksForQuestion(options: {
           score: Math.round(entry.fusedScore * 1000) / 100,
           retrievalMode: 'hybrid-rrf' as const,
         }));
-        return maybeRerank(options.question, fusedChunks);
+        return maybeRerank(options.question, fusedChunks, queryEmbedding);
       }
       // No keyword hits: vector results stand on their own scores.
-      return maybeRerank(options.question, vectorChunks.slice(0, limit));
+      return maybeRerank(options.question, vectorChunks.slice(0, limit), queryEmbedding);
     }
 
     if (vectorChunks.length > 0) {
-      return maybeRerank(options.question, vectorChunks.slice(0, limit));
+      return maybeRerank(options.question, vectorChunks.slice(0, limit), queryEmbedding);
+    }
+
+    // Vector path returned nothing: reuse the parallel keyword results when available.
+    if (preloadedKeyword) {
+      return maybeRerank(options.question, preloadedKeyword.slice(0, limit), queryEmbedding);
     }
   }
 

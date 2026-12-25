@@ -241,7 +241,12 @@ export function buildAiStatus(
   const configuredModel = envLike.LLM_MODEL?.trim() || 'gemini-3.8-flash';
   const llmModel =
     llmProvider === 'groq'
-      ? envLike.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile'
+      ? (() => {
+          const configuredGroq = envLike.GROQ_MODEL?.trim() || 'openai/gpt-oss-120b';
+          return /^llama-3\.3-70b-versatile$/i.test(configuredGroq)
+            ? 'openai/gpt-oss-120b'
+            : configuredGroq;
+        })()
       : /^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/.test(
             configuredModel.toLowerCase(),
           )

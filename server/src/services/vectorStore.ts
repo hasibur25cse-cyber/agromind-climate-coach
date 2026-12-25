@@ -386,7 +386,13 @@ export interface SemanticRetrieveDeps {
  */
 export async function semanticRetrieveChunks(
   queryText: string,
-  options: { cropKey?: string; stage?: string | null; limit?: number } = {},
+  options: {
+    cropKey?: string;
+    stage?: string | null;
+    limit?: number;
+    /** Optional hook so callers can reuse the computed query embedding for reranking without a second API call. */
+    onQueryEmbedding?: (embedding: number[]) => void;
+  } = {},
   deps: SemanticRetrieveDeps = {},
 ): Promise<Array<SimilarChunkRow & { score: number }>> {
   const embed = deps.embed ?? embedText;
@@ -395,6 +401,7 @@ export async function semanticRetrieveChunks(
 
   const embedding = await embed(queryText, 'RETRIEVAL_QUERY');
   if (!embedding) return [];
+  options.onQueryEmbedding?.(embedding);
 
   let rows: SimilarChunkRow[];
   try {

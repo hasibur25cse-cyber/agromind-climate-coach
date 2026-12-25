@@ -6,6 +6,7 @@ import {
   geminiApiKeys,
   generateGroundedAnswer,
   groqApiKey,
+  groqModelChain,
   isLlmConfigured,
 } from '../src/services/llm.js';
 import type { RetrievedChunk } from '../src/services/retrieval.js';
@@ -37,6 +38,16 @@ function groqReply(payload: unknown) {
   };
 }
 
+function groqError(status: number, message = 'rate limit') {
+  const errorBody = { error: { message, type: 'api_error' } };
+  return {
+    ok: false,
+    status,
+    clone: () => ({ json: async () => errorBody }),
+    json: async () => errorBody,
+  };
+}
+
 function geminiReply(payload: unknown) {
   return {
     ok: true,
@@ -62,7 +73,7 @@ beforeEach(() => {
   env.LLM_PROVIDER = 'groq';
   env.LLM_API_KEY = 'gsk_test_groq_key_1234567890';
   env.GROQ_API_KEY = 'gsk_test_groq_key_1234567890';
-  env.GROQ_MODEL = 'llama-3.3-70b-versatile';
+  env.GROQ_MODEL = 'openai/gpt-oss-120b';
   env.GEMINI_API_KEY = 'AIza_test_gemini_fallback_key';
   env.LLM_MODEL = 'gemini-3.8-flash';
 });
@@ -78,11 +89,15 @@ afterEach(() => {
 });
 
 describe('Groq primary with Gemini fallback', () => {
-  it('reports Groq as active model and never includes gsk_ key in Gemini keys', () => {
+  it('reports Groq as active model, skips retired llama-3.3-70b-versatile, and never sends gsk_ to Gemini', () => {
     expect(isLlmConfigured()).toBe(true);
-    expect(activeLlmModel()).toBe('llama-3.3-70b-versatile');
+    expect(activeLlmModel()).toBe('openai/gpt-oss-120b');
     expect(groqApiKey()).toBe('gsk_test_groq_key_1234567890');
     expect(geminiApiKeys()).toEqual(['AIza_test_gemini_fallback_key']);
+    expect(groqModelChain('llama-3.3-70b-versatile')).toEqual([
+      'openai/gpt-oss-120b',
+      'qwen/qwen3.8-27b',
+    ]);
   });
 
   it('uses Groq API as primary when it succeeds', async () => {
@@ -104,19 +119,39 @@ describe('Groq primary with Gemini fallback', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
     expect(init.headers.Authorization).toBe('Bearer gsk_test_groq_key_1234567890');
-    expect(meta?.modelUsed).toBe('llama-3.3-70b-versatile');
+    expect(JSON.parse(init.body).model).toBe('openai/gpt-oss-120b');
+    expect(meta?.modelUsed).toBe('openai/gpt-oss-120b');
   });
 
-  it('falls back to Gemini when Groq returns an error', async () => {
-    const errorBody = { error: { message: 'rate limit', type: 'rate_limit_error' } };
+  it('tries fast Groq fallback model before falling back to Gemini', async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 429,
-        clone: () => ({ json: async () => errorBody }),
-        json: async () => errorBody,
-      })
+      .mockResolvedValueOnce(groqError(429))
+      .mockResolvedValueOnce(
+        groqReply({ answer: 'ধানক্ষেতে পানি ধরে রাখুন।', sourceIndexes: [0] }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { draft, failureReason, meta } = await generateGroundedAnswer({
+      question: 'ধানক্ষেতে পানি কীভাবে রাখব?',
+      language: 'bn',
+      chunks,
+      escalate: false,
+    });
+
+    expect(failureReason).toBeNull();
+    expect(draft?.answer).toContain('পানি');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).model).toBe('openai/gpt-oss-120b');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body).model).toBe('qwen/qwen3.8-27b');
+    expect(meta?.modelUsed).toBe('qwen/qwen3.8-27b');
+  });
+
+  it('falls back to Gemini when all Groq models fail', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(groqError(429))
+      .mockResolvedValueOnce(groqError(503))
       .mockResolvedValueOnce(
         geminiReply({ answer: 'ধানক্ষেতে পানি ধরে রাখুন।', sourceIndexes: [0] }),
       );
@@ -131,10 +166,9 @@ describe('Groq primary with Gemini fallback', () => {
 
     expect(failureReason).toBeNull();
     expect(draft?.answer).toContain('পানি');
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://api.groq.com/openai/v1/chat/completions');
-    expect(fetchMock.mock.calls[1][0]).toContain('generativelanguage.googleapis.com');
-    expect(fetchMock.mock.calls[1][1].headers['x-goog-api-key']).toBe('AIza_test_gemini_fallback_key');
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toContain('generativelanguage.googleapis.com');
+    expect(fetchMock.mock.calls[2][1].headers['x-goog-api-key']).toBe('AIza_test_gemini_fallback_key');
     expect(meta?.modelUsed).toBe('gemini-3.8-flash');
   });
 

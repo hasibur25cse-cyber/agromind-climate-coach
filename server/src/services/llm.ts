@@ -69,8 +69,34 @@ export function groqApiKey(): string {
   return '';
 }
 
+export const GROQ_FALLBACK_MODELS = [
+  'openai/gpt-oss-120b',
+  'qwen/qwen3.8-27b',
+] as const;
+
+const GROQ_REQUEST_TIMEOUT_MS = 12_000;
+
+/** Groq models retired/unavailable on this account (live 404 model_not_found
+ *  2026-12-25): skip immediately so a stale GROQ_MODEL env self-heals
+ *  without burning a wasted roundtrip before falling through. */
+const RETIRED_GROQ_MODEL = /^llama-3\.3-70b-versatile$/i;
+
+export function isRetiredGroqModel(model: string): boolean {
+  return RETIRED_GROQ_MODEL.test(model.trim());
+}
+
+export function groqModelChain(configured?: string): string[] {
+  const first = (configured ?? env.GROQ_MODEL ?? '').trim();
+  const chain: string[] = [];
+  if (first && !isRetiredGroqModel(first)) chain.push(first);
+  for (const model of GROQ_FALLBACK_MODELS) {
+    if (!chain.includes(model)) chain.push(model);
+  }
+  return chain;
+}
+
 export function groqModel(): string {
-  return (env.GROQ_MODEL ?? 'llama-3.3-70b-versatile').trim() || 'llama-3.3-70b-versatile';
+  return groqModelChain()[0];
 }
 
 /**
@@ -101,7 +127,7 @@ export function getAiDiagnostics(): {
     provider: env.LLM_PROVIDER,
     // Real fallback chain, in try order: Groq (when primary) -> Gemini
     // configured/primary model -> lite model -> alternate key -> template.
-    models: groqConfigured ? [groqModel(), ...geminiModelChain()] : geminiModelChain(),
+    models: groqConfigured ? [...groqModelChain(), ...geminiModelChain()] : geminiModelChain(),
     apiKeyConfigured: groqConfigured || keys.length > 0,
     alternateKeyConfigured: groqConfigured ? keys.length > 0 : keys.length > 1,
   };
@@ -359,54 +385,57 @@ async function callTextLlm(options: {
 
   if (env.LLM_PROVIDER === 'groq') {
     const key = groqApiKey();
-    const model = groqModel();
     let groqFailure: LlmTextResult | null = null;
     if (key) {
-      meta.modelUsed = model;
-      const sendGroq = (useJsonMode: boolean) =>
-        fetch(GROQ_CHAT_URL, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${key}`,
-          },
-          body: JSON.stringify({
-            model,
-            messages: [{ role: 'user', content: fullPrompt }],
-            temperature: options.temperature,
-            max_tokens: options.maxOutputTokens,
-            ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
-          }),
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        });
-      try {
-        let response = await sendGroq(jsonMode);
-        if (response.status === 400 && jsonMode) {
-          response = await sendGroq(false);
-        }
-        if (!response.ok) {
-          const errBody = (await (response.clone ? response.clone().json() : response.json()).catch(
-            () => null,
-          )) as GroqChatResponse | null;
-          recordAiFailure({
-            label: options.logLabel,
-            model,
-            status: response.status,
-            apiStatus: errBody?.error?.code ?? errBody?.error?.type ?? null,
-            message: errBody?.error?.message ?? null,
-            failureReason: `http_${response.status}`,
+      for (const model of groqModelChain()) {
+        meta.modelUsed = model;
+        const sendGroq = (useJsonMode: boolean) =>
+          fetch(GROQ_CHAT_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${key}`,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [{ role: 'user', content: fullPrompt }],
+              temperature: options.temperature,
+              max_tokens: options.maxOutputTokens,
+              ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
+            }),
+            signal: AbortSignal.timeout(GROQ_REQUEST_TIMEOUT_MS),
           });
-          logger.warn(
-            { status: response.status, model, provider: 'groq' },
-            `${options.logLabel} failed on Groq; falling back to Gemini if configured`,
-          );
-          groqFailure = {
-            text: null,
-            finishReason: 'unknown',
-            failureReason: `http_${response.status}`,
-            meta: { ...meta },
-          };
-        } else {
+        try {
+          let response = await sendGroq(jsonMode);
+          if (response.status === 400 && jsonMode) {
+            response = await sendGroq(false);
+          }
+          if (!response.ok) {
+            const errBody = (await (response.clone ? response.clone().json() : response.json()).catch(
+              () => null,
+            )) as GroqChatResponse | null;
+            recordAiFailure({
+              label: options.logLabel,
+              model,
+              status: response.status,
+              apiStatus: errBody?.error?.code ?? errBody?.error?.type ?? null,
+              message: errBody?.error?.message ?? null,
+              failureReason: `http_${response.status}`,
+            });
+            logger.warn(
+              { status: response.status, model, provider: 'groq' },
+              `${options.logLabel} failed on Groq; trying next model or Gemini fallback`,
+            );
+            groqFailure = {
+              text: null,
+              finishReason: 'unknown',
+              failureReason: `http_${response.status}`,
+              meta: { ...meta },
+            };
+            // Auth failure: no Groq model will work on this key.
+            if (response.status === 401 || response.status === 403) break;
+            continue;
+          }
           const payload = (await response.json()) as GroqChatResponse;
           const text = payload.choices?.[0]?.message?.content?.trim() ?? '';
           const finishReason = payload.choices?.[0]?.finish_reason ?? 'unknown';
@@ -419,25 +448,25 @@ async function callTextLlm(options: {
             failureReason: 'empty_response',
             meta: { ...meta },
           };
+        } catch (error) {
+          logger.warn(
+            { err: error, model, provider: 'groq' },
+            `${options.logLabel} errored on Groq; trying next model or Gemini fallback`,
+          );
+          groqFailure = {
+            text: null,
+            finishReason: 'unknown',
+            failureReason: 'request_error',
+            meta: { ...meta },
+          };
         }
-      } catch (error) {
-        logger.warn(
-          { err: error, model, provider: 'groq' },
-          `${options.logLabel} errored on Groq; falling back to Gemini if configured`,
-        );
-        groqFailure = {
-          text: null,
-          finishReason: 'unknown',
-          failureReason: 'request_error',
-          meta: { ...meta },
-        };
       }
     } else {
       groqFailure = { text: null, finishReason: 'unknown', failureReason: 'not_configured', meta: { ...meta } };
     }
 
     if (geminiApiKeys().length === 0) {
-      return groqFailure;
+      return groqFailure ?? { text: null, finishReason: 'unknown', failureReason: 'request_error', meta };
     }
     // Fall through to Gemini fallback chain below.
   }
