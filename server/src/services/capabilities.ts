@@ -3,17 +3,17 @@
 // code: Graph RAG, fine-tuning, n8n, live market prices are NOT claimed.
 export interface Capability { id: string; name: string; category: string; visibleAt: string; honestNote: string }
 export const CAPABILITIES: Capability[] = [
-  { id:'gemini-assistant', name:'Google Gemini 3.8 Flash assistant + vision (3.5 Flash-Lite fallback)', category:'LLM', visibleAt:'/app/assistant', honestNote:'Grounded to verified knowledge; honest empty state otherwise.' },
+  { id:'gemini-assistant', name:'Google Gemini 3.8 Flash assistant + vision (3.5 Flash-Lite fallback)', category:'LLM', visibleAt:'/app/assistant', honestNote:'Grounded answers cite verified chunks when retrieved; general questions get a direct answer marked ungrounded, with no sources.' },
   { id:'langgraph-advisor', name:'LangGraph agentic advisor pipeline', category:'Agent framework', visibleAt:'/api/system/ai-status', honestNote:'Intent routing, corrective retrieval, grounding self-check.' },
-  { id:'mastra-agent', name:'Mastra market-analyst agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive, env-gated.' },
-  { id:'google-adk', name:'Google ADK advisor agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive, env-gated.' },
+  { id:'mastra-agent', name:'Mastra market-analyst agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive; signed-in route, not env-gated.' },
+  { id:'google-adk', name:'Google ADK advisor agent', category:'Agent framework', visibleAt:'server/src/agents', honestNote:'Additive; signed-in route, not env-gated.' },
   { id:'vercel-ai-sdk', name:'Vercel AI SDK (@ai-sdk/google)', category:'LLM SDK', visibleAt:'server/package.json', honestNote:'Provider abstraction for Gemini.' },
   { id:'mcp-server', name:'MCP server, 6 read-only tools (stdio + Streamable HTTP)', category:'MCP built', visibleAt:'/mcp', honestNote:'crop_recommendations, market_prices, weather_forecast, pest_risks, yield_estimate, marketplace_listings.' },
   { id:'mcp-extra-servers', name:'Audience MCP servers: market (3 tools) + officer (4 tools), stdio + Streamable HTTP', category:'MCP built', visibleAt:'/mcp-market, /mcp-officer', honestNote:'Read-only, same verified data: market_prices/price_history/yield_estimate and district_directory/crop_recommendations/pest_risks/weather_forecast.' },
   { id:'mcp-filesystem-used', name:'External filesystem MCP server consumed', category:'MCP used', visibleAt:'docs/mcp-used.md', honestNote:'Env-gated, off by default.' },
-  { id:'hybrid-rag', name:'Hybrid RAG: pgvector semantic + keyword, RRF fusion, reranker', category:'RAG', visibleAt:'/api/system/ai-status', honestNote:'Contextual + corrective + self-check. Hybrid search, reranker and HyDE are env-gated (RAG_HYBRID_SEARCH/RAG_RERANK/ADVISOR_HYDE), off by default. Not Graph RAG.' },
+  { id:'hybrid-rag', name:'Hybrid RAG: pgvector semantic + keyword, RRF fusion, reranker', category:'RAG', visibleAt:'/api/system/ai-status', honestNote:'Contextual + corrective + self-check. Hybrid search and reranker are env-gated (RAG_HYBRID_SEARCH/RAG_RERANK; enabled in production); HyDE is env-gated and off by default. Not Graph RAG.' },
   { id:'embeddings-api', name:'Embeddings endpoint', category:'API', visibleAt:'POST /api/embeddings', honestNote:'Gemini embeddings; requires a configured Gemini API key.' },
-  { id:'ml-crop', name:'scikit-learn RandomForest crop recommendation (verified lookup)', category:'Classical ML', visibleAt:'/api/geo/crop-recommendations', honestNote:'Served as district+season lookup; never fed live weather.' },
+  { id:'ml-crop', name:'Offline-trained RandomForest crop model, served as dataset-profile lookup', category:'Classical ML', visibleAt:'/api/geo/crop-recommendations', honestNote:'Trained offline (scikit-learn); the API serves a district+season lookup of dataset profiles, never fed live weather.' },
   { id:'insights-ml', name:'Holt forecasting, anomaly detection, k-means segmentation', category:'Classical ML', visibleAt:'officer/admin analytics', honestNote:'Forecast honestly reports insufficient_history.' },
   { id:'ocr-voice', name:'Fertilizer-sack OCR + Bangla voice questions + read-aloud', category:'Multimodal', visibleAt:'/app/assistant', honestNote:'OCR constrained to 16 verified products; no audio stored.' },
   { id:'local-llm', name:'Ollama + llama.cpp local LLMs (Qwen2.5, Gemma2, Llama3.2, Phi-3)', category:'Local LLM', visibleAt:'docs/local-llm-benchmark.md', honestNote:'Benchmarked; production stays Gemini.' },
@@ -26,8 +26,8 @@ export const CAPABILITIES: Capability[] = [
   { id:'graphql-gateway', name:'Read-only GraphQL gateway', category:'API', visibleAt:'POST /api/system/graphql', honestNote:'Queries only over verified public services; no mutations.' },
   { id:'feature-flags', name:'Feature flags endpoint', category:'Platform', visibleAt:'/api/system/feature-flags', honestNote:'Booleans only, never env values.' },
   { id:'data-quality', name:'Data-quality checks + RAG eval summary endpoint', category:'Data governance', visibleAt:'/api/system/data-quality', honestNote:'District/upazila counts and price-stamp checks computed live from shipped data; eval metrics verbatim.' },
-  { id:'prefect-workflow', name:'Prefect weekly market-refresh check flow', category:'Pipelines', visibleAt:'workflows/prefect_market_refresh.py', honestNote:'External script, not run by the API server. Checks DAM/TCB board reachability and writes a diff report behind a human-approval gate; never publishes prices. Also runs as plain Python without Prefect.' },
-  { id:'eval-guardrails', name:'RAG golden-set eval, PII redaction, prompt-injection tests', category:'Evaluation', visibleAt:'docs/eval-results.md', honestNote:'Hit@5 97.6% on 45 questions.' },
+  { id:'prefect-workflow', name:'Prefect market-refresh check flow (daily board check)', category:'Pipelines', visibleAt:'workflows/prefect_market_refresh.py', honestNote:'External script, not run by the API server. Checks DAM/TCB board reachability and writes a diff report behind a human-approval gate; never publishes prices. Also runs as plain Python without Prefect.' },
+  { id:'eval-guardrails', name:'RAG golden-set eval, PII redaction, prompt-injection tests', category:'Evaluation', visibleAt:'docs/eval-results.md', honestNote:'Hit@5 97.6% (40/41 positive questions, keyword path, eval 2026-12-12; 45-question golden set).' },
 ];
 export function buildCapabilities() {
   return { generatedAt: new Date().toISOString(), count: CAPABILITIES.length, capabilities: CAPABILITIES,

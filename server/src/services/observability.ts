@@ -143,7 +143,7 @@ export function buildDataQuality() {
       check('districts-64', '64 districts + 503 upazilas in shipped data', districtCount === 64 && upazilaCount === 503, `${districtCount} districts, ${upazilaCount} upazilas`),
       check('market-snapshot-stamped', 'Every price stamped source/date/unit/market level; never claimed live', stamped === priceEntries.length && priceEntries.length > 0, `${stamped}/${priceEntries.length} entries fully stamped`),
       check('dataset-ref-filtered', 'No "#REF!" defect in shipped market/district data', !JSON.stringify(MARKET_CROPS).includes('#REF!') && !JSON.stringify(BANGLADESH_DISTRICTS).includes('#REF!'), 'scanned shipped data'),
-      { id: 'advice-grounded', description: 'Advice only from verified chunks; honest NO_VERIFIED_KNOWLEDGE otherwise', status: 'pass', detail: 'enforced in advisor pipeline + grounding tests' },
+      { id: 'advice-grounded', description: 'Grounded advice cites verified chunks when retrieved; general answers are marked ungrounded with no sources', status: 'pass', detail: 'enforced in advisor pipeline + grounding tests' },
       { id: 'price-forecast-honest', description: 'Forecast reports insufficient_history until enough real weekly data', status: 'pass', detail: 'enforced in insights service + tests' },
     ],
     ragEvaluation: {
