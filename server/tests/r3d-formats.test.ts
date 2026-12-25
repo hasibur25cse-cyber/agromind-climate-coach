@@ -160,7 +160,7 @@ describe('format export endpoints', () => {
     const records = parseJsonl(res.text);
     expect(records.length).toBeGreaterThan(0);
     for (const record of records) {
-      expect(record.snapshotRetrievedAt).toBe('2026-12-10');
+      expect(record.snapshotRetrievedAt).toBe('2026-12-25');
       if (record.latestPrice !== null) {
         const price = record.latestPrice as Record<string, unknown>;
         expect(price.priceDate).toBeTruthy();

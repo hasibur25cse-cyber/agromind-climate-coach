@@ -169,7 +169,7 @@ describe('market-check job (skeleton, never edits prices)', () => {
     expect(result.status).toBe('board_check_due');
     expect(result.diff).toBeNull();
     expect(result.requiresHumanApproval).toBe(true);
-    expect(result.snapshotRetrievedAt).toBe('2026-12-10');
+    expect(result.snapshotRetrievedAt).toBe('2026-12-25');
     expect(result.pricedCrops).toBeGreaterThan(0);
     expect(result.latestPriceDates.length).toBeGreaterThan(0);
     expect(audits).toHaveLength(1);

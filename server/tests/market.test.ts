@@ -64,16 +64,16 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
   });
 
   it('surfaces wholesale alongside retail, labelled, from the same DAM board (Issue 17)', () => {
-    // Wholesale was already in the DAM snapshot (Dhaka board, 2026-11-25)
+    // Wholesale is in the DAM snapshot (Dhaka board, 2026-12-24)
     // but the summary/UI only ever showed the retail headline.
     const expectedWholesale: Record<string, [number, number]> = {
-      rice: [48, 54],
-      lentil: [77, 79],
-      mungbean: [128, 135],
-      potato: [14, 20],
-      onion: [26, 42],
-      brinjal: [30, 60],
-      chilli: [24, 55],
+      rice: [46, 51],
+      lentil: [76, 80],
+      mungbean: [140, 146],
+      potato: [14, 18],
+      onion: [25, 45],
+      brinjal: [70, 100],
+      chilli: [50, 70],
     };
     for (const summary of listMarketCrops()) {
       const detail = getMarketCropDetail(summary.key)!;
@@ -97,7 +97,7 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
       expect(summary.wholesalePrice!.item).toBe(summary.retailPrice!.item);
       expect(summary.wholesalePrice!.source).toBe(summary.retailPrice!.source);
       expect(summary.wholesalePrice!.source).toContain('DAM');
-      expect(summary.wholesalePrice!.priceDate).toBe('2026-11-25');
+      expect(summary.wholesalePrice!.priceDate).toBe('2026-12-24');
       expect(summary.wholesalePrice!.unit).toBe(summary.retailPrice!.unit);
       expect(summary.wholesalePrice!.market).toBe('Dhaka');
     }
@@ -122,6 +122,28 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
     // …and the exclusion is disclosed, not silent
     expect(chilli.excludedEntriesNote).not.toBeNull();
     expect(chilli.excludedEntriesNote!.en).toContain('218');
+  });
+
+  it('serves the DAM board dated 2026-12-24, ticker/TCB dates unchanged (2026-12-25 refresh)', () => {
+    const all = MARKET_CROPS.flatMap((crop) => [...crop.priceEntries, ...crop.relatedEntries]);
+    expect(all).toHaveLength(42);
+    const dam = all.filter((entry) => entry.source.includes('daily Dhaka price board'));
+    expect(dam).toHaveLength(24);
+    for (const entry of dam) {
+      expect(entry.priceDate, entry.item).toBe('2026-12-24');
+      expect(entry.retrievedAt, entry.item).toBe('2026-12-25');
+    }
+    const coarse = dam.find(
+      (entry) => entry.item === 'Rice, coarse (Swarna)' && entry.marketLevel === 'retail',
+    )!;
+    expect([coarse.priceLow, coarse.priceHigh]).toEqual([45, 52]);
+    // No invented refresh: ticker and TCB entries keep their printed dates.
+    for (const entry of all.filter((e) => e.source.includes('ticker'))) {
+      expect(entry.priceDate, entry.item).toBe('2026-12-07');
+    }
+    for (const entry of all.filter((e) => e.source.includes('TCB'))) {
+      expect(['2026-12-06', '2026-11-29'], entry.item).toContain(entry.priceDate);
+    }
   });
 
   it('flags every estimate as an estimate with method and confidence', () => {
@@ -255,12 +277,12 @@ describe('GET /api/market routes', () => {
     const res = await request(app).get('/api/market/crops');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.retrievedAt).toBe('2026-12-10');
+    expect(res.body.retrievedAt).toBe('2026-12-25');
     expect(Array.isArray(res.body.data.crops)).toBe(true);
     const rice = res.body.data.crops.find((crop: { key: string }) => crop.key === 'rice');
     expect(rice.latestPrice).not.toBeNull();
     expect(rice.latestPrice.source).toContain('DAM');
-    expect(rice.latestPrice.priceDate).toBe('2026-11-25');
+    expect(rice.latestPrice.priceDate).toBe('2026-12-24');
     expect(rice.latestPrice.unit).toBe('kg');
     expect(rice.latestPrice.marketLevel).toBe('retail');
     const paddy = res.body.data.crops.find((crop: { key: string }) => crop.key === 'paddy');
@@ -275,10 +297,11 @@ describe('GET /api/market routes', () => {
     expect(res.body.data.estimate.isEstimate).toBe(true);
     expect(res.body.data.seasonality.basis).toContain('BBS');
     // Price history is seeded from the stamped headline entry.
-    expect(res.body.data.priceHistory).toHaveLength(1);
+    expect(res.body.data.priceHistory).toHaveLength(2);
     expect(res.body.data.priceHistory[0].priceDate).toBe('2026-11-25');
-    expect(res.body.data.priceHistory[0].low).toBe(55);
-    expect(res.body.data.priceHistory[0].high).toBe(60);
+    expect(res.body.data.priceHistory[1].priceDate).toBe('2026-12-24');
+    expect(res.body.data.priceHistory[1].low).toBe(52);
+    expect(res.body.data.priceHistory[1].high).toBe(60);
     expect(res.body.data.priceHistory[0].source).toContain('DAM');
   });
 

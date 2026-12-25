@@ -409,7 +409,7 @@ describe('Admin expansion endpoints (Phase E)', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.items).toBeGreaterThan(0);
     expect(res.body.data.pricedItems).toBeGreaterThan(0);
-    expect(res.body.data.retrievedAt).toBe('2026-12-10');
+    expect(res.body.data.retrievedAt).toBe('2026-12-25');
     expect(res.body.data.sources.length).toBeGreaterThan(0);
     expect(res.body.data.priceDates.latest).toBeTruthy();
     expect(res.body.data.crops).toHaveLength(res.body.data.items);

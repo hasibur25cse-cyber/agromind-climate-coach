@@ -225,14 +225,14 @@ describe('insights endpoints', () => {
     }
   });
 
-  it('GET /api/market/crops/rice/forecast is honest about the 1-point seed', async () => {
+  it('GET /api/market/crops/rice/forecast is honest about the 2-point history', async () => {
     const res = await request(app).get('/api/market/crops/rice/forecast');
     expect(res.status).toBe(200);
     expect(res.body.data.isEstimate).toBe(true);
     expect(res.body.data.forecast.status).toBe('insufficient_history');
-    expect(res.body.data.forecast.dataPoints).toBe(1);
+    expect(res.body.data.forecast.dataPoints).toBe(2);
     expect(res.body.data.forecast.points).toEqual([]);
-    expect(res.body.data.history).toHaveLength(1);
+    expect(res.body.data.history).toHaveLength(2);
     expect(res.body.data.history[0].source).toContain('DAM');
   });
 
