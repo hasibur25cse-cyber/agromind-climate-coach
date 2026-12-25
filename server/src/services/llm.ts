@@ -49,20 +49,42 @@ export interface LlmGenerationResult {
 export interface AiFailureDiagnostic { at:string; label:string; model:string; status:number|null; apiStatus:string|null; message:string|null; failureReason:string }
 const aiFailures: AiFailureDiagnostic[] = [];
 export function recordAiFailure(d: Omit<AiFailureDiagnostic,'at'>): void {
-  const message = d.message ? d.message.replace(/AIza[0-9A-Za-z_-]+/g,'[redacted]').slice(0,200) : null;
+  const message = d.message
+    ? d.message
+        .replace(/AIza[0-9A-Za-z_-]+/g, '[redacted]')
+        .replace(/gsk_[0-9A-Za-z_-]+/g, '[redacted]')
+        .slice(0, 200)
+    : null;
   aiFailures.unshift({ ...d, message, at: new Date().toISOString() });
   if (aiFailures.length > 20) aiFailures.length = 20;
 }
 /**
- * Gemini API keys in try order: the primary LLM_API_KEY first, then the
- * alternate GEMINI_API_KEY when it is set and distinct. Empty/duplicate
- * values are dropped, so a deployment that only sets GEMINI_API_KEY (or
- * only LLM_API_KEY) still works — previously isLlmConfigured() required
- * LLM_API_KEY specifically and a GEMINI_API_KEY-only setup silently
- * degraded every AI surface to the template fallback.
+ * Groq API key when LLM_PROVIDER=groq (uses GROQ_API_KEY, falling back to
+ * LLM_API_KEY so deployments can put the Groq key in either variable).
+ */
+export function groqApiKey(): string {
+  const explicit = (env.GROQ_API_KEY ?? '').trim();
+  if (explicit) return explicit;
+  if (env.LLM_PROVIDER === 'groq') return env.LLM_API_KEY.trim();
+  return '';
+}
+
+export function groqModel(): string {
+  return (env.GROQ_MODEL ?? 'llama-3.3-70b-versatile').trim() || 'llama-3.3-70b-versatile';
+}
+
+/**
+ * Gemini API keys in try order: when LLM_PROVIDER=gemini, the primary
+ * LLM_API_KEY first, then the alternate GEMINI_API_KEY when it is set and
+ * distinct. When LLM_PROVIDER=groq, LLM_API_KEY belongs to Groq so only
+ * GEMINI_API_KEY (and any non-Groq key) is used for Gemini fallback.
  */
 export function geminiApiKeys(): string[] {
-  return [...new Set([env.LLM_API_KEY, env.GEMINI_API_KEY ?? ''].map((key) => key.trim()).filter(Boolean))];
+  const candidates =
+    env.LLM_PROVIDER === 'groq'
+      ? [env.GEMINI_API_KEY ?? '']
+      : [env.LLM_API_KEY, env.GEMINI_API_KEY ?? ''];
+  return [...new Set(candidates.map((key) => key.trim()).filter((key) => key.length > 0 && !key.startsWith('gsk_')))];
 }
 
 export function getAiDiagnostics(): {
@@ -73,15 +95,15 @@ export function getAiDiagnostics(): {
   alternateKeyConfigured: boolean;
 } {
   const keys = geminiApiKeys();
+  const groqConfigured = env.LLM_PROVIDER === 'groq' && groqApiKey().length > 0;
   return {
     failures: [...aiFailures],
     provider: env.LLM_PROVIDER,
-    // Real fallback chain, in try order: configured/primary model, then
-    // the lite model; each is tried on the primary key, then (when
-    // configured) the alternate key, then the honest template fallback.
-    models: geminiModelChain(),
-    apiKeyConfigured: keys.length > 0,
-    alternateKeyConfigured: keys.length > 1,
+    // Real fallback chain, in try order: Groq (when primary) -> Gemini
+    // configured/primary model -> lite model -> alternate key -> template.
+    models: groqConfigured ? [groqModel(), ...geminiModelChain()] : geminiModelChain(),
+    apiKeyConfigured: groqConfigured || keys.length > 0,
+    alternateKeyConfigured: groqConfigured ? keys.length > 0 : keys.length > 1,
   };
 }
 
@@ -238,9 +260,21 @@ interface OllamaChatResponse {
   done_reason?: string;
 }
 
+const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+interface GroqChatResponse {
+  choices?: Array<{
+    message?: { role?: string; content?: string };
+    finish_reason?: string;
+  }>;
+  error?: { message?: string; type?: string; code?: string };
+}
+
 /** Model name that will actually be called for the active provider. */
 export function activeLlmModel(): string {
-  return env.LLM_PROVIDER === 'ollama' ? env.OLLAMA_MODEL : geminiModelChain()[0];
+  if (env.LLM_PROVIDER === 'ollama') return env.OLLAMA_MODEL;
+  if (env.LLM_PROVIDER === 'groq') return groqModel();
+  return geminiModelChain()[0];
 }
 
 type LlmTextResult =
@@ -321,6 +355,91 @@ async function callTextLlm(options: {
       );
       return { text: null, finishReason: 'unknown', failureReason: 'request_error', meta };
     }
+  }
+
+  if (env.LLM_PROVIDER === 'groq') {
+    const key = groqApiKey();
+    const model = groqModel();
+    let groqFailure: LlmTextResult | null = null;
+    if (key) {
+      meta.modelUsed = model;
+      const sendGroq = (useJsonMode: boolean) =>
+        fetch(GROQ_CHAT_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${key}`,
+          },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: fullPrompt }],
+            temperature: options.temperature,
+            max_tokens: options.maxOutputTokens,
+            ...(useJsonMode ? { response_format: { type: 'json_object' } } : {}),
+          }),
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+      try {
+        let response = await sendGroq(jsonMode);
+        if (response.status === 400 && jsonMode) {
+          response = await sendGroq(false);
+        }
+        if (!response.ok) {
+          const errBody = (await (response.clone ? response.clone().json() : response.json()).catch(
+            () => null,
+          )) as GroqChatResponse | null;
+          recordAiFailure({
+            label: options.logLabel,
+            model,
+            status: response.status,
+            apiStatus: errBody?.error?.code ?? errBody?.error?.type ?? null,
+            message: errBody?.error?.message ?? null,
+            failureReason: `http_${response.status}`,
+          });
+          logger.warn(
+            { status: response.status, model, provider: 'groq' },
+            `${options.logLabel} failed on Groq; falling back to Gemini if configured`,
+          );
+          groqFailure = {
+            text: null,
+            finishReason: 'unknown',
+            failureReason: `http_${response.status}`,
+            meta: { ...meta },
+          };
+        } else {
+          const payload = (await response.json()) as GroqChatResponse;
+          const text = payload.choices?.[0]?.message?.content?.trim() ?? '';
+          const finishReason = payload.choices?.[0]?.finish_reason ?? 'unknown';
+          if (text) {
+            return { text, finishReason, failureReason: null, meta };
+          }
+          groqFailure = {
+            text: null,
+            finishReason,
+            failureReason: 'empty_response',
+            meta: { ...meta },
+          };
+        }
+      } catch (error) {
+        logger.warn(
+          { err: error, model, provider: 'groq' },
+          `${options.logLabel} errored on Groq; falling back to Gemini if configured`,
+        );
+        groqFailure = {
+          text: null,
+          finishReason: 'unknown',
+          failureReason: 'request_error',
+          meta: { ...meta },
+        };
+      }
+    } else {
+      groqFailure = { text: null, finishReason: 'unknown', failureReason: 'not_configured', meta: { ...meta } };
+    }
+
+    if (geminiApiKeys().length === 0) {
+      return groqFailure;
+    }
+    // Fall through to Gemini fallback chain below.
   }
 
   // Model fallback chain: configured model first (retired models are
@@ -920,7 +1039,7 @@ async function callGeminiVision(options: {
   deadlineAt?: number;
 }): Promise<{ text: string; failureReason: null } | { text: null; failureReason: string }> {
   if (!isLlmConfigured()) return { text: null, failureReason: 'not_configured' };
-  if (env.LLM_PROVIDER !== 'gemini') {
+  if (env.LLM_PROVIDER !== 'gemini' && !(env.LLM_PROVIDER === 'groq' && geminiApiKeys().length > 0)) {
     return { text: null, failureReason: 'vision_not_supported_by_provider' };
   }
 
@@ -1181,6 +1300,7 @@ export async function ocrFertilizerLabel(options: {
 
 export function isLlmConfigured(): boolean {
   if (env.LLM_PROVIDER === 'gemini') return geminiApiKeys().length > 0;
+  if (env.LLM_PROVIDER === 'groq') return groqApiKey().length > 0 || geminiApiKeys().length > 0;
   // Local Ollama needs no API key — only a model name (has a default).
   // Reachability is checked per request; failures fall back to source-only.
   if (env.LLM_PROVIDER === 'ollama') return env.OLLAMA_MODEL.trim().length > 0;

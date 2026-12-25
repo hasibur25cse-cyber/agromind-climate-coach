@@ -49,9 +49,12 @@ export const envSchema = z.object({
   // Production default is Gemini (cloud). 'ollama' switches the text LLM to a
   // locally-running Ollama server for offline/local use — see docs/local-llm.md.
   // With no LLM_* env set, behaviour is exactly as before (Gemini).
-  LLM_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['gemini', 'ollama', 'openai', 'anthropic', 'mock']).default('gemini')),
+  LLM_PROVIDER: z.preprocess(emptyToUndefined, z.enum(['gemini', 'groq', 'ollama', 'openai', 'anthropic', 'mock']).default('gemini')),
   LLM_API_KEY: z.string().optional().default(''),
   LLM_MODEL: stringWithDefault('gemini-3.8-flash'),
+  // Groq primary text LLM (when LLM_PROVIDER=groq); Gemini acts as fallback.
+  GROQ_API_KEY: z.string().optional(),
+  GROQ_MODEL: stringWithDefault('llama-3.3-70b-versatile'),
   // Local LLM (only used when LLM_PROVIDER=ollama). No API key needed.
   OLLAMA_BASE_URL: urlWithDefault('http://127.0.0.1:11434'),
   OLLAMA_MODEL: stringWithDefault('qwen2.5:3b'),

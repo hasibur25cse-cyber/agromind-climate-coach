@@ -34,9 +34,10 @@ const TEXT_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   { pattern: /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, replacement: `Bearer ${REDACTED}` },
   // JWTs (three base64url segments, header starts with eyJ).
   { pattern: /\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, replacement: REDACTED },
-  // Well-known API key shapes: Google (AIza...), OpenAI-style (sk-...).
+  // Well-known API key shapes: Google (AIza...), OpenAI-style (sk-...), Groq (gsk_...).
   { pattern: /\bAIza[A-Za-z0-9_-]{10,}\b/g, replacement: REDACTED },
   { pattern: /\bsk-[A-Za-z0-9_-]{16,}\b/g, replacement: REDACTED },
+  { pattern: /\bgsk_[A-Za-z0-9_-]{16,}\b/g, replacement: REDACTED },
   // Bangladeshi mobile numbers, with or without +880 / 880 country code,
   // and Bangla-digit spellings of the same (০১[৩-৯]...).
   { pattern: /(?:\+?880|0)1[3-9]\d{8}\b/g, replacement: REDACTED },

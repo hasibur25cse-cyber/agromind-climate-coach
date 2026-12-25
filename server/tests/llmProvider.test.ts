@@ -73,6 +73,7 @@ function ollamaReply(payload: unknown) {
 const saved = {
   provider: env.LLM_PROVIDER,
   apiKey: env.LLM_API_KEY,
+  geminiKey: env.GEMINI_API_KEY,
   model: env.LLM_MODEL,
   ollamaBaseUrl: env.OLLAMA_BASE_URL,
   ollamaModel: env.OLLAMA_MODEL,
@@ -81,6 +82,7 @@ const saved = {
 beforeEach(() => {
   env.LLM_PROVIDER = 'gemini';
   env.LLM_API_KEY = 'test-key';
+  env.GEMINI_API_KEY = undefined;
   env.LLM_MODEL = 'gemini-1.5-flash';
   env.OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
   env.OLLAMA_MODEL = 'qwen2.5:3b';
@@ -90,6 +92,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   env.LLM_PROVIDER = saved.provider;
   env.LLM_API_KEY = saved.apiKey;
+  env.GEMINI_API_KEY = saved.geminiKey;
   env.LLM_MODEL = saved.model;
   env.OLLAMA_BASE_URL = saved.ollamaBaseUrl;
   env.OLLAMA_MODEL = saved.ollamaModel;

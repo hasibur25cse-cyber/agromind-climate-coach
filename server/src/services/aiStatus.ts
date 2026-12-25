@@ -240,16 +240,22 @@ export function buildAiStatus(
   // gemini-3.8-flash. Regex mirrors RETIRED_GEMINI_MODEL there.
   const configuredModel = envLike.LLM_MODEL?.trim() || 'gemini-3.8-flash';
   const llmModel =
-    /^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/.test(
-      configuredModel.toLowerCase(),
-    )
-      ? 'gemini-3.8-flash'
-      : configuredModel;
+    llmProvider === 'groq'
+      ? envLike.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile'
+      : /^gemini-(1\.0|1\.5)(-|$)|^gemini-(2\.0|2\.5)-flash(-lite)?(-|$)|^gemini-pro(-vision)?$/.test(
+            configuredModel.toLowerCase(),
+          )
+        ? 'gemini-3.8-flash'
+        : configuredModel;
   // Mirrors isLlmConfigured() in services/llm.ts without exposing the key:
-  // Gemini needs a key; local Ollama needs none (model has a default).
+  // Gemini needs a key; Groq uses its key (with Gemini fallback); local Ollama needs none.
   const llmConfigured =
     (llmProvider === 'gemini' &&
       (hasValue(envLike.LLM_API_KEY) || hasValue(envLike.GEMINI_API_KEY))) ||
+    (llmProvider === 'groq' &&
+      (hasValue(envLike.GROQ_API_KEY) ||
+        hasValue(envLike.LLM_API_KEY) ||
+        hasValue(envLike.GEMINI_API_KEY))) ||
     llmProvider === 'ollama';
 
   const rawEngine = envLike.ADVISOR_ENGINE?.trim().toLowerCase();
