@@ -1,8 +1,8 @@
 /**
  * Crop Market data (Round 2, Phase B1 — plan point 1, "ফসলের বাজার").
  *
- * Encodes the verified price snapshot (DAM Dhaka board dated 2026-12-24,
- * retrieved 2026-12-25; DAM ticker and TCB entries keep their own older
+ * Encodes the verified price snapshot (DAM Dhaka board dated 2026-12-28,
+ * retrieved 2026-12-29; TCB list dated 2026-12-27, ticker captured 2026-12-07
  * printed dates and 2026-12-10 retrieval) plus the BBS seasonality / cost / EPB export material from
  * market-data-sources-research.md.
  *
@@ -119,11 +119,11 @@ export interface MarketCrop {
   } | null;
 }
 
-export const MARKET_SNAPSHOT_RETRIEVED_AT = '2026-12-25';
+export const MARKET_SNAPSHOT_RETRIEVED_AT = '2026-12-29';
 
 export const MARKET_DATA_SOURCE =
-  'Verified snapshot (DAM board retrieved 2026-12-25; ticker/TCB entries retrieved 2026-12-10 with their own printed dates): DAM daily Dhaka price board dated 2026-12-24 (dam.gov.bd), ' +
-  'DAM daily price portal (market.dam.gov.bd), TCB daily retail list (via bdrate.fyi republication); ' +
+  'Verified snapshot (DAM board dated 2026-12-28 and TCB list dated 2026-12-27, both retrieved 2026-12-29; ticker entries captured 2026-12-07): DAM daily Dhaka price board dated 2026-12-28 (dam.gov.bd), ' +
+  'DAM daily price portal (market.dam.gov.bd), TCB daily retail list dated 2026-12-27 (tcb.gov.bd); ' +
   'seasonality — BBS Yearbook of Agricultural Statistics; costs — BBS Agriculture Sample Census 2020 ' +
   'and government procurement prices; exports — EPB FY2024-25.';
 
@@ -131,8 +131,8 @@ const DAM_BOARD = 'DAM (Department of Agricultural Marketing), daily Dhaka price
 const DAM_BOARD_URL = 'https://dam.gov.bd/';
 const DAM_TICKER = 'DAM daily price portal (market.dam.gov.bd) ticker';
 const DAM_TICKER_URL = 'http://market.dam.gov.bd';
-const TCB_LIST = 'TCB (Trading Corporation of Bangladesh) daily retail price list, republished by bdrate.fyi';
-const TCB_URL = 'https://bdrate.fyi/en/market-price-today';
+const TCB_LIST = 'TCB (Trading Corporation of Bangladesh) daily retail price list';
+const TCB_URL = 'https://tcb.gov.bd/pages/daily-rmps';
 const RETRIEVED = MARKET_SNAPSHOT_RETRIEVED_AT;
 
 const TICKER_NOTE =
@@ -159,7 +159,7 @@ function damBoard(
     marketLevel,
     source: DAM_BOARD,
     sourceUrl: DAM_BOARD_URL,
-    priceDate: '2026-12-24',
+    priceDate: '2026-12-28',
     retrievedAt: RETRIEVED,
     ...extra,
   };
@@ -212,7 +212,7 @@ function tcb(
     source: TCB_LIST,
     sourceUrl: TCB_URL,
     priceDate,
-    retrievedAt: '2026-12-10',
+    retrievedAt: '2026-12-29',
     ...extra,
   };
 }
@@ -328,24 +328,22 @@ export const MARKET_CROPS: MarketCrop[] = [
       damBoard('Rice, coarse (Swarna)', 'চাল (স্বর্না-মোটা)', 'coarse', 'retail', 45, 52),
       damBoard('Rice, medium (Paijam / BRRI dhan 28-29)', 'চাল (পাজাম, ব্রি ধান ২৮/২৯ - মাঝারি)', 'medium', 'retail', 52, 60, { headline: true }),
       damBoard('Rice, fine (Jirashail)', 'চাল (জিরাশাইল-শম্পা কাটারি, সরু)', 'fine', 'retail', 65, 95),
-      damBoard('Rice, aromatic (BRRI dhan 34)', 'চাল (ব্রি ধান ৩৪ - সুগন্ধি)', 'aromatic', 'retail', 110, 200),
-      damBoard('Rice, coarse (Swarna)', 'চাল (স্বর্না-মোটা)', 'coarse', 'wholesale', 39, 44),
-      damBoard('Rice, medium (Paijam / BRRI dhan 28-29)', 'চাল (পাজাম, ব্রি ধান ২৮/২৯ - মাঝারি)', 'medium', 'wholesale', 46, 51),
+      damBoard('Rice, aromatic (BRRI dhan 34)', 'চাল (ব্রি ধান ৩৪ - সুগন্ধি)', 'aromatic', 'retail', 110, 205),
+      damBoard('Rice, coarse (Swarna)', 'চাল (স্বর্না-মোটা)', 'coarse', 'wholesale', 40, 45),
+      damBoard('Rice, medium (Paijam / BRRI dhan 28-29)', 'চাল (পাজাম, ব্রি ধান ২৮/২৯ - মাঝারি)', 'medium', 'wholesale', 46, 52),
       damBoard('Rice, fine (Jirashail)', 'চাল (জিরাশাইল-শম্পা কাটারি, সরু)', 'fine', 'wholesale', 62, 88),
-      damBoard('Rice, aromatic (BRRI dhan 34)', 'চাল (ব্রি ধান ৩৪ - সুগন্ধি)', 'aromatic', 'wholesale', 100, 192),
+      damBoard('Rice, aromatic (BRRI dhan 34)', 'চাল (ব্রি ধান ৩৪ - সুগন্ধি)', 'aromatic', 'wholesale', 100, 195),
       damTicker('Rice, Aman fine', 'আমন চাল (সরু)', 'fine', 72, 75),
       damTicker('Rice, Aman medium', 'আমন চাল (মাঝারি)', 'medium', 56, 60),
       damTicker('Rice, Aman coarse', 'আমন চাল (মোটা)', 'coarse', 48, 50),
       damTicker('Rice, Boro fine', 'বোরো চাল (সরু)', 'fine', 66, 70),
       damTicker('Rice, Boro medium', 'বোরো চাল (মাঝারি)', 'medium', 55, 57),
       damTicker('Rice, Boro coarse', 'বোরো চাল (মোটা)', 'coarse', 47, 49),
-      tcb('Rice, coarse (Swarna / China IRRI)', 'চাল (মোটা, স্বর্না/চায়না ইরি)', 'coarse', 48, 55, '2026-12-06'),
-      tcb('Rice, medium (Paijam / BR-28)', 'চাল (মাঝারি, পাজাম/ব্রি-২৮)', 'medium', 56, 65, '2026-11-29', {
-        note: "Not in TCB's 2026-12-06 list; this is the last price TCB published for the item, dated 2026-11-29.",
-      }),
-      tcb('Rice, fine (Nazirshail / Miniket)', 'চাল (সরু, নাজিরশাইল/মিনিকেট)', 'fine', 70, 90, '2026-11-29', {
-        note: "Not in TCB's 2026-12-06 list; this is the last price TCB published for the item, dated 2026-11-29.",
-      }),
+      tcb('Rice, coarse (Swarna / China IRRI)', 'চাল (মোটা, স্বর্না/চায়না ইরি)', 'coarse', 48, 55, '2026-12-27'),
+      tcb('Rice, medium (Paijam)', 'চাল (মাঝারি, পাইজাম)', 'medium', 52, 60, '2026-12-27'),
+      tcb('Rice, medium (Atash)', 'চাল (মাঝারি, আটাশ)', 'medium', 53, 60, '2026-12-27'),
+      tcb('Rice, fine (Nazir)', 'চাল (সরু, নাজির)', 'fine', 80, 90, '2026-12-27'),
+      tcb('Rice, fine (Miniket)', 'চাল (সরু, মিনিকেট)', 'fine', 66, 80, '2026-12-27'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -452,13 +450,13 @@ export const MARKET_CROPS: MarketCrop[] = [
     },
     priceEntries: [],
     relatedEntries: [
-      damBoard('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 'retail', 45, 50, {
+      damBoard('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 'retail', 48, 50, {
         note: 'Wheat is traded on this board only as milled atta; no wheat-grain price is published on the DAM board.',
       }),
-      damBoard('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 'wholesale', 39, 44, {
+      damBoard('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 'wholesale', 41, 46, {
         note: 'Wheat is traded on this board only as milled atta; no wheat-grain price is published on the DAM board.',
       }),
-      tcb('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 46, 50, '2026-12-06', {
+      tcb('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 48, 50, '2026-12-27', {
         note: 'Wheat is represented on the TCB list by milled atta; no wheat-grain price is published.',
       }),
     ],
@@ -554,8 +552,8 @@ export const MARKET_CROPS: MarketCrop[] = [
     priceFormNote: null,
     priceEntries: [
       damBoard('Lentil, coarse grain (masur)', 'মসুর ডাল (মোটা)', 'main', 'retail', 85, 100, { headline: true }),
-      damBoard('Lentil, coarse grain (masur)', 'মসুর ডাল (মোটা)', 'main', 'wholesale', 76, 80),
-      tcb('Lentil, bold grain (masur)', 'মসুর ডাল (বড় দানা)', 'main', 90, 100, '2026-12-06'),
+      damBoard('Lentil, coarse grain (masur)', 'মসুর ডাল (মোটা)', 'main', 'wholesale', 78, 80),
+      tcb('Lentil, bold grain (masur)', 'মসুর ডাল (বড় দানা)', 'main', 90, 100, '2026-12-27'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -606,10 +604,10 @@ export const MARKET_CROPS: MarketCrop[] = [
     catalogKey: 'mungbean',
     priceFormNote: null,
     priceEntries: [
-      damBoard('Mungbean (mug dal, coarse)', 'মুগ ডাল (মোটা)', 'main', 'retail', 148, 150, { headline: true }),
-      damBoard('Mungbean (mug dal, coarse)', 'মুগ ডাল (মোটা)', 'main', 'wholesale', 140, 146),
+      damBoard('Mungbean (mug dal, coarse)', 'মুগ ডাল (মোটা)', 'main', 'retail', 150, 160, { headline: true }),
+      damBoard('Mungbean (mug dal, coarse)', 'মুগ ডাল (মোটা)', 'main', 'wholesale', 135, 150),
       damTicker('Mungbean (mug dal)', 'মুগ ডাল', 'main', 122, 128),
-      tcb('Mungbean (mug dal)', 'মুগ ডাল', 'main', 130, 170, '2026-12-06'),
+      tcb('Mungbean (mug dal)', 'মুগ ডাল', 'main', 130, 170, '2026-12-27'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -619,7 +617,7 @@ export const MARKET_CROPS: MarketCrop[] = [
     },
     availabilityNote: {
       en: 'Mungbean is harvested in the Rabi/Kharif windows; between harvests the market runs on stored stock, and board ranges can be wide (TCB showed Tk 130–170/kg on 2026-12-06).',
-      bn: 'মুগ ওঠে রবি/খরিফ মৌসুমে; ফসলের মাঝের সময় বাজার চলে মজুতের ওপর, আর বোর্ডের পরিসর বড় হতে পারে (TCB ২০২৬-১২-০৬ তারিখে দেখিয়েছে ১৩০–১৭০ টাকা/কেজি)।',
+      bn: 'মুগ ওঠে রবি/খরিফ মৌসুমে; ফসলের মাঝের সময় বাজার চলে মজুতের ওপর, আর বোর্ডের পরিসর বড় হতে পারে (TCB ২০২৬-১২-২৭ তারিখে দেখিয়েছে ১৩০–১৭০ টাকা/কেজি)।',
     },
     demandNow: {
       level: 'moderate',
@@ -663,17 +661,15 @@ MARKET_CROPS.push(
     priceFormNote: null,
     priceEntries: [
       damBoard('Potato', 'আলু', 'main', 'retail', 25, 30, { headline: true }),
-      damBoard('Potato', 'আলু', 'main', 'wholesale', 14, 18),
-      tcb('Potato', 'আলু', 'main', 25, 30, '2026-11-29', {
-        note: "Not in TCB's 2026-12-06 list; this is the last price TCB published for the item, dated 2026-11-29.",
-      }),
+      damBoard('Potato', 'আলু', 'main', 'wholesale', 12, 17),
+      tcb('Potato (old)', 'আলু (পুরাতন)', 'main', 25, 30, '2026-12-27'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
     seasonality: {
       direction: {
-        en: 'Potato is harvested in winter (roughly Jan–Feb). Prices are seasonally lowest at harvest and rise through the rest of the year as stored stocks are drawn down — the widest seasonal swing among the crops covered here. The DAM board (Dhaka retail Tk 25–30/kg on 2026-12-24) sits in the pre-harvest part of that cycle.',
-        bn: 'আলু ওঠে শীতে (মোটামুটি জানুয়ারি–ফেব্রুয়ারি)। দাম ফসলের সময় মৌসুম অনুযায়ী সবচেয়ে কম থাকে, বছরের বাকি সময় মজুত কমতে থাকলে বাড়ে — এখানে আলোচিত ফসলগুলোর মধ্যে সবচেয়ে বড় মৌসুমি ওঠানামা। DAM বোর্ড (২০২৬-১২-২৪ তারিখে ঢাকায় খুচরা ২৫–৩০ টাকা/কেজি) এই চক্রের ফসল-পূর্ব অংশে পড়ে।',
+        en: 'Potato is harvested in winter (roughly Jan–Feb). Prices are seasonally lowest at harvest and rise through the rest of the year as stored stocks are drawn down — the widest seasonal swing among the crops covered here. The DAM board (Dhaka retail Tk 25–30/kg on 2026-12-28) sits in the pre-harvest part of that cycle.',
+        bn: 'আলু ওঠে শীতে (মোটামুটি জানুয়ারি–ফেব্রুয়ারি)। দাম ফসলের সময় মৌসুম অনুযায়ী সবচেয়ে কম থাকে, বছরের বাকি সময় মজুত কমতে থাকলে বাড়ে — এখানে আলোচিত ফসলগুলোর মধ্যে সবচেয়ে বড় মৌসুমি ওঠানামা। DAM বোর্ড (২০২৬-১২-২৮ তারিখে ঢাকায় খুচরা ২৫–৩০ টাকা/কেজি) এই চক্রের ফসল-পূর্ব অংশে পড়ে।',
       },
       verifiedSeries:
         'BBS Yearbook prints an annual harvest-time potato price series (Tk/quintal) with a multi-year back series; values not quoted here (existence verified, values not).',
@@ -720,17 +716,17 @@ MARKET_CROPS.push(
     catalogKey: 'onion',
     priceFormNote: null,
     priceEntries: [
-      damBoard('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 'retail', 40, 60, { headline: true }),
-      damBoard('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 'wholesale', 25, 45),
+      damBoard('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 'retail', 45, 60, { headline: true }),
+      damBoard('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 'wholesale', 38, 52),
       damTicker('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 60, 64),
-      tcb('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 50, 65, '2026-12-06'),
+      tcb('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 40, 60, '2026-12-27'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
     seasonality: {
       direction: {
-        en: 'Onion is harvested in late winter–spring (roughly Feb–Apr). Prices are seasonally softest just after harvest and characteristically climb through the monsoon and autumn as local stocks run down — the DAM Dhaka retail board shows Tk 40–60/kg on 2026-12-24. Year-to-year levels vary sharply with harvest size and imports, so only direction, not magnitude, should be inferred.',
-        bn: 'পেঁয়াজ ওঠে শীতের শেষ থেকে বসন্তে (মোটামুটি ফেব্রুয়ারি–এপ্রিল)। দাম ফসলের ঠিক পরে সবচেয়ে নরম থাকে, বর্ষা ও শরৎজুড়ে স্থানীয় মজুত ফুরিয়ে এলে বাড়তে থাকে — DAM-এর ঢাকা খুচরা বোর্ডে ২০২৬-১২-২৪ তারিখে দাম ৪০–৬০ টাকা/কেজি। বছরভেদে মাত্রা ফসলের আকার ও আমদানির ওপর তীব্রভাবে বদলায়, তাই শুধু দিকই অনুমান করা উচিত, পরিমাণ নয়।',
+        en: 'Onion is harvested in late winter–spring (roughly Feb–Apr). Prices are seasonally softest just after harvest and characteristically climb through the monsoon and autumn as local stocks run down — the DAM Dhaka retail board shows Tk 45–60/kg on 2026-12-28. Year-to-year levels vary sharply with harvest size and imports, so only direction, not magnitude, should be inferred.',
+        bn: 'পেঁয়াজ ওঠে শীতের শেষ থেকে বসন্তে (মোটামুটি ফেব্রুয়ারি–এপ্রিল)। দাম ফসলের ঠিক পরে সবচেয়ে নরম থাকে, বর্ষা ও শরৎজুড়ে স্থানীয় মজুত ফুরিয়ে এলে বাড়তে থাকে — DAM-এর ঢাকা খুচরা বোর্ডে ২০২৬-১২-২৮ তারিখে দাম ৪৫–৬০ টাকা/কেজি। বছরভেদে মাত্রা ফসলের আকার ও আমদানির ওপর তীব্রভাবে বদলায়, তাই শুধু দিকই অনুমান করা উচিত, পরিমাণ নয়।',
       },
       verifiedSeries:
         'BBS Yearbook prints an annual harvest-time onion price series (Tk/quintal) with a multi-year back series; values not quoted here (existence verified, values not).',
@@ -742,8 +738,8 @@ MARKET_CROPS.push(
     demandNow: {
       level: 'high',
       note: {
-        en: 'Onion is an everyday cooking essential. With local stocks low before the Feb–Apr harvest, the DAM board shows Tk 40–60/kg retail on 2026-12-24.',
-        bn: 'পেঁয়াজ প্রতিদিনের রান্নার অপরিহার্য উপকরণ। ফেব্রুয়ারি–এপ্রিলের ফসলের আগে স্থানীয় মজুত কম থাকায় DAM বোর্ডে ২০২৬-১২-২৪ তারিখে খুচরা দাম ৪০–৬০ টাকা/কেজি।',
+        en: 'Onion is an everyday cooking essential. With local stocks low before the Feb–Apr harvest, the DAM board shows Tk 45–60/kg retail on 2026-12-28.',
+        bn: 'পেঁয়াজ প্রতিদিনের রান্নার অপরিহার্য উপকরণ। ফেব্রুয়ারি–এপ্রিলের ফসলের আগে স্থানীয় মজুত কম থাকায় DAM বোর্ডে ২০২৬-১২-২৮ তারিখে খুচরা দাম ৪৫–৬০ টাকা/কেজি।',
       },
     },
     regionalDemand: REGIONAL_BASIS,
@@ -762,8 +758,8 @@ MARKET_CROPS.push(
     costAnchorAvailable: false,
     dataNotes: [
       {
-        en: 'The DAM board dated 2026-12-24 also lists a Murikata onion variant at Tk 35–50/kg retail and Tk 26–35/kg wholesale; the headline entry above is the local (দেশী) onion.',
-        bn: '২০২৬-১২-২৪ তারিখের DAM বোর্ডে মুড়িকাটা পেঁয়াজও আছে — খুচরা ৩৫–৫০ টাকা/কেজি, পাইকারি ২৬–৩৫ টাকা/কেজি; উপরের প্রধান এন্ট্রিটি দেশি পেঁয়াজের।',
+        en: 'The headline entry above is the local (দেশী) onion from the DAM board dated 2026-12-28.',
+        bn: 'উপরের প্রধান এন্ট্রিটি ২০২৬-১২-২৮ তারিখের DAM বোর্ডের দেশি পেঁয়াজের।',
       },
     ],
     estimateConfig: {
@@ -791,14 +787,14 @@ MARKET_CROPS.push(
         itemBn: 'সরিষার তেল (খোলা)',
         group: 'oil',
         priceLow: 198,
-        priceHigh: 216,
+        priceHigh: 225,
         currency: 'BDT',
         unit: 'litre',
         market: 'Dhaka',
         marketLevel: 'retail',
         source: DAM_BOARD,
         sourceUrl: DAM_BOARD_URL,
-        priceDate: '2026-12-24',
+        priceDate: '2026-12-28',
         retrievedAt: RETRIEVED,
         note: 'Mustard appears on the DAM board only as mustard OIL (the processed product). No mustard-seed price is published on the fetched boards.',
       },
@@ -807,14 +803,14 @@ MARKET_CROPS.push(
         itemBn: 'সরিষার তেল (খোলা)',
         group: 'oil',
         priceLow: 182,
-        priceHigh: 203,
+        priceHigh: 200,
         currency: 'BDT',
         unit: 'litre',
         market: 'Dhaka',
         marketLevel: 'wholesale',
         source: DAM_BOARD,
         sourceUrl: DAM_BOARD_URL,
-        priceDate: '2026-12-24',
+        priceDate: '2026-12-28',
         retrievedAt: RETRIEVED,
         note: 'Mustard appears on the DAM board only as mustard OIL (the processed product). No mustard-seed price is published on the fetched boards.',
       },
@@ -826,7 +822,7 @@ MARKET_CROPS.push(
         bn: 'সরিষা রবি তৈলবীজ, ফসল ওঠে শীতের মাঝামাঝি (মোটামুটি জানুয়ারি–ফেব্রুয়ারি): বীজের দাম ফসলের সময় সবচেয়ে নরম থাকে, বছরের পরে মজুত ফসল ধরে ক্রাশারদের চাহিদা চলতে থাকলে শক্ত হয়।',
       },
       verifiedSeries:
-        'BBS Yearbook prints an annual harvest-time mustard price series (Tk/quintal) among the major crops; values not quoted here (existence verified, values not). Current consumer-level reference in this snapshot is mustard OIL (DAM Dhaka retail Tk 198–216/litre, 2026-12-24) — a processed product, not the seed price a farmer receives.',
+        'BBS Yearbook prints an annual harvest-time mustard price series (Tk/quintal) among the major crops; values not quoted here (existence verified, values not). Current consumer-level reference in this snapshot is mustard OIL (DAM Dhaka retail Tk 198–225/litre, 2026-12-28) — a processed product, not the seed price a farmer receives.',
     },
     availabilityNote: {
       en: 'The new mustard harvest arrives in Jan–Feb; until then the market runs on stored seed and oil stocks.',
@@ -913,9 +909,9 @@ MARKET_CROPS.push(
     catalogKey: null,
     priceFormNote: null,
     priceEntries: [
-      damBoard('Brinjal', 'বেগুন', 'main', 'retail', 80, 120, { headline: true }),
-      damBoard('Brinjal', 'বেগুন', 'main', 'wholesale', 70, 100),
-      tcb('Brinjal', 'বেগুন', 'main', 80, 100, '2026-12-06'),
+      damBoard('Brinjal', 'বেগুন', 'main', 'retail', 80, 100, { headline: true }),
+      damBoard('Brinjal', 'বেগুন', 'main', 'wholesale', 60, 100),
+      tcb('Brinjal', 'বেগুন', 'main', 80, 100, '2026-12-06', { retrievedAt: '2026-12-10', note: "Not in TCB's 2026-12-27 list; this is the last price TCB published for the item, dated 2026-12-06." }),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -930,8 +926,8 @@ MARKET_CROPS.push(
     demandNow: {
       level: 'moderate',
       note: {
-        en: 'Brinjal is an everyday vegetable with steady urban demand; board ranges are wide (DAM retail Tk 80–120/kg on 2026-12-24) because quality and daily supply vary. No BBS crop-specific seasonal series is quoted for brinjal in the sources used.',
-        bn: 'বেগুন প্রতিদিনের সবজি — শহুরে চাহিদা স্থির; মান ও দৈনিক সরবরাহ বদলায় বলে বোর্ডের পরিসর বড় (DAM খুচরা ৮০–১২০ টাকা/কেজি, ২০২৬-১২-২৪)। ব্যবহৃত উৎসে বেগুনের জন্য BBS-এর আলাদা মৌসুমি ধারাবাহিক তথ্য উদ্ধৃত হয়নি।',
+        en: 'Brinjal is an everyday vegetable with steady urban demand; board ranges are wide (DAM retail Tk 80–100/kg on 2026-12-28) because quality and daily supply vary. No BBS crop-specific seasonal series is quoted for brinjal in the sources used.',
+        bn: 'বেগুন প্রতিদিনের সবজি — শহুরে চাহিদা স্থির; মান ও দৈনিক সরবরাহ বদলায় বলে বোর্ডের পরিসর বড় (DAM খুচরা ৮০–১০০ টাকা/কেজি, ২০২৬-১২-২৮)। ব্যবহৃত উৎসে বেগুনের জন্য BBS-এর আলাদা মৌসুমি ধারাবাহিক তথ্য উদ্ধৃত হয়নি।',
       },
     },
     regionalDemand: REGIONAL_BASIS,
@@ -965,9 +961,9 @@ MARKET_CROPS.push(
     catalogKey: null,
     priceFormNote: null,
     priceEntries: [
-      damBoard('Green chilli', 'কাঁচা মরিচ', 'main', 'retail', 70, 120, { headline: true }),
+      damBoard('Green chilli', 'কাঁচা মরিচ', 'main', 'retail', 70, 100, { headline: true }),
       damBoard('Green chilli', 'কাঁচা মরিচ', 'main', 'wholesale', 50, 70),
-      tcb('Green chilli', 'কাঁচা মরিচ', 'main', 50, 120, '2026-12-06'),
+      tcb('Green chilli', 'কাঁচা মরিচ', 'main', 50, 120, '2026-12-06', { retrievedAt: '2026-12-10', note: "Not in TCB's 2026-12-27 list; this is the last price TCB published for the item, dated 2026-12-06." }),
     ],
     relatedEntries: [],
     excludedEntriesNote: {
