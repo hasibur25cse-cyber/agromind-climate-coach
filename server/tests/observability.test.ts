@@ -24,7 +24,7 @@ describe('observability + graphql gateway', () => {
     expect(dq.checks.every((c) => c.status === 'pass')).toBe(true);
     // Exact numbers quoted on the public docs/pitch pages (2026-12-23).
     expect(dq.checks.find((c) => c.id === 'districts-64')?.detail).toBe('64 districts, 503 upazilas');
-    expect(dq.checks.find((c) => c.id === 'market-snapshot-stamped')?.detail).toBe('42/42 entries fully stamped');
+    expect(dq.checks.find((c) => c.id === 'market-snapshot-stamped')?.detail).toBe('44/44 entries fully stamped');
     expect(dq.ragEvaluation.hitAt5).toBeCloseTo(0.9756);
   });
   it('graphql read-only query works, mutation rejected', async () => {
