@@ -2,7 +2,7 @@
  * Crop Market data (Round 2, Phase B1 — plan point 1, "ফসলের বাজার").
  *
  * Encodes the verified price snapshot (DAM Dhaka board dated 2026-12-28,
- * retrieved 2026-12-29; TCB list dated 2026-12-27, ticker captured 2026-12-07
+ * retrieved 2026-12-29; TCB list dated 2026-12-29, retrieved 2026-12-30, ticker captured 2026-12-07
  * printed dates and 2026-12-10 retrieval) plus the BBS seasonality / cost / EPB export material from
  * market-data-sources-research.md.
  *
@@ -119,11 +119,11 @@ export interface MarketCrop {
   } | null;
 }
 
-export const MARKET_SNAPSHOT_RETRIEVED_AT = '2026-12-29';
+export const MARKET_SNAPSHOT_RETRIEVED_AT = '2026-12-30';
 
 export const MARKET_DATA_SOURCE =
-  'Verified snapshot (DAM board dated 2026-12-28 and TCB list dated 2026-12-27, both retrieved 2026-12-29; ticker entries captured 2026-12-07): DAM daily Dhaka price board dated 2026-12-28 (dam.gov.bd), ' +
-  'DAM daily price portal (market.dam.gov.bd), TCB daily retail list dated 2026-12-27 (tcb.gov.bd); ' +
+  'Verified snapshot (DAM board dated 2026-12-28, retrieved 2026-12-29, and TCB list dated 2026-12-29, retrieved 2026-12-30; ticker entries captured 2026-12-07): DAM daily Dhaka price board dated 2026-12-28 (dam.gov.bd), ' +
+  'DAM daily price portal (market.dam.gov.bd), TCB daily retail list dated 2026-12-29 (tcb.gov.bd); ' +
   'seasonality — BBS Yearbook of Agricultural Statistics; costs — BBS Agriculture Sample Census 2020 ' +
   'and government procurement prices; exports — EPB FY2024-25.';
 
@@ -133,7 +133,7 @@ const DAM_TICKER = 'DAM daily price portal (market.dam.gov.bd) ticker';
 const DAM_TICKER_URL = 'http://market.dam.gov.bd';
 const TCB_LIST = 'TCB (Trading Corporation of Bangladesh) daily retail price list';
 const TCB_URL = 'https://tcb.gov.bd/pages/daily-rmps';
-const RETRIEVED = MARKET_SNAPSHOT_RETRIEVED_AT;
+const RETRIEVED = '2026-12-29'; // DAM board retrieval date (snapshot const tracks latest retrieval)
 
 const TICKER_NOTE =
   'The portal ticker does not print a date, unit or market level; priceDate is the date the page copy was captured (2026-12-07) and unit/market level follow DAM\u2019s daily-board convention (Tk/kg, consumer board). Treat level as indicative, not labelled by the source.';
@@ -212,7 +212,7 @@ function tcb(
     source: TCB_LIST,
     sourceUrl: TCB_URL,
     priceDate,
-    retrievedAt: '2026-12-29',
+    retrievedAt: '2026-12-30',
     ...extra,
   };
 }
@@ -339,11 +339,11 @@ export const MARKET_CROPS: MarketCrop[] = [
       damTicker('Rice, Boro fine', 'বোরো চাল (সরু)', 'fine', 66, 70),
       damTicker('Rice, Boro medium', 'বোরো চাল (মাঝারি)', 'medium', 55, 57),
       damTicker('Rice, Boro coarse', 'বোরো চাল (মোটা)', 'coarse', 47, 49),
-      tcb('Rice, coarse (Swarna / China IRRI)', 'চাল (মোটা, স্বর্না/চায়না ইরি)', 'coarse', 48, 55, '2026-12-27'),
-      tcb('Rice, medium (Paijam)', 'চাল (মাঝারি, পাইজাম)', 'medium', 52, 60, '2026-12-27'),
-      tcb('Rice, medium (Atash)', 'চাল (মাঝারি, আটাশ)', 'medium', 53, 60, '2026-12-27'),
-      tcb('Rice, fine (Nazir)', 'চাল (সরু, নাজির)', 'fine', 80, 90, '2026-12-27'),
-      tcb('Rice, fine (Miniket)', 'চাল (সরু, মিনিকেট)', 'fine', 66, 80, '2026-12-27'),
+      tcb('Rice, coarse (Swarna / China IRRI)', 'চাল (মোটা, স্বর্না/চায়না ইরি)', 'coarse', 48, 55, '2026-12-29'),
+      tcb('Rice, medium (Paijam)', 'চাল (মাঝারি, পাইজাম)', 'medium', 52, 60, '2026-12-29'),
+      tcb('Rice, medium (Atash)', 'চাল (মাঝারি, আটাশ)', 'medium', 53, 60, '2026-12-29'),
+      tcb('Rice, fine (Nazir)', 'চাল (সরু, নাজির)', 'fine', 80, 90, '2026-12-29'),
+      tcb('Rice, fine (Miniket)', 'চাল (সরু, মিনিকেট)', 'fine', 66, 80, '2026-12-29'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -456,7 +456,7 @@ export const MARKET_CROPS: MarketCrop[] = [
       damBoard('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 'wholesale', 41, 46, {
         note: 'Wheat is traded on this board only as milled atta; no wheat-grain price is published on the DAM board.',
       }),
-      tcb('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 48, 50, '2026-12-27', {
+      tcb('Wheat flour / atta (loose)', 'আটা (খোলা)', 'atta', 48, 50, '2026-12-29', {
         note: 'Wheat is represented on the TCB list by milled atta; no wheat-grain price is published.',
       }),
     ],
@@ -553,7 +553,7 @@ export const MARKET_CROPS: MarketCrop[] = [
     priceEntries: [
       damBoard('Lentil, coarse grain (masur)', 'মসুর ডাল (মোটা)', 'main', 'retail', 85, 100, { headline: true }),
       damBoard('Lentil, coarse grain (masur)', 'মসুর ডাল (মোটা)', 'main', 'wholesale', 78, 80),
-      tcb('Lentil, bold grain (masur)', 'মসুর ডাল (বড় দানা)', 'main', 90, 100, '2026-12-27'),
+      tcb('Lentil, bold grain (masur)', 'মসুর ডাল (বড় দানা)', 'main', 85, 100, '2026-12-29'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -607,7 +607,7 @@ export const MARKET_CROPS: MarketCrop[] = [
       damBoard('Mungbean (mug dal, coarse)', 'মুগ ডাল (মোটা)', 'main', 'retail', 150, 160, { headline: true }),
       damBoard('Mungbean (mug dal, coarse)', 'মুগ ডাল (মোটা)', 'main', 'wholesale', 135, 150),
       damTicker('Mungbean (mug dal)', 'মুগ ডাল', 'main', 122, 128),
-      tcb('Mungbean (mug dal)', 'মুগ ডাল', 'main', 130, 170, '2026-12-27'),
+      tcb('Mungbean (mug dal)', 'মুগ ডাল', 'main', 130, 170, '2026-12-29'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -616,8 +616,8 @@ export const MARKET_CROPS: MarketCrop[] = [
       verifiedSeries: null,
     },
     availabilityNote: {
-      en: 'Mungbean is harvested in the Rabi/Kharif windows; between harvests the market runs on stored stock, and board ranges can be wide (TCB showed Tk 130–170/kg on 2026-12-06).',
-      bn: 'মুগ ওঠে রবি/খরিফ মৌসুমে; ফসলের মাঝের সময় বাজার চলে মজুতের ওপর, আর বোর্ডের পরিসর বড় হতে পারে (TCB ২০২৬-১২-২৭ তারিখে দেখিয়েছে ১৩০–১৭০ টাকা/কেজি)।',
+      en: 'Mungbean is harvested in the Rabi/Kharif windows; between harvests the market runs on stored stock, and board ranges can be wide (TCB showed Tk 130–170/kg on 2026-12-29).',
+      bn: 'মুগ ওঠে রবি/খরিফ মৌসুমে; ফসলের মাঝের সময় বাজার চলে মজুতের ওপর, আর বোর্ডের পরিসর বড় হতে পারে (TCB ২০২৬-১২-২৯ তারিখে দেখিয়েছে ১৩০–১৭০ টাকা/কেজি)।',
     },
     demandNow: {
       level: 'moderate',
@@ -662,7 +662,7 @@ MARKET_CROPS.push(
     priceEntries: [
       damBoard('Potato', 'আলু', 'main', 'retail', 25, 30, { headline: true }),
       damBoard('Potato', 'আলু', 'main', 'wholesale', 12, 17),
-      tcb('Potato (old)', 'আলু (পুরাতন)', 'main', 25, 30, '2026-12-27'),
+      tcb('Potato (old)', 'আলু (পুরাতন)', 'main', 25, 30, '2026-12-29'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -719,7 +719,7 @@ MARKET_CROPS.push(
       damBoard('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 'retail', 45, 60, { headline: true }),
       damBoard('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 'wholesale', 38, 52),
       damTicker('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 60, 64),
-      tcb('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 40, 60, '2026-12-27'),
+      tcb('Onion (local)', 'পেঁয়াজ (দেশি)', 'main', 45, 60, '2026-12-29'),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -911,7 +911,7 @@ MARKET_CROPS.push(
     priceEntries: [
       damBoard('Brinjal', 'বেগুন', 'main', 'retail', 80, 100, { headline: true }),
       damBoard('Brinjal', 'বেগুন', 'main', 'wholesale', 60, 100),
-      tcb('Brinjal', 'বেগুন', 'main', 80, 100, '2026-12-06', { retrievedAt: '2026-12-10', note: "Not in TCB's 2026-12-27 list; this is the last price TCB published for the item, dated 2026-12-06." }),
+      tcb('Brinjal', 'বেগুন', 'main', 80, 100, '2026-12-06', { retrievedAt: '2026-12-10', note: "Not in TCB's 2026-12-29 list; this is the last price TCB published for the item, dated 2026-12-06." }),
     ],
     relatedEntries: [],
     excludedEntriesNote: null,
@@ -963,7 +963,7 @@ MARKET_CROPS.push(
     priceEntries: [
       damBoard('Green chilli', 'কাঁচা মরিচ', 'main', 'retail', 70, 100, { headline: true }),
       damBoard('Green chilli', 'কাঁচা মরিচ', 'main', 'wholesale', 50, 70),
-      tcb('Green chilli', 'কাঁচা মরিচ', 'main', 50, 120, '2026-12-06', { retrievedAt: '2026-12-10', note: "Not in TCB's 2026-12-27 list; this is the last price TCB published for the item, dated 2026-12-06." }),
+      tcb('Green chilli', 'কাঁচা মরিচ', 'main', 50, 120, '2026-12-06', { retrievedAt: '2026-12-10', note: "Not in TCB's 2026-12-29 list; this is the last price TCB published for the item, dated 2026-12-06." }),
     ],
     relatedEntries: [],
     excludedEntriesNote: {
