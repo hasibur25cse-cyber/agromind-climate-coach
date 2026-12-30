@@ -124,7 +124,7 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
     expect(chilli.excludedEntriesNote!.en).toContain('218');
   });
 
-  it('serves DAM board 2026-12-28 + TCB list 2026-12-27 with split rice rows (2026-12-29 refresh)', () => {
+  it('serves DAM board 2026-12-28 + TCB list 2026-12-29 with split rice rows (2026-12-30 refresh)', () => {
     const all = MARKET_CROPS.flatMap((crop) => [...crop.priceEntries, ...crop.relatedEntries]);
     expect(all).toHaveLength(44);
     const dam = all.filter((entry) => entry.source.includes('daily Dhaka price board'));
@@ -140,12 +140,12 @@ describe('crop market data (Round 2, Phase B1 — plan point 1)', () => {
     // Split TCB rice rows are separate entries.
     const tcbRice = all.filter((e) => e.source.includes('TCB') && e.item.startsWith('Rice'));
     expect(tcbRice.map((e) => e.item)).toEqual(expect.arrayContaining(['Rice, medium (Paijam)','Rice, medium (Atash)','Rice, fine (Nazir)','Rice, fine (Miniket)']));
-    // Ticker keeps its capture date; TCB entries carry the 2026-12-27 list date except brinjal/green chilli, absent from that list.
+    // Ticker keeps its capture date; TCB entries carry the 2026-12-29 list date except brinjal/green chilli, absent from that list.
     for (const entry of all.filter((e) => e.source.includes('ticker'))) {
       expect(entry.priceDate, entry.item).toBe('2026-12-07');
     }
     for (const entry of all.filter((e) => e.source.includes('TCB'))) {
-      expect(['2026-12-27', '2026-12-06'], entry.item).toContain(entry.priceDate);
+      expect(['2026-12-29', '2026-12-06'], entry.item).toContain(entry.priceDate);
     }
   });
 
@@ -280,7 +280,7 @@ describe('GET /api/market routes', () => {
     const res = await request(app).get('/api/market/crops');
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.retrievedAt).toBe('2026-12-29');
+    expect(res.body.retrievedAt).toBe('2026-12-30');
     expect(Array.isArray(res.body.data.crops)).toBe(true);
     const rice = res.body.data.crops.find((crop: { key: string }) => crop.key === 'rice');
     expect(rice.latestPrice).not.toBeNull();
